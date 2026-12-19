@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fail if a .env file is committed
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$'; then
+            echo "::error::A .env file is committed. Remove it and keep secrets out of the repo."
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # @codigo-obsidiana packages are private on GitHub Packages and belong to another
+      # owner, so this repo's own GITHUB_TOKEN cannot read them. A read:packages token
+      # is stored as a repository secret and written to the runner's user-level ~/.npmrc.
+      - name: Authenticate to GitHub Packages
+        env:
+          PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN }}
+        run: |
+          if [ -z "$PACKAGES_READ_TOKEN" ]; then
+            echo "::error::The PACKAGES_READ_TOKEN secret is missing. See the README."
+            exit 1
+          fi
+          echo "//npm.pkg.github.com/:_authToken=${PACKAGES_READ_TOKEN}" >> ~/.npmrc
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check that theme.css matches the theme package
+        run: |
+          pnpm theme:generate
+          git diff --exit-code src/styles/theme.css || {
+            echo "::error::src/styles/theme.css is out of date. Run 'pnpm theme:generate' and commit the result."
+            exit 1
+          }
+
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build

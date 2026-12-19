@@ -1,0 +1,32 @@
+@import "tailwindcss";
+@import "@codigo-obsidiana/design-tokens/obsidiana/css";
+@import "./theme.css";
+
+/* The .dark class (set from the system preference) switches the theme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Map the shadcn variables from theme.css to Tailwind utilities (bg-background, text-primary...). */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --radius-box: var(--design-radius-box);
+  --radius-field: var(--design-radius-field);
+  /* Fraunces for display text, as on codigo-obsidiana.dev; Inter for everything else. */
+  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+}
