@@ -64,6 +64,14 @@ GitHub Actions runs on every PR and every push to `main`: `.env` check, install,
 
 - **`PACKAGES_READ_TOKEN`**: a classic GitHub personal access token with only the `read:packages` scope, so CI can install the private `@codigo-obsidiana` packages.
 
+## Deployment (Vercel)
+
+Vercel deploys `main` to `tonalli.codigo-obsidiana.dev`, following `vercel.json`. The project needs these environment variables in Vercel:
+
+- **`GITHUB_TOKEN`**: a token with `read:packages`. The install command writes it to the build machine's user-level `~/.npmrc`, because pnpm 11 does not read tokens from this repo's `.npmrc`.
+- **`ENABLE_EXPERIMENTAL_COREPACK=1`**: makes Vercel use the pnpm version in `packageManager` (11) instead of its own default.
+- **`VITE_API_URL`**: the API's public URL. It is baked into the bundle at build time.
+
 ## Language
 
 Everything in this repository is in English, except the app's user-facing text, which is in Spanish (Mexico).
