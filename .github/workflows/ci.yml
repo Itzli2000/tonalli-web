@@ -57,6 +57,13 @@ jobs:
             exit 1
           }
 
+      - name: Check that the contract types match contract/openapi.json
+        run: |
+          pnpm verify:contract || {
+            echo "::error::src/api/contract.d.ts is out of date. Run 'pnpm gen:contract' and commit the result."
+            exit 1
+          }
+
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
