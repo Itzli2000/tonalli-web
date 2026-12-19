@@ -23,6 +23,8 @@ Requirements: Node 24 (`nvm use` reads `.nvmrc`) and pnpm.
    pnpm dev
    ```
 
+   To see the API status, start `tonalli-api` on port 3000 (see its README). In development Vite forwards `/health` to it, so `VITE_API_URL` can stay empty.
+
 3. Tests, lint, types and build:
 
    ```bash
@@ -32,6 +34,24 @@ Requirements: Node 24 (`nvm use` reads `.nvmrc`) and pnpm.
    pnpm build
    ```
 
+## API contract
+
+The web app never writes API types by hand. They come from the API's OpenAPI contract:
+
+1. `contract/openapi.json` is a copy of `tonalli-api`'s `openapi.json`. Update it by hand when the API changes, and review the diff:
+
+   ```bash
+   cp ../tonalli-api/openapi.json contract/openapi.json
+   ```
+
+2. Generate the TypeScript types into `src/api/contract.d.ts` (committed):
+
+   ```bash
+   pnpm gen:contract
+   ```
+
+If the API renames or removes a field, `pnpm typecheck` fails wherever the web app used it. CI also fails if `contract.d.ts` does not match `contract/openapi.json`.
+
 ## Theme
 
 `src/styles/theme.css` is generated from the Código Obsidiana shadcn preset (`@codigo-obsidiana/themes`). Do not edit it by hand: after updating that package, run `pnpm theme:generate` and commit the result. CI fails if the file is out of date.
@@ -40,7 +60,7 @@ The app follows the system's light or dark preference.
 
 ## CI
 
-GitHub Actions runs on every PR and every push to `main`: `.env` check, install, theme check, typecheck, lint, tests and build. It needs one repository secret:
+GitHub Actions runs on every PR and every push to `main`: `.env` check, install, theme check, contract check, typecheck, lint, tests and build. It needs one repository secret:
 
 - **`PACKAGES_READ_TOKEN`**: a classic GitHub personal access token with only the `read:packages` scope, so CI can install the private `@codigo-obsidiana` packages.
 
