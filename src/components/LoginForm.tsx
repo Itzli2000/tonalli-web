@@ -38,7 +38,7 @@ export function LoginForm({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
         <input name="password" type="password" autoComplete="current-password" required minLength={12} className={field} />
       </label>
       {error && (
-        <p role="alert" className="text-sm text-accent-foreground">
+        <p role="alert" className="rounded-field bg-destructive px-3 py-2 text-sm text-destructive-foreground">
           {error}
         </p>
       )}
