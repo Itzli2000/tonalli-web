@@ -14,7 +14,7 @@ export async function fetchHealth(baseUrl: string, timeoutMs = 5000): Promise<He
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${baseUrl}/health`, { signal: controller.signal });
+    const res = await fetch(`${baseUrl}/health`, { signal: controller.signal, credentials: 'include' });
     if (res.status !== 200 && res.status !== 503) {
       throw new Error(`Unexpected status ${res.status} from /health`);
     }
