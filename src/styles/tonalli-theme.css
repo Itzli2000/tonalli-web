@@ -1,0 +1,63 @@
+/*
+ * Tonalli's surfaces, from the approved mockups (tonalli-api docs/specs/
+ * 2026-12-18-tonalli-visual-research.md, section 9c). Loaded after theme.css, so these
+ * win over the generated shadcn preset. Values come from @codigo-obsidiana/design-tokens;
+ * the few hex values are the ones the mockups derived, marked "derived".
+ */
+
+:root {
+  /* The page is base-200 and cards sit on it in base-100. */
+  --background: var(--color-base-light-200);
+  --foreground: var(--color-base-light-content);
+  --card: var(--color-base-light-100);
+  --card-foreground: var(--color-base-light-content);
+  --popover: var(--color-base-light-100);
+  --popover-foreground: var(--color-base-light-content);
+  --muted-foreground: var(--color-base-light-muted);
+
+  /* shadcn's accent, muted and secondary are quiet surfaces (hover, tracks), not the
+     brand coral: the coral is used through --limit and the accent-*-text tokens. */
+  --muted: #dce8fa; /* derived: meter tracks */
+  --accent: #dce8fa;
+  --accent-foreground: var(--color-base-light-content);
+  --secondary: #dce8fa;
+  --secondary-foreground: var(--color-base-light-content);
+
+  --border: #c9d6ea; /* derived: card edges and dividers */
+  /* Field outlines keep the token's darker border: the mockup's border is 1.4:1 on the
+     card, and a control's outline needs 3:1 (WCAG 1.4.11). */
+  --input: var(--color-border-light-default);
+  --ring: var(--color-primary-light-text);
+
+  /* Text in brand colors, with the contrast-adjusted *-text tokens. */
+  --link: var(--color-primary-light-text);
+  --limit: var(--color-accent-light-text);
+  --warning-surface: #fbefc9; /* derived */
+  --warning-foreground: var(--color-warning-light-text);
+}
+
+.dark {
+  --background: var(--color-base-dark-100);
+  --foreground: var(--color-base-dark-content);
+  /* Base-200 at 55% over the page, so cards do not look gray. */
+  --card: #262b35; /* derived */
+  --card-foreground: var(--color-base-dark-content);
+  --popover: #262b35; /* derived */
+  --popover-foreground: var(--color-base-dark-content);
+  --muted-foreground: var(--color-base-dark-muted);
+
+  --muted: var(--color-base-dark-200);
+  --accent: var(--color-base-dark-200);
+  --accent-foreground: var(--color-base-dark-content);
+  --secondary: var(--color-base-dark-200);
+  --secondary-foreground: var(--color-base-dark-content);
+
+  --border: #353c4b; /* derived */
+  --input: var(--color-border-dark-default);
+  --ring: var(--color-primary-dark-text);
+
+  --link: var(--color-primary-dark-text);
+  --limit: var(--color-accent-dark-text);
+  --warning-surface: #3a3220; /* derived */
+  --warning-foreground: var(--color-warning-dark-text);
+}
