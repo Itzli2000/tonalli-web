@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { ApiCallError, login, type Me } from '../api/auth';
+import { login, type Me } from '../api/auth';
+import { ApiCallError } from '../api/http';
 
 const MESSAGES: Partial<Record<string, string>> = {
   INVALID_CREDENTIALS: 'Correo o contraseña incorrectos',

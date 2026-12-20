@@ -1,5 +1,6 @@
 import { AuthGate } from './components/AuthGate';
 import { HealthStatus } from './components/HealthStatus';
+import { HevySettings } from './components/HevySettings';
 
 export function App() {
   return (
@@ -10,6 +11,7 @@ export function App() {
       </header>
       <AuthGate>
         <HealthStatus />
+        <HevySettings />
       </AuthGate>
     </main>
   );
