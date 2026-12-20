@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { login, type Me } from '../api/auth';
-import { ApiCallError } from '../api/http';
+import { login, type Me } from '@/api/auth';
+import { ApiCallError } from '@/api/http';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 const MESSAGES: Partial<Record<string, string>> = {
   INVALID_CREDENTIALS: 'Correo o contraseña incorrectos',
@@ -26,29 +29,31 @@ export function LoginForm({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
     }
   }
 
-  const field = 'rounded-field border border-border bg-card px-3 py-2.5 text-base text-foreground';
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <label className="flex flex-col gap-1 text-sm">
-        Correo
-        <input name="email" type="email" autoComplete="email" required className={field} />
-      </label>
-      <label className="flex flex-col gap-1 text-sm">
-        Contraseña
-        <input name="password" type="password" autoComplete="current-password" required minLength={12} className={field} />
-      </label>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="login-email">Correo</Label>
+        <Input id="login-email" name="email" type="email" autoComplete="email" required />
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="login-password">Contraseña</Label>
+        <Input
+          id="login-password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          minLength={12}
+        />
+      </div>
       {error && (
         <p role="alert" className="rounded-field bg-destructive px-3 py-2 text-sm text-destructive-foreground">
           {error}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={sending}
-        className="min-h-11 rounded-field bg-primary px-4 font-medium text-primary-foreground disabled:opacity-60"
-      >
+      <Button type="submit" disabled={sending} className="mt-1">
         Entrar
-      </button>
+      </Button>
     </form>
   );
 }

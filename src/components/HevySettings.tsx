@@ -1,6 +1,21 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ApiCallError } from '../api/http';
-import { getHevySettings, removeHevyKey, saveHevyKey, type HevySettings as Settings } from '../api/settings';
+import { ApiCallError } from '@/api/http';
+import { getHevySettings, removeHevyKey, saveHevyKey, type HevySettings as Settings } from '@/api/settings';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 type State = { kind: 'loading' } | { kind: 'unavailable' } | { kind: 'ready'; settings: Settings };
 
@@ -11,12 +26,16 @@ const MESSAGES: Partial<Record<string, string>> = {
 const FALLBACK = 'No se pudo guardar. Intenta de nuevo.';
 const NOT_CONFIGURED: Settings = { configured: false, last4: null, hevyUsername: null };
 
-/** Connects Hevy with the user's personal API key. The key goes to the API once and never comes back. */
+/**
+ * Connects Hevy with the user's personal API key. The key goes to the API once and never
+ * comes back: once connected, the card shows the account and the key's last 4 characters,
+ * and the field only appears again to change it.
+ */
 export function HevySettings() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [changing, setChanging] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -30,14 +49,13 @@ export function HevySettings() {
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const apiKey = String(new FormData(form).get('apiKey')).trim();
+    const apiKey = String(new FormData(event.currentTarget).get('apiKey')).trim();
     if (!apiKey) return;
     setBusy(true);
     setError(null);
     try {
       setState({ kind: 'ready', settings: await saveHevyKey(apiKey) });
-      form.reset();
+      setChanging(false);
     } catch (err) {
       setError((err instanceof ApiCallError && err.code && MESSAGES[err.code]) || FALLBACK);
     } finally {
@@ -55,66 +73,96 @@ export function HevySettings() {
       setError('No se pudo quitar. Intenta de nuevo.');
     } finally {
       setBusy(false);
-      setConfirming(false);
     }
   }
 
-  if (state.kind === 'loading') return <p className="text-sm text-muted-foreground">Cargando Hevy…</p>;
-  if (state.kind === 'unavailable') return <p className="text-sm text-muted-foreground">No se pudo cargar Hevy</p>;
+  function cancelChange() {
+    setChanging(false);
+    setError(null);
+  }
 
-  const { settings } = state;
-  const field = 'rounded-field border border-border bg-card px-3 py-2.5 text-base text-foreground';
-  const secondary = 'min-h-11 rounded-field border border-border px-4 text-sm disabled:opacity-60';
   return (
-    <section aria-labelledby="hevy-title" className="flex flex-col gap-4 rounded-box border border-border bg-card p-5">
-      <h2 id="hevy-title" className="font-display text-2xl">
-        Hevy
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        {settings.configured
-          ? `Conectado como ${settings.hevyUsername} · termina en ${settings.last4}`
-          : 'Hevy no está conectado'}
-      </p>
+    <Card aria-labelledby="hevy-title" role="region">
+      <CardHeader>
+        <CardTitle id="hevy-title">Hevy</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {state.kind === 'loading' && <p className="text-sm text-muted-foreground">Cargando Hevy…</p>}
+        {state.kind === 'unavailable' && <p className="text-sm text-muted-foreground">No se pudo cargar Hevy</p>}
 
-      <form onSubmit={handleSave} className="flex flex-col gap-3">
-        <label className="flex flex-col gap-1 text-sm">
-          API key de Hevy
-          <input name="apiKey" type="password" autoComplete="off" spellCheck={false} required className={field} />
-        </label>
-        <p className="text-xs text-muted-foreground">
-          La encuentras en Hevy → Settings → Developer. Se guarda cifrada y no se vuelve a mostrar.
-        </p>
-        <button
-          type="submit"
-          disabled={busy}
-          className="min-h-11 self-start rounded-field bg-primary px-4 font-medium text-primary-foreground disabled:opacity-60"
-        >
-          Guardar
-        </button>
-      </form>
-
-      {error && (
-        <p role="alert" className="rounded-field bg-destructive px-3 py-2 text-sm text-destructive-foreground">
-          {error}
-        </p>
-      )}
-
-      {settings.configured &&
-        (confirming ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm">¿Quitar la llave de Hevy?</p>
-            <button type="button" disabled={busy} onClick={handleRemove} className={secondary}>
-              Sí, quitar
-            </button>
-            <button type="button" disabled={busy} onClick={() => setConfirming(false)} className={secondary}>
-              Cancelar
-            </button>
+        {state.kind === 'ready' && state.settings.configured && (
+          <div className="flex flex-col gap-0.5">
+            <p className="text-base font-medium">Conectado como {state.settings.hevyUsername}</p>
+            <p className="text-sm text-muted-foreground tabular-nums">Llave termina en {state.settings.last4}</p>
           </div>
-        ) : (
-          <button type="button" onClick={() => setConfirming(true)} className={`${secondary} self-start`}>
-            Quitar
-          </button>
-        ))}
-    </section>
+        )}
+        {state.kind === 'ready' && !state.settings.configured && (
+          <p className="text-sm text-muted-foreground">Hevy no está conectado</p>
+        )}
+
+        {state.kind === 'ready' && (!state.settings.configured || changing) && (
+          <form onSubmit={handleSave} className="flex flex-col gap-2">
+            <Label htmlFor="hevy-key">API key de Hevy</Label>
+            <Input
+              id="hevy-key"
+              name="apiKey"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              required
+              aria-describedby="hevy-key-hint"
+            />
+            <p id="hevy-key-hint" className="text-[13px] leading-snug text-muted-foreground">
+              La encuentras en Hevy, en Settings y luego Developer. Se guarda cifrada y no se vuelve a mostrar.
+            </p>
+            <div className="mt-1 flex flex-wrap gap-2">
+              <Button type="submit" disabled={busy}>
+                {changing ? 'Guardar' : 'Conectar'}
+              </Button>
+              {changing && (
+                <Button type="button" variant="ghost" onClick={cancelChange}>
+                  Cancelar
+                </Button>
+              )}
+            </div>
+          </form>
+        )}
+
+        {error && (
+          <p role="alert" className="rounded-field bg-destructive px-3 py-2 text-sm text-destructive-foreground">
+            {error}
+          </p>
+        )}
+
+        {state.kind === 'ready' && state.settings.configured && !changing && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setChanging(true)}>
+              Cambiar llave
+            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="ghost" disabled={busy}>
+                  Quitar
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>¿Quitar la llave de Hevy?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Tonalli deja de sincronizar tus entrenos. Los que ya tienes se quedan.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleRemove} variant="destructive">
+                    Sí, quitar
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
