@@ -4,8 +4,14 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  // In development the API runs on localhost:3000; the proxy avoids CORS until Task 9.
-  server: { proxy: { '/health': 'http://localhost:3000' } },
+  // In development the API runs on localhost:3000. Proxying keeps everything on one
+  // origin, so the session cookie works without a second domain.
+  server: {
+    proxy: {
+      '/health': 'http://localhost:3000',
+      '/auth': { target: 'http://localhost:3000', changeOrigin: false },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,
