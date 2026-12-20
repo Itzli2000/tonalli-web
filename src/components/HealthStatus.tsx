@@ -30,7 +30,7 @@ export function HealthStatus() {
     <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
       <span
         aria-hidden="true"
-        className={`size-2 rounded-full ${healthy ? 'bg-primary' : state.kind === 'loading' ? 'bg-muted-foreground' : 'bg-accent'}`}
+        className={`size-2 rounded-full ${healthy ? 'bg-primary' : state.kind === 'loading' ? 'bg-muted-foreground' : 'bg-limit'}`}
       />
       {message(state)}
     </p>

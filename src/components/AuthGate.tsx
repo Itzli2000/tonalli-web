@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { getMe, logout, type Me } from '../api/auth';
+import { getMe, logout, type Me } from '@/api/auth';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { LoginForm } from './LoginForm';
 
 type State = { kind: 'checking' } | { kind: 'signedOut' } | { kind: 'signedIn'; me: Me } | { kind: 'unavailable' };
@@ -18,20 +20,32 @@ export function AuthGate({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  if (state.kind === 'checking') return <p className="text-sm text-muted-foreground">Comprobando tu sesión…</p>;
-  if (state.kind === 'unavailable') return <p className="text-sm text-muted-foreground">API no disponible</p>;
-  if (state.kind === 'signedOut') return <LoginForm onSignedIn={(me) => setState({ kind: 'signedIn', me })} />;
+  if (state.kind === 'checking') return <p className="px-2 text-sm text-muted-foreground">Comprobando tu sesión…</p>;
+  if (state.kind === 'unavailable') return <p className="px-2 text-sm text-muted-foreground">API no disponible</p>;
+  if (state.kind === 'signedOut') {
+    return (
+      <>
+        <div className="flex flex-col gap-2 px-2">
+          <h2 className="font-display text-[30px] leading-tight font-normal">Inicia sesión</h2>
+          <p className="text-muted-foreground">Tu salud y tus entrenos, en un solo lugar.</p>
+        </div>
+        <Card className="p-5">
+          <LoginForm onSignedIn={(me) => setState({ kind: 'signedIn', me })} />
+        </Card>
+      </>
+    );
+  }
 
   return (
     <>
       {children}
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        className="self-start text-muted-foreground"
         onClick={() => logout().finally(() => setState({ kind: 'signedOut' }))}
-        className="min-h-11 self-start text-sm text-muted-foreground underline"
       >
         Cerrar sesión
-      </button>
+      </Button>
     </>
   );
 }
