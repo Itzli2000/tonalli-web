@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@codigo-obsidiana/design-tokens/obsidiana/css";
 @import "./theme.css";
+@import "./tonalli-theme.css";
 
 /* The .dark class (set from the system preference) switches the theme. */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -11,8 +12,12 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
@@ -20,6 +25,17 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-link: var(--link);
+  --color-limit: var(--limit);
+  --color-warning-surface: var(--warning-surface);
+  --color-warning-foreground: var(--warning-foreground);
+  /* shadcn components round with md (fields, buttons) and lg/xl (cards, dialogs). */
+  --radius-sm: calc(var(--design-radius-field) - 2px);
+  --radius-md: var(--design-radius-field);
+  --radius-lg: var(--design-radius-box);
+  --radius-xl: var(--design-radius-box);
   --radius-box: var(--design-radius-box);
   --radius-field: var(--design-radius-field);
   /* Fraunces for display text, as on codigo-obsidiana.dev; Inter for everything else. */
