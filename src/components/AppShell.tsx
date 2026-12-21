@@ -32,7 +32,7 @@ export function AppShell() {
       className={cn(
         'group/shell mx-auto flex min-h-dvh max-w-xl flex-col px-4 pb-12 lg:max-w-5xl',
         // The height of the bar and 20 px more.
-        'has-[nav]:pb-[calc(96px+max(20px,env(safe-area-inset-bottom)))]',
+        'has-[nav]:pb-[calc(71px+max(8px,env(safe-area-inset-bottom)))]',
         // The 232 px sidebar and 40 px on each side.
         'lg:has-[nav]:max-w-7xl lg:has-[nav]:pr-10 lg:has-[nav]:pb-10 lg:has-[nav]:pl-68',
       )}

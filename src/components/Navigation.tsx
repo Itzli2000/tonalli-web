@@ -67,8 +67,8 @@ function BottomBar() {
         'fixed inset-x-0 bottom-0 z-10 border-t border-border bg-card/94 px-2 pt-1.5 backdrop-blur-md',
         // Keeps the first and last labels 24 px from the edge; narrower phones need the room.
         'min-[375px]:px-5',
-        // 96 px as in the mockup; more when the iPhone's home indicator needs over 20 px.
-        'h-[calc(76px+max(20px,env(safe-area-inset-bottom)))]',
+        // Under the labels, only the room of the iPhone's home indicator, or 8 px without it.
+        'pb-[max(8px,env(safe-area-inset-bottom))]',
       )}
     >
       <ul className="mx-auto flex max-w-xl">
