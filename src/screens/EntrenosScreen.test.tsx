@@ -355,12 +355,11 @@ describe('EntrenosScreen', () => {
       expect(screen.queryByText('33 en enero')).not.toBeInTheDocument();
     });
 
-    it('a period without training shows 0 in each group, not an empty card', async () => {
+    it('a period without sets in any group shows the empty card, not six bars at 0', async () => {
       await show(makeTraining({ weeks: 1, groups: [['back', 0], ['legs', 0], ['chest', 0], ['shoulders', 0], ['arms', 0], ['core', 0]] }));
       const sets = card('Series por semana');
-      expect(within(sets).getAllByRole('progressbar')).toHaveLength(6);
-      expect(within(sets).getAllByText('0')).toHaveLength(6);
-      expect(within(sets).queryByText(/^Sin series/)).not.toBeInTheDocument();
+      expect(within(sets).getByText('Sin series de Hevy en estas semanas')).toBeInTheDocument();
+      expect(within(sets).queryByRole('progressbar')).not.toBeInTheDocument();
     });
 
     it('without any data has no period to choose', async () => {
