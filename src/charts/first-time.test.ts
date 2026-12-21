@@ -1,14 +1,14 @@
 import { renderHook } from '@testing-library/react';
 import { StrictMode } from 'react';
-import { useFirstTime } from './first-time';
+import { forgetAll, useFirstTime } from './first-time';
 
 const isFirst = (name: string) => renderHook(() => useFirstTime(name), { wrapper: StrictMode });
 
 describe('useFirstTime', () => {
-  beforeEach(() => sessionStorage.clear());
-
-  it('is true the first time in the session and false after that', () => {
-    expect(isFirst('a').result.current).toBe(true);
+  it('is true the first time and false when the screen opens again', () => {
+    const first = isFirst('a');
+    expect(first.result.current).toBe(true);
+    first.unmount();
     expect(isFirst('a').result.current).toBe(false);
   });
 
@@ -23,11 +23,10 @@ describe('useFirstTime', () => {
     expect(isFirst('b').result.current).toBe(true);
   });
 
-  it('without storage it never repeats: no motion', () => {
-    const blocked = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-      throw new DOMException('blocked', 'SecurityError');
-    });
-    expect(isFirst('a').result.current).toBe(false);
-    blocked.mockRestore();
+  it('is true again after the page reloads, because it keeps nothing in the browser', () => {
+    isFirst('a');
+    expect(sessionStorage).toHaveLength(0);
+    forgetAll(); // what a reload does to the memory of the page
+    expect(isFirst('a').result.current).toBe(true);
   });
 });

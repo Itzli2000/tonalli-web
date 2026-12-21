@@ -19,7 +19,6 @@ const weight = (changes: Partial<Home['indicators']['weight']>) =>
   makeHome({ indicators: { weight: { ...makeHome().indicators.weight, ...changes } } });
 
 describe('InicioScreen', () => {
-  beforeEach(() => sessionStorage.clear());
   afterEach(() => vi.unstubAllGlobals());
 
   it('asks the API with the session cookie', async () => {
@@ -130,7 +129,7 @@ describe('InicioScreen', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('moves everything once in the session, and only if motion is welcome', async () => {
+  it('moves everything once until the page reloads, and only if motion is welcome', async () => {
     const moving = () => document.querySelectorAll('[class*="motion-safe:"]').length;
     mockFetch({ status: 200, body: makeHome() }, { status: 200, body: makeHome() });
     const { unmount } = open();
