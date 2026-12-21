@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation, useSearchParams, type To } from 'react-router';
-import { keepPeriod, readPeriod, writePeriod, type Period } from '@/period';
+import { keepPeriod, readPeriod, todayInMexicoCity, writePeriod, type Period } from '@/period';
 
 /** "Back" leaves the screen instead of undoing choices, and the page does not jump. */
 const IN_PLACE = { replace: true, preventScrollReset: true };
@@ -8,7 +8,7 @@ const IN_PLACE = { replace: true, preventScrollReset: true };
 /** The period of the address and how to change it. A period that is wrong there is corrected. */
 export function usePeriod(): [Period, (next: Period) => void] {
   const [params, setParams] = useSearchParams();
-  const period = readPeriod(params);
+  const period = readPeriod(params, todayInMexicoCity());
   const corrected = writePeriod(params, period).toString();
   const wrong = corrected !== params.toString();
 

@@ -1,5 +1,7 @@
-/** How each option of the selector is asked to the API. */
-const API_PERIODS = { '7d': '7d', '30d': '30d', '90d': '90d', anio: 'ytd', todo: 'all' } as const;
+import { addDays, inMexicoCity } from './dates';
+
+/** How each option of the selector is asked to the API. `fechas` are the dates of your choice. */
+const API_PERIODS = { '7d': '7d', '30d': '30d', '90d': '90d', anio: 'ytd', todo: 'all', fechas: 'custom' } as const;
 
 export type PeriodOption = keyof typeof API_PERIODS;
 
@@ -7,7 +9,28 @@ export interface Period {
   option: PeriodOption;
   /** Whether "Comparar" is on. */
   compare: boolean;
+  /** Only with `fechas`: the first and the last day, both included. */
+  from?: string;
+  to?: string;
 }
+
+/** The longest period of dates of your choice, both days counted, as the API takes it. */
+export const MAX_DAYS = 1830;
+
+/** YYYY-MM-DD of a day that exists: February 30 would move to March. */
+const isDay = (value: string | null): value is string => value !== null && !Number.isNaN(Date.parse(value)) && addDays(value, 0) === value;
+
+/** Why two dates cannot be a period, or null when they can. `today` is the day in Mexico City. */
+export function datesProblem(from: string, to: string, today: string): 'missing' | 'order' | 'future' | 'long' | null {
+  if (!isDay(from) || !isDay(to)) return 'missing';
+  if (from > to) return 'order';
+  if (to >= today) return 'future';
+  if (addDays(from, MAX_DAYS - 1) < to) return 'long';
+  return null;
+}
+
+/** Today in Mexico City, whatever the time zone of the browser. */
+export const todayInMexicoCity = () => inMexicoCity(new Date()).day;
 
 /** An address without a period means this one, and it is never written. */
 const DEFAULT_OPTION: PeriodOption = '90d';
@@ -17,36 +40,51 @@ export const DEFAULT_PERIOD: Period = { option: DEFAULT_OPTION, compare: false }
 
 const isOption = (value: string | null): value is PeriodOption => value !== null && Object.hasOwn(API_PERIODS, value);
 
-/** What the address does not say, or says wrong, is the default. */
-export function readPeriod(params: URLSearchParams): Period {
+/** What the address does not say, or says wrong, is the default: also dates that are missing, impossible or out of order. */
+export function readPeriod(params: URLSearchParams, today: string): Period {
   const option = params.get('periodo');
-  return { option: isOption(option) ? option : DEFAULT_OPTION, compare: params.get('comparar') === 'si' };
+  const compare = params.get('comparar') === 'si';
+  if (option === 'fechas') {
+    const [from, to] = [params.get('desde'), params.get('hasta')];
+    if (isDay(from) && isDay(to) && datesProblem(from, to, today) === null) return { option, compare, from, to };
+    return { option: DEFAULT_OPTION, compare };
+  }
+  return { option: isOption(option) ? option : DEFAULT_OPTION, compare };
 }
 
 /** The same address with that period. The rest stays, in its order. */
-export function writePeriod(params: URLSearchParams, { option, compare }: Period): URLSearchParams {
+export function writePeriod(params: URLSearchParams, { option, compare, from, to }: Period): URLSearchParams {
   const next = new URLSearchParams(params);
   if (option === DEFAULT_OPTION) next.delete('periodo');
   else next.set('periodo', option);
+  // They only mean something with dates of your choice.
+  if (option === 'fechas' && from && to) {
+    next.set('desde', from);
+    next.set('hasta', to);
+  } else {
+    next.delete('desde');
+    next.delete('hasta');
+  }
   if (compare) next.set('comparar', 'si');
   else next.delete('comparar');
-  // They only mean something with dates of your choice, which do not exist yet.
-  next.delete('desde');
-  next.delete('hasta');
   return next;
 }
 
 const asSearch = (params: URLSearchParams) => (params.size > 0 ? `?${params}` : '');
 
 /** The query of a link to another screen: what that screen needs and the period of this one. */
-export function keepPeriod(search: string, extra?: Record<string, string>): string {
-  return asSearch(writePeriod(new URLSearchParams(extra), readPeriod(new URLSearchParams(search))));
+export function keepPeriod(search: string, extra?: Record<string, string>, today = todayInMexicoCity()): string {
+  return asSearch(writePeriod(new URLSearchParams(extra), readPeriod(new URLSearchParams(search), today)));
 }
 
 /** The query for the API, without its defaults. */
-export function apiQuery({ option, compare }: Period): string {
+export function apiQuery({ option, compare, from, to }: Period): string {
   const query = new URLSearchParams();
   if (option !== DEFAULT_OPTION) query.set('period', API_PERIODS[option]);
+  if (option === 'fechas' && from && to) {
+    query.set('from', from);
+    query.set('to', to);
+  }
   if (compare) query.set('compare', 'previous');
   return asSearch(query);
 }

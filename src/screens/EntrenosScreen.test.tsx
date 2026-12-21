@@ -484,3 +484,17 @@ describe('EntrenosScreen, "Ver informe"', () => {
     expect(reportButton()).not.toBeInTheDocument();
   });
 });
+
+describe('EntrenosScreen, dates in Todo', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('in Todo starts the dates with the weeks on the screen', async () => {
+    mockWideScreen(false);
+    const training = makeTraining();
+    mockRoutes({ '/training?period=all': ok(training), '/workouts': ok(makePage([hevyRow('A')])), ...DETAILS });
+    open('?periodo=todo');
+    await screen.findByRole('heading', { level: 2, name: 'Entrenos por mes' });
+    await userEvent.click(screen.getByRole('button', { name: 'Elegir fechas' }));
+    expect(screen.getByLabelText('Desde')).toHaveValue(training.period.range!.from);
+  });
+});

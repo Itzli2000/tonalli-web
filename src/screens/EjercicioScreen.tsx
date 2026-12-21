@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatPastDay, formatShortPastDay } from '@/dates';
+import { formatPastDay, formatRange, formatShortPastDay } from '@/dates';
 import { useKeepPeriod, usePeriod } from '@/hooks/use-period';
 import { apiQuery, type PeriodOption } from '@/period';
 import { PeriodBar } from '@/components/PeriodBar';
@@ -128,8 +128,8 @@ function Header({ exercise: { title, primaryMuscle, secondaryMuscles } }: { exer
   );
 }
 
-/** The days of each option, for the card without sessions. */
-const SPANS: Record<PeriodOption, string> = {
+/** The days of each option, for the card without sessions. Your dates are named. */
+const SPANS: Record<Exclude<PeriodOption, 'fechas'>, string> = {
   '7d': 'Últimos 7 días',
   '30d': 'Últimos 30 días',
   '90d': 'Últimos 90 días',
@@ -150,7 +150,7 @@ function Charts({ exercise, option }: { exercise: Exercise; option: PeriodOption
           <TonnageCard exercise={exercise} animate={animate && inOneRow} />
         </>
       ) : (
-        <NoSessions span={SPANS[option]} lastDay={formatPastDay(lastDay, range.to)} />
+        <NoSessions span={option === 'fechas' ? `Del ${formatRange(range.from, range.to)}` : SPANS[option]} lastDay={formatPastDay(lastDay, range.to)} />
       )}
     </div>
   );

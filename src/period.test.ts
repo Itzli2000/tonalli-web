@@ -2,7 +2,9 @@ import {
   apiQuery, defaultStages, keepPeriod, readPeriod, readStages, readView, reportLink, reportOrigin, writePeriod, writeStages, type Period,
 } from './period';
 
-const read = (search: string) => readPeriod(new URLSearchParams(search));
+/** A made-up today: yesterday, the last day a period can reach, is 2026-02-28. */
+const TODAY = '2026-03-01';
+const read = (search: string) => readPeriod(new URLSearchParams(search), TODAY);
 const write = (search: string, period: Period) => writePeriod(new URLSearchParams(search), period).toString();
 const DEFAULT: Period = { option: '90d', compare: false };
 
@@ -49,6 +51,60 @@ describe('the period in the address', () => {
     const params = new URLSearchParams('periodo=30d&sesion=A%26b');
     expect(writePeriod(params, { option: '7d', compare: true }).toString()).toBe('periodo=7d&sesion=A%26b&comparar=si');
     expect(params.toString()).toBe('periodo=30d&sesion=A%26b');
+  });
+});
+
+describe('the dates of your choice in the address', () => {
+  const dates = (from: string, to: string, compare = false): Period => ({ option: 'fechas', compare, from, to });
+
+  it.each<[search: string, period: Period, query: string]>([
+    ['periodo=fechas&desde=2026-01-07&hasta=2026-02-18', dates('2026-01-07', '2026-02-18'), '?period=custom&from=2026-01-07&to=2026-02-18'],
+    [
+      'periodo=fechas&desde=2026-02-28&hasta=2026-02-28&comparar=si',
+      dates('2026-02-28', '2026-02-28', true),
+      '?period=custom&from=2026-02-28&to=2026-02-28&compare=previous',
+    ],
+    // 1,830 days, both counted: the longest the API takes.
+    ['periodo=fechas&desde=2021-02-25&hasta=2026-02-28', dates('2021-02-25', '2026-02-28'), '?period=custom&from=2021-02-25&to=2026-02-28'],
+  ])('"%s" is read, written and asked to the API', (search, period, query) => {
+    expect(read(search)).toEqual(period);
+    expect(write('', period)).toBe(search);
+    expect(apiQuery(period)).toBe(query);
+  });
+
+  it.each([
+    'periodo=fechas',
+    'periodo=fechas&desde=2026-01-07',
+    'periodo=fechas&hasta=2026-01-07',
+    'periodo=fechas&desde=2026-01-07&hasta=',
+    'periodo=fechas&desde=2026-02-30&hasta=2026-02-27',
+    'periodo=fechas&desde=2026-13-45&hasta=2026-02-27',
+    'periodo=fechas&desde=7-1-2026&hasta=2026-02-18',
+    'periodo=fechas&desde=2026-1-7&hasta=2026-02-18',
+    'periodo=fechas&desde=2026-01-07T00:00&hasta=2026-02-18',
+    'periodo=fechas&desde=2026-02-18&hasta=2026-01-07',
+    'periodo=fechas&desde=2026-02-01&hasta=2026-03-01',
+    'periodo=fechas&desde=2021-02-24&hasta=2026-02-28',
+  ])('"%s" is the default, and the address is corrected', (search) => {
+    expect(read(search)).toEqual(DEFAULT);
+    expect(write(search, read(search))).toBe('');
+  });
+
+  it('choosing another option leaves the dates out', () => {
+    expect(write('periodo=fechas&desde=2026-01-07&hasta=2026-02-18', { option: '30d', compare: false })).toBe('periodo=30d');
+    expect(write('', { option: '30d', compare: false, from: '2026-01-07', to: '2026-02-18' })).toBe('periodo=30d');
+  });
+
+  it('wrong dates keep "Comparar"', () => {
+    const search = 'periodo=fechas&desde=2026-02-18&comparar=si';
+    expect(read(search)).toEqual({ option: '90d', compare: true });
+    expect(write(search, read(search))).toBe('comparar=si');
+  });
+
+  it('a link keeps the dates', () => {
+    expect(keepPeriod('?sesion=A&periodo=fechas&desde=2026-01-07&hasta=2026-02-18', { sesion: 'B' }, TODAY)).toBe(
+      '?sesion=B&periodo=fechas&desde=2026-01-07&hasta=2026-02-18',
+    );
   });
 });
 

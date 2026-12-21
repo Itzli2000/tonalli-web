@@ -41,6 +41,7 @@ export function CuerpoScreen() {
           onChange={setPeriod}
           report="cuerpo"
           dates={state.kind === 'ready' ? comparedDates(state.data.comparison, state.data.asOf) : null}
+          days={state.kind === 'ready' ? state.data.period.range : null}
         />
       )}
       {state.kind === 'loading' && <Loading />}
