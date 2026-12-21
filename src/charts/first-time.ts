@@ -1,25 +1,18 @@
 import { useEffect, useState } from 'react';
 
-function seen(key: string): boolean {
-  try {
-    return sessionStorage.getItem(key) !== null;
-  } catch {
-    // Storage can be blocked. Without memory it is better not to move than to move every time.
-    return true;
-  }
+/** Lives as long as the page: moving between screens keeps it and a reload clears it. */
+const seen = new Set<string>();
+
+/** Whether this is the first time since the page loaded that something is shown, for what moves only once. */
+export function useFirstTime(name: string): boolean {
+  const [first] = useState(() => !seen.has(name));
+  useEffect(() => {
+    seen.add(name);
+  }, [name]);
+  return first;
 }
 
-/** Whether this is the first time in the session that something is shown, for what moves only once. */
-export function useFirstTime(name: string): boolean {
-  const key = `seen:${name}`;
-  const [first] = useState(() => !seen(key));
-  useEffect(() => {
-    if (!first) return;
-    try {
-      sessionStorage.setItem(key, '1');
-    } catch {
-      // Full or read-only: the worst case is one more run.
-    }
-  }, [first, key]);
-  return first;
+/** Starts over, as a reload does. For the tests, which share one page. */
+export function forgetAll(): void {
+  seen.clear();
 }
