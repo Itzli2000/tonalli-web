@@ -299,3 +299,14 @@ describe('ActividadScreen, "Ver informe"', () => {
     expect(reportButton()).toBeInTheDocument();
   });
 });
+
+describe('ActividadScreen, dates of your choice', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('in Todo they start with the days on the screen', async () => {
+    const activity = makeActivity({ key: 'all' });
+    await show(activity, '/actividad?periodo=todo');
+    await userEvent.click(screen.getByRole('button', { name: 'Elegir fechas' }));
+    expect(screen.getByLabelText('Desde')).toHaveValue(activity.period.range!.from);
+  });
+});

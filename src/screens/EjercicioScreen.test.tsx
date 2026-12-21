@@ -197,6 +197,20 @@ describe('EjercicioScreen', () => {
       expect(within(card('Progresión')).getByText('2 sesiones en este periodo')).toBeInTheDocument();
     });
 
+    it('an empty period of your dates names them, as the API sends them', async () => {
+      serve({ '/exercises/T-1?period=custom&from=2025-10-18&to=2026-01-15': makeProgress({ oneRepMax: [], lastDay: '2025-08-10' }) });
+      open(null, '/entrenos/ejercicios/T-1?periodo=fechas&desde=2025-10-18&hasta=2026-01-15');
+      expect(await screen.findByText('Sin sesiones en este periodo')).toBeInTheDocument();
+      expect(within(card('Progresión')).getByText('Del 18 de octubre al 15 de enero')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Elegir fechas' })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('an empty period names its days', async () => {
+      serve({ '/exercises/T-1?period=7d': makeProgress({ oneRepMax: [], lastDay: '2026-01-05' }) });
+      open(null, '/entrenos/ejercicios/T-1?periodo=7d');
+      expect(await within(await screen.findByRole('heading', { level: 2, name: 'Progresión' }).then((h) => h.closest<HTMLElement>('[data-slot=card]')!)).findByText('Últimos 7 días')).toBeInTheDocument();
+    });
+
     it('an empty period says the day of the last session', async () => {
       serve({ '/exercises/T-1?period=7d': makeProgress({ oneRepMax: [], lastDay: '2026-01-05' }) });
       open(null, '/entrenos/ejercicios/T-1?periodo=7d');

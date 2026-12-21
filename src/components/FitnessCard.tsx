@@ -29,6 +29,7 @@ export interface FitnessComparison {
 /** "de los 90 días": what the comparison covers, while the lines keep their 12 months. */
 const COMPARED_PERIODS = {
   '7d': 'los 7 días', '30d': 'los 30 días', '90d': 'los 90 días', ytd: 'lo que va del año', all: 'todo tu historial',
+  custom: 'las fechas que elegiste',
 } as const;
 
 /** More missing months than this are counted instead of listed. */

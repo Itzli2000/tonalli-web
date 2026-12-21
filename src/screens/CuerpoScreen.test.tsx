@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Body } from '@/api/body';
@@ -347,5 +347,45 @@ describe('CuerpoScreen, "Ver informe"', () => {
     const ranges = { beforeRange: { from: '2025-07-21', to: '2025-10-19' }, nowRange: { from: '2025-10-20', to: '2026-01-18' } };
     await show({ ...body, comparison: { kind: 'average', ...ranges } }, '/cuerpo?comparar=si');
     expect(screen.getByText(paragraph('21 jul al 19 oct 2025 contra 20 oct 2025 al 18 ene'))).toBeInTheDocument();
+  });
+});
+
+describe('CuerpoScreen, dates of your choice', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('asks the API for them, and its links keep them', async () => {
+    const address = '/cuerpo?periodo=fechas&desde=2025-10-01&hasta=2025-12-17&comparar=si';
+    const fetchMock = await show(withComparison(makeBody()), address);
+    expect(fetchMock).toHaveBeenCalledWith('/body?period=custom&from=2025-10-01&to=2025-12-17&compare=previous', expect.anything());
+    expect(screen.getByRole('switch', { name: 'Comparar con las semanas anteriores' })).toBeChecked();
+    expect(screen.getByRole('link', { name: 'Ver informe' })).toHaveAttribute('href', address.replace('/cuerpo', '/informe'));
+  });
+
+  it('impossible dates are 90 days', async () => {
+    const fetchMock = await show(makeBody(), '/cuerpo?periodo=fechas&desde=2025-12-17&hasta=2025-10-01');
+    expect(fetchMock).toHaveBeenCalledWith('/body', expect.anything());
+    expect(screen.getByRole('radio', { name: '90 días' })).toBeChecked();
+  });
+
+  it('choosing dates asks for them', async () => {
+    const fetchMock = await show(makeBody());
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(makeBody())));
+    await userEvent.click(screen.getByRole('button', { name: 'Elegir fechas' }));
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2025-10-01' } });
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2025-12-17' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Ver estas fechas' }));
+    expect(fetchMock).toHaveBeenLastCalledWith('/body?period=custom&from=2025-10-01&to=2025-12-17', expect.anything());
+    expect(screen.getByRole('button', { name: 'Elegir fechas' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
+describe('CuerpoScreen, dates in Todo', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('in Todo starts the dates with the weeks on the screen', async () => {
+    const body = makeBody();
+    await show(body, '/cuerpo?periodo=todo');
+    await userEvent.click(screen.getByRole('button', { name: 'Elegir fechas' }));
+    expect(screen.getByLabelText('Desde')).toHaveValue(body.period.range!.from);
   });
 });

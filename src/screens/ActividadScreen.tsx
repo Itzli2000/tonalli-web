@@ -46,7 +46,8 @@ export function ActividadScreen() {
   const [period, setPeriod] = usePeriod();
   const { state, retry } = usePeriodData(() => getActivity(period), apiQuery(period));
   const dates = state.kind === 'ready' ? comparedDates(state.data.comparison, state.data.asOf) : null;
-  const bar = <PeriodBar period={period} onChange={setPeriod} report="actividad" dates={dates} />;
+  const days = state.kind === 'ready' ? state.data.period.range : null;
+  const bar = <PeriodBar period={period} onChange={setPeriod} report="actividad" dates={dates} days={days} />;
 
   if (state.kind === 'loading') return <Loading bar={bar} />;
   if (state.kind === 'error') {

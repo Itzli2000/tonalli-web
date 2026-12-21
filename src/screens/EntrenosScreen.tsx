@@ -89,7 +89,8 @@ export function EntrenosScreen() {
   const failed = sessions.kind === 'error' || (training.state.kind === 'error' && hevy === null);
   const dates = training.state.kind === 'ready' ? comparedDates(training.state.data.comparison, training.state.data.asOf) : null;
   // Until it is known there is no data at all, the period can be changed and the report opened.
-  const bar = !noData && <PeriodBar period={period} onChange={setPeriod} report="entrenos" dates={dates} />;
+  const days = training.state.kind === 'ready' ? training.state.data.period.range : null;
+  const bar = !noData && <PeriodBar period={period} onChange={setPeriod} report="entrenos" dates={dates} days={days} />;
 
   return (
     <>

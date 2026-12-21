@@ -150,6 +150,7 @@ describe('FitnessCard', () => {
       ['90d', 'los 90 días'],
       ['ytd', 'lo que va del año'],
       ['all', 'todo tu historial'],
+      ['custom', 'las fechas que elegiste'],
     ] as const)('in %s says that the lines are of 12 months and the comparison of %s', (key, text) => {
       drawCompared({}, key);
       expect(screen.getByText(`Las líneas son de 12 meses; la comparación, de ${text}.`)).toBeInTheDocument();

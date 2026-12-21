@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { Link, useLocation } from 'react-router';
+import { DatesDialog } from '@/components/DatesDialog';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -9,7 +10,7 @@ import { formatShortPastRange } from '@/dates';
 import { reportLink, type Period, type PeriodOption, type ReportOrigin } from '@/period';
 
 interface Option {
-  value: PeriodOption;
+  value: Exclude<PeriodOption, 'fechas'>;
   text: string;
   /** What a screen reader says, when "d" would not be clear. */
   name?: string;
@@ -26,7 +27,9 @@ const OPTIONS: Option[] = [
   { value: 'todo', text: 'Todo', compares: FIRST_AND_LAST },
 ];
 
-const isOption = (value: string): value is PeriodOption => OPTIONS.some((option) => option.value === value);
+const isOption = (value: string): value is Option['value'] => OPTIONS.some((option) => option.value === value);
+/** With your dates the weeks are compared with as many weeks before. */
+const WEEKS_BEFORE = 'Comparar con las semanas anteriores';
 
 interface PeriodBarProps {
   period: Period;
@@ -37,32 +40,38 @@ interface PeriodBarProps {
   report?: ReportOrigin;
   /** What "Comparar" compares, said only with the switch on. `asOf` is the last complete day. */
   dates?: ComparedDates | null;
+  /** The days the screen shows, so "Elegir fechas" starts with them in Todo. */
+  days?: { from: string; to: string } | null;
 }
 
 /**
  * The period of a screen, "Comparar" and "Ver informe". The switch goes under the options on a phone and
  * next to them from lg; "Ver informe" always has the next line.
  */
-export function PeriodBar({ period, onChange, comparable = true, report, dates }: PeriodBarProps) {
+export function PeriodBar({ period, onChange, comparable = true, report, dates, days }: PeriodBarProps) {
   const switchId = useId();
-  const { compares } = OPTIONS.find(({ value }) => value === period.option)!;
+  const compares = OPTIONS.find(({ value }) => value === period.option)?.compares ?? WEEKS_BEFORE;
   const choose = (
     <div className="flex flex-col items-start gap-x-6 lg:flex-row lg:items-center">
-      <ToggleGroup
-        type="single"
-        variant="outline"
-        aria-label="Periodo"
-        value={period.option}
-        // Tapping the chosen option again would leave none, and one is always chosen.
-        onValueChange={(value) => isOption(value) && onChange({ ...period, option: value })}
-        className="w-full min-[375px]:w-fit"
-      >
-        {OPTIONS.map(({ value, text, name }) => (
-          <ToggleGroupItem key={value} value={value} aria-label={name} className="h-11 flex-1 px-3 text-[15px] font-normal min-[375px]:flex-none">
-            {text}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+      <div className="flex w-full gap-2 min-[375px]:w-fit">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          aria-label="Periodo"
+          // With your dates none of the five is chosen: the calendar is.
+          value={period.option}
+          // Tapping the chosen option again would leave none, and one is always chosen. The dates stay out.
+          onValueChange={(value) => isOption(value) && onChange({ option: value, compare: period.compare })}
+          className="min-w-0 flex-1 min-[375px]:flex-none"
+        >
+          {OPTIONS.map(({ value, text, name }) => (
+            <ToggleGroupItem key={value} value={value} aria-label={name} className="h-11 flex-auto px-1.5 text-[15px] font-normal min-[375px]:flex-none min-[375px]:px-3">
+              {text}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <DatesDialog period={period} days={days} onChoose={onChange} />
+      </div>
       {comparable && (
         <div className="flex min-h-11 items-center gap-3">
           <Switch id={switchId} checked={period.compare} onCheckedChange={(compare) => onChange({ ...period, compare })} />

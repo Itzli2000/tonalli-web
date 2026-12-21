@@ -31,7 +31,7 @@ type Key = Activity['period']['key'];
 /** How many days each period has, as the API counts them: "ytd" from January 1. */
 function lengthOf(key: Key, asOf: string): number {
   if (key === 'ytd') return (Date.parse(asOf) - Date.parse(`${asOf.slice(0, 4)}-01-01`)) / 86_400_000 + 1;
-  return { '7d': 7, '30d': 30, '90d': DAYS, all: 650 }[key];
+  return { '7d': 7, '30d': 30, '90d': DAYS, all: 650, custom: DAYS }[key];
 }
 
 interface Options {

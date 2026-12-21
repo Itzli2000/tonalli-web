@@ -62,6 +62,8 @@ describe('PeriodBar', () => {
     await userEvent.keyboard(' ');
     expect(onChange).toHaveBeenLastCalledWith({ option: 'anio', compare: false });
     await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Elegir fechas' })).toHaveFocus();
+    await userEvent.tab();
     expect(toggle()).toHaveFocus();
     await userEvent.keyboard(' ');
     expect(onChange).toHaveBeenLastCalledWith({ option: 'anio', compare: true });
@@ -146,3 +148,34 @@ describe('PeriodBar, "Ver informe"', () => {
   });
 });
 
+
+describe('PeriodBar, dates of your choice', () => {
+  const FECHAS: Period = { option: 'fechas', compare: false, from: '2025-11-05', to: '2026-01-20' };
+  beforeEach(() => onChange.mockReset());
+
+  it('has the calendar button last, next to the options, also without "Comparar"', () => {
+    show({ option: '90d', compare: false }, false);
+    const calendar = screen.getByRole('button', { name: 'Elegir fechas' });
+    expect(calendar.parentElement).toContainElement(screen.getByRole('radiogroup', { name: 'Periodo' }));
+    expect(calendar.previousElementSibling).toBe(screen.getByRole('radiogroup', { name: 'Periodo' }));
+  });
+
+  it('with your dates no option is chosen, the calendar is, and the switch says weeks', () => {
+    show(FECHAS);
+    expect(chosen()).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Elegir fechas' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('switch', { name: 'Comparar con las semanas anteriores' })).not.toBeChecked();
+  });
+
+  it('choosing an option leaves the dates', async () => {
+    show({ ...FECHAS, compare: true });
+    await userEvent.click(option('30 días'));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ option: '30d', compare: true });
+  });
+
+  it('turning "Comparar" on keeps the dates', async () => {
+    show(FECHAS);
+    await userEvent.click(toggle());
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ ...FECHAS, compare: true });
+  });
+});

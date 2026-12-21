@@ -570,7 +570,7 @@ export interface components {
         };
         PeriodDto: {
             /** @enum {string} */
-            key: "7d" | "30d" | "90d" | "ytd" | "all";
+            key: "7d" | "30d" | "90d" | "ytd" | "all" | "custom";
             /** @description What the charts cover; null when they are by weeks and none is complete. */
             range: components["schemas"]["RangeDto"] | null;
             /**
@@ -1606,7 +1606,11 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description 90d by default. */
-                period?: "7d" | "30d" | "90d" | "ytd" | "all";
+                period?: "7d" | "30d" | "90d" | "ytd" | "all" | "custom";
+                /** @description Only with period=custom, which needs it. */
+                from?: string;
+                /** @description Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from. */
+                to?: string;
                 /** @description none by default. previous compares with the period before, or the first week with the last one. */
                 compare?: "previous" | "none";
             };
@@ -1649,7 +1653,11 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description 90d by default. */
-                period?: "7d" | "30d" | "90d" | "ytd" | "all";
+                period?: "7d" | "30d" | "90d" | "ytd" | "all" | "custom";
+                /** @description Only with period=custom, which needs it. */
+                from?: string;
+                /** @description Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from. */
+                to?: string;
                 /** @description none by default. previous compares with the period before, or the first week with the last one. */
                 compare?: "previous" | "none";
             };
@@ -1692,7 +1700,11 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description 90d by default. */
-                period?: "7d" | "30d" | "90d" | "ytd" | "all";
+                period?: "7d" | "30d" | "90d" | "ytd" | "all" | "custom";
+                /** @description Only with period=custom, which needs it. */
+                from?: string;
+                /** @description Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from. */
+                to?: string;
                 /** @description none by default. previous compares with the period before, or the first week with the last one. */
                 compare?: "previous" | "none";
             };
@@ -1816,7 +1828,11 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description 90d by default. */
-                period?: "7d" | "30d" | "90d" | "ytd" | "all";
+                period?: "7d" | "30d" | "90d" | "ytd" | "all" | "custom";
+                /** @description Only with period=custom, which needs it. */
+                from?: string;
+                /** @description Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from. */
+                to?: string;
             };
             header?: never;
             path: {
@@ -1872,7 +1888,11 @@ export interface operations {
                 /** @description Ahora. Only with against, and without period. */
                 stage?: string;
                 /** @description 90d by default. */
-                period?: "7d" | "30d" | "90d" | "ytd" | "all";
+                period?: "7d" | "30d" | "90d" | "ytd" | "all" | "custom";
+                /** @description Only with period=custom, which needs it. */
+                from?: string;
+                /** @description Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from. */
+                to?: string;
             };
             header?: never;
             path?: never;
