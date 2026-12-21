@@ -60,6 +60,26 @@ describe('CuerpoScreen', () => {
     expect(within(card('Peso')).getByText('Abajo, tus etapas.')).toBeInTheDocument();
   });
 
+  it('names the last stage after the sentence about them when its band has no room', async () => {
+    await show(makeBody({ stages: [
+      { id: 'a', name: 'Etapa A', kind: 'other', startsOn: '2025-10-20', endsOn: '2026-01-14' },
+      { id: 'b', name: 'Etapa larga', kind: 'other', startsOn: '2026-01-17', endsOn: null },
+    ] }));
+    expect(
+      within(card('Peso')).getByText('La franja es donde estuviste la mitad de las semanas. Abajo, tus etapas. La última es Etapa larga.'),
+    ).toBeInTheDocument();
+  });
+
+  it('with stages, body fat keeps an empty row for them only side by side', async () => {
+    await show(makeBody({ stages: [{ id: 'a', name: 'Etapa A', kind: 'other', startsOn: '2025-09-01', endsOn: null }] }));
+    expect(card('Grasa').querySelector('[role=img]')!.closest('.relative')).toHaveClass('h-55.5', 'xl:h-63');
+  });
+
+  it('without stages, body fat has no room for them', async () => {
+    await show(makeBody());
+    expect(card('Grasa').querySelector('[role=img]')!.closest('.relative')).not.toHaveClass('xl:h-63');
+  });
+
   it('without a usual range does not explain it', async () => {
     await show(makeBody({ usualRange: null }));
     expect(screen.queryByText(/franja|sueles/)).not.toBeInTheDocument();

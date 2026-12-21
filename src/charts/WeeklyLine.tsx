@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId } from 'react';
 import { cn, type ClassValue } from 'cn';
 import {
   DefaultZIndexes, Line, LineChart, ReferenceArea, ReferenceLine, XAxis, YAxis, ZIndexLayer, type ActiveDotProps,
@@ -8,12 +8,14 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { addDays, formatDay, formatRange, formatShortDay, formatShortMonth, formatWeek } from '@/dates';
 import { oneDecimal, upToTwo } from '@/numbers';
 import { HatchPattern } from './HatchPattern';
-import { STAGE_HEIGHT, StageBands } from './StageBands';
+import { StageBands } from './StageBands';
 import { placeStages, stagesText } from './stage-bands-geometry';
 import { gapsOf } from './horizon-geometry';
 import { chartClass, haloClass, lineShape, lineStyle } from './line-parts';
 import { useSize } from './use-size';
-import { CHARACTER, lineScale, namedWeeks, placeLabel, type Label } from './weekly-line-geometry';
+import {
+  CHARACTER, DATES_ROOM, footHeight, lineScale, namedWeeks, placeLabel, WITH_STAGES_HEIGHT, type Label,
+} from './weekly-line-geometry';
 
 /** The weeks of a period that has at least one complete week. */
 type Series = NonNullable<Body['weight']['series']>;
@@ -23,9 +25,6 @@ type Week = Series['points'][number] & { week: number; before: number | null };
 const config = { value: { color: 'var(--series)' } } satisfies ChartConfig;
 /** Above the plot, for a text over the highest week; and under it, for the dates. */
 const HEAD = 20;
-const FOOT = 22;
-/** Under the dates, the row of the stages. */
-const STAGES_ROW = STAGE_HEIGHT + 8;
 /** From the sides of the plot to the first and to the last week. */
 const INSET_LEFT = 6;
 const INSET_RIGHT = 12;
@@ -53,15 +52,19 @@ interface WeeklyLineProps {
   context?: Series | null;
   /** The stages that touch the period, oldest first, on the same scale of time. */
   stages?: Body['stages'];
+  /** Without stages, keep their row empty when side by side, so the dates line up with a chart that has them. */
+  stageRow?: 'side-by-side';
+  /** The note about the stages, for the card to say with its other notes: "La última es …", or null. */
+  onStagesNote?: (note: string | null) => void;
 }
 
 /** One point per week with a scale at the left, which does not start at 0. */
 export function WeeklyLine({
-  name, unit, readings, series, limit = null, band = null, animate = false, context = null, stages = [],
+  name, unit, readings, series, limit = null, band = null, animate = false, context = null, stages = [], stageRow, onStagesNote,
 }: WeeklyLineProps) {
   const id = useId();
   const withStages = stages.length > 0;
-  const { ref, width, height } = useSize<HTMLDivElement>({ width: 326, height: withStages ? 252 : 222 });
+  const { ref, width, height } = useSize<HTMLDivElement>({ width: 326, height: withStages ? WITH_STAGES_HEIGHT : 222 });
   const appear = animate && 'motion-safe:animate-appear-point';
 
   const earlier = context?.points ?? [];
@@ -79,7 +82,7 @@ export function WeeklyLine({
   // The kilos go without their unit, which is in the figure of the card. A percentage always has it.
   const scaleTexts = scale.lines.map((line) => upToTwo.format(line) + (unit === '%' ? ' %' : ''));
   const plotLeft = Math.ceil(Math.max(...scaleTexts.map((text) => text.length)) * CHARACTER) + 8;
-  const foot = FOOT + (withStages ? STAGES_ROW : 0);
+  const foot = footHeight({ stages: withStages, keepRow: stageRow === 'side-by-side', height });
   const plotBottom = height - foot;
   const weekWidth = (width - INSET_RIGHT - plotLeft - INSET_LEFT) / Math.max(weeks.length - 1, 1);
   const x = (week: number) => plotLeft + INSET_LEFT + week * weekWidth;
@@ -87,6 +90,7 @@ export function WeeklyLine({
   const edges = [-INSET_LEFT / weekWidth, weeks.length - 1 + INSET_RIGHT / weekWidth];
   const placed = placeStages(stages, weeks.map(({ date }) => date), x, [plotLeft, width]);
   const aboutStages = stagesText(stages, placed, series.range.to);
+  useEffect(() => onStagesNote?.(aboutStages.note), [onStagesNote, aboutStages.note]);
   // A narrow band grows up to this height, or the line would hide it.
   const bandRoom = band ? Math.max(0, (scale.top - scale.bottom) / 15 - (band.high - band.low)) / 2 : 0;
 
@@ -218,8 +222,7 @@ export function WeeklyLine({
   }
 
   return (
-    <>
-    <div ref={ref} className={cn('relative', withStages ? 'h-63' : 'h-55.5')}>
+    <div ref={ref} className={cn('relative', withStages ? 'h-63' : stageRow === 'side-by-side' ? 'h-55.5 xl:h-63' : 'h-55.5')}>
       <ChartContainer
         config={config}
         initialDimension={{ width, height }}
@@ -303,7 +306,7 @@ export function WeeklyLine({
                 <text
                   key={date}
                   x={x(week)}
-                  y={plotBottom + FOOT - 6}
+                  y={plotBottom + DATES_ROOM - 6}
                   textAnchor={week === 0 ? 'start' : week === weeks.length - 1 ? 'end' : 'middle'}
                   className="fill-muted-foreground"
                 >
@@ -312,12 +315,10 @@ export function WeeklyLine({
               ))}
             {gapLabels()}
             {labels()}
-            {withStages && <StageBands stages={placed} top={plotBottom + FOOT + 4} />}
+            {withStages && <StageBands stages={placed} top={plotBottom + DATES_ROOM + 4} />}
           </ZIndexLayer>
         </LineChart>
       </ChartContainer>
     </div>
-    {aboutStages.note && <p className="text-xs leading-normal text-muted-foreground">{aboutStages.note}</p>}
-    </>
   );
 }

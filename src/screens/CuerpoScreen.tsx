@@ -73,6 +73,8 @@ function Report({ body: { weight, bodyFat, comparison, asOf, stages } }: { body:
   const animate = useFirstTime('cuerpo');
   // In one column only the first chart is on the screen on arrival; the other is already drawn.
   const [inOneRow] = useState(fitsTwoCharts);
+  // The chart knows whether the last band has room for its name; the card says it after its sentence.
+  const [stagesNote, setStagesNote] = useState<string | null>(null);
   // In 7 d one note explains the grey weeks: in the first card that draws them.
   const greyNote = <p>{GREY_WEEKS}</p>;
   const notedInWeight = isDrawn(weight) && weight.context !== null;
@@ -86,11 +88,16 @@ function Report({ body: { weight, bodyFat, comparison, asOf, stages } }: { body:
         limit={weight.limitKg}
         band={weight.usualRange}
         stages={stages}
+        onStagesNote={setStagesNote}
         animate={animate}
         compared={comparison && weight.comparison && <ComparisonFigures comparison={weight.comparison} kind={comparison.kind} asOf={asOf} format={oneDecimal.format} unit="kg" />}
       >
         {(weight.usualRange || stages.length > 0) && (
-          <p>{[weight.usualRange && 'La franja es donde estuviste la mitad de las semanas.', stages.length > 0 && 'Abajo, tus etapas.'].filter(Boolean).join(' ')}</p>
+          <p>
+            {[weight.usualRange && 'La franja es donde estuviste la mitad de las semanas.', stages.length > 0 && 'Abajo, tus etapas.', stagesNote]
+              .filter(Boolean)
+              .join(' ')}
+          </p>
         )}
         {notedInWeight && greyNote}
         {weight.limitKg === null && (
@@ -104,6 +111,7 @@ function Report({ body: { weight, bodyFat, comparison, asOf, stages } }: { body:
         unit="%"
         readings="mediciones"
         metric={bodyFat}
+        stageRow={stages.length > 0 ? 'side-by-side' : undefined}
         animate={animate && inOneRow}
         compared={
           comparison &&
@@ -142,6 +150,8 @@ interface WeeklyCardProps {
   band?: Body['weight']['usualRange'];
   /** Only the weight draws the stages. */
   stages?: Body['stages'];
+  stageRow?: 'side-by-side';
+  onStagesNote?: (note: string | null) => void;
   animate: boolean;
   /** With "Comparar", before, now and change: they take the place of the average. */
   compared?: ReactNode;
