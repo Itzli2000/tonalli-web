@@ -28,7 +28,8 @@ function openAt(path: string, { signedIn = true, answers = ANSWERS } = {}) {
   const fetchMock = vi.fn(async (url: string) => {
     if (url === '/auth/logout') return new Response(null, { status: 204 });
     if (url === '/auth/me' && !signedIn) return new Response('{}', { status: 401 });
-    return new Response(JSON.stringify(answers[url]), { status: 200 });
+    // The period of the query does not matter here: every period gets the same answer.
+    return new Response(JSON.stringify(answers[url.split('?')[0]]), { status: 200 });
   });
   vi.stubGlobal('fetch', fetchMock);
   const router = createMemoryRouter(routes, { initialEntries: [path] });

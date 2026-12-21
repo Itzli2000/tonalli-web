@@ -1,16 +1,16 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Body } from '@/api/body';
-import { emptyBody, makeBody, noWeeks } from '../test/body';
+import { compared, emptyBody, makeBody, noWeeks, notCompared, withComparison } from '../test/body';
 import { mockFetch } from '../test/mock-fetch';
 import { mockWideScreen } from '../test/wide-screen';
 import { CuerpoScreen } from './CuerpoScreen';
 
-const open = () => render(<MemoryRouter><CuerpoScreen /></MemoryRouter>);
-async function show(body: Body) {
+const open = (address = '/cuerpo') => render(<MemoryRouter initialEntries={[address]}><CuerpoScreen /></MemoryRouter>);
+async function show(body: Body, address?: string) {
   const fetchMock = mockFetch({ status: 200, body });
-  open();
+  open(address);
   await screen.findByRole('heading', { level: 2, name: 'Peso' });
   return fetchMock;
 }
@@ -70,7 +70,7 @@ describe('CuerpoScreen', () => {
 
   it('a card without data says so, without a chart', async () => {
     await show(makeBody({ weight: noWeeks, usualRange: null }));
-    expect(within(card('Peso')).getByText('Sin pesajes en estas 13 semanas')).toBeInTheDocument();
+    expect(within(card('Peso')).getByText('Sin pesajes en este periodo')).toBeInTheDocument();
     expect(within(card('Peso')).queryByRole('img')).not.toBeInTheDocument();
     expect(card('Peso')).not.toHaveTextContent(/NaN|null|Promedio/);
     expect(within(card('Grasa')).getByRole('img')).toBeInTheDocument();
@@ -111,7 +111,7 @@ describe('CuerpoScreen', () => {
 
   it('without body fat says so in its card only', async () => {
     await show(makeBody({ bodyFat: noWeeks, change: null }));
-    expect(within(card('Grasa')).getByText('Sin mediciones en estas 13 semanas')).toBeInTheDocument();
+    expect(within(card('Grasa')).getByText('Sin mediciones en este periodo')).toBeInTheDocument();
     expect(within(card('Peso')).getByRole('img')).toBeInTheDocument();
   });
 
@@ -121,6 +121,15 @@ describe('CuerpoScreen', () => {
     expect(await screen.findByText('Aún no hay datos')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ir a Ajustes' })).toHaveAttribute('href', '/ajustes');
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Periodo' })).not.toBeInTheDocument();
+  });
+
+  it('with data, but none in the period, keeps the selector over two empty cards, so the period can be left', async () => {
+    await show(makeBody({ weight: noWeeks, usualRange: null, bodyFat: noWeeks, change: null }));
+    expect(screen.getByRole('radiogroup', { name: 'Periodo' })).toBeInTheDocument();
+    expect(within(card('Peso')).getByText('Sin pesajes en este periodo')).toBeInTheDocument();
+    expect(within(card('Grasa')).getByText('Sin mediciones en este periodo')).toBeInTheDocument();
+    expect(screen.queryByText('Aún no hay datos')).not.toBeInTheDocument();
   });
 
   it('while it loads says so, under the title and with the place of both cards', () => {
@@ -129,15 +138,75 @@ describe('CuerpoScreen', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Cuerpo' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Cargando tu peso y tu grasa…');
     expect(screen.getByRole('status').querySelectorAll('[data-slot=card]')).toHaveLength(2);
+    expect(screen.getByRole('radiogroup', { name: 'Periodo' })).toBeInTheDocument();
   });
 
   it('if it fails offers to try again', async () => {
     mockFetch({ status: 500, body: { error: 'INTERNAL' } }, { status: 200, body: makeBody() });
     open();
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar tu peso y tu grasa');
+    expect(screen.getByRole('radiogroup', { name: 'Periodo' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Peso' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('asks for the period of the address', async () => {
+    const fetchMock = await show(withComparison(makeBody()), '/cuerpo?periodo=30d&comparar=si');
+    expect(fetchMock).toHaveBeenCalledWith('/body?period=30d&compare=previous', expect.anything());
+    expect(screen.getByRole('radio', { name: '30 días' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Comparar con los 30 días anteriores' })).toBeChecked();
+  });
+
+  it('changing the period shows the skeleton under the selector and asks for the new one', async () => {
+    const fetchMock = mockFetch({ status: 200, body: makeBody() });
+    open();
+    await screen.findByRole('heading', { level: 2, name: 'Peso' });
+    fetchMock.mockImplementationOnce(() => new Promise(() => {}));
+    await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando tu peso y tu grasa…');
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '30 días' })).toBeChecked();
+    expect(fetchMock).toHaveBeenLastCalledWith('/body?period=30d', expect.anything());
+  });
+
+  it('after two quick changes shows the last one, although its answer arrives first', async () => {
+    const answers = new Map<string, (body: Body) => void>();
+    const fetchMock = mockFetch({ status: 200, body: makeBody() });
+    open();
+    await screen.findByRole('heading', { level: 2, name: 'Peso' });
+    fetchMock.mockImplementation(
+      (url?: unknown) => new Promise((resolve) => answers.set(String(url), (body) => resolve(new Response(JSON.stringify(body), { status: 200 })))),
+    );
+    await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
+    await userEvent.click(screen.getByRole('radio', { name: '7 días' }));
+    await act(async () => answers.get('/body?period=7d')!(makeBody({ weight: [...noWeeks.slice(1), 78.4] })));
+    await act(async () => answers.get('/body?period=30d')!(makeBody({ weight: [...noWeeks.slice(1), 79.6] })));
+    expect(card('Peso')).toHaveTextContent('78.4 kg');
+    expect(screen.queryByText(/79\.6/)).not.toBeInTheDocument();
+  });
+
+  it('with "Comparar" the figures take the place of the average and of the sentence about body fat', async () => {
+    await show(withComparison(makeBody()), '/cuerpo?comparar=si');
+    const weight = within(card('Peso'));
+    expect(weight.getByText('Cambio').closest('dl')).toHaveTextContent('Antes82.7 kgAhora80.9 kgCambio−1.8 kg');
+    expect(weight.getByText('La franja es donde estuviste la mitad de las semanas.')).toBeInTheDocument();
+    expect(within(card('Grasa')).getByText('Cambio').closest('dl')).toHaveTextContent('Antes21.8 %Ahora20.5 %Cambio−1.3 puntos');
+    expect(screen.queryByText(/Promedio de las/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/que hace/)).not.toBeInTheDocument();
+  });
+
+  it('with "Comparar" a card without enough data says so, and the other compares', async () => {
+    await show(withComparison(makeBody(), { weight: compared(81.2, 80.9), bodyFat: notCompared }), '/cuerpo?comparar=si');
+    expect(within(card('Peso')).getByText('Cambio').closest('dl')).toHaveTextContent('−0.3 kg');
+    expect(within(card('Grasa')).getByText('Sin datos para comparar')).toBeInTheDocument();
+    expect(within(card('Peso')).queryByText('Sin datos para comparar')).not.toBeInTheDocument();
+  });
+
+  it('with one week does not repeat its figure as the average', async () => {
+    await show(makeBody({ weight: [80.1], bodyFat: [20.1], usualRange: null, change: null }), '/cuerpo?periodo=7d');
+    expect(card('Peso')).toHaveTextContent('80.1 kg');
+    expect(screen.queryByText(/Promedio de las/)).not.toBeInTheDocument();
   });
 
   const moving = () => ['Peso', 'Grasa'].map((name) => card(name).querySelectorAll('[class*="motion-safe:"]').length > 0);
@@ -155,6 +224,16 @@ describe('CuerpoScreen', () => {
     expect(moving()).toEqual([true, true]);
     unmount();
     open();
+    await screen.findByRole('heading', { level: 2, name: 'Peso' });
+    expect(moving()).toEqual([false, false]);
+  });
+
+  it('moves the first chart once: changing the period does not move it again', async () => {
+    mockFetch({ status: 200, body: makeBody() }, { status: 200, body: makeBody() });
+    open();
+    await screen.findByRole('heading', { level: 2, name: 'Peso' });
+    expect(moving()).toEqual([true, false]);
+    await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
     await screen.findByRole('heading', { level: 2, name: 'Peso' });
     expect(moving()).toEqual([false, false]);
   });

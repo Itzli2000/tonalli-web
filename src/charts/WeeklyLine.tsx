@@ -5,13 +5,13 @@ import {
 } from 'recharts';
 import type { Body } from '@/api/body';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
-import { addDays, formatDay, formatRange, formatShortDay, formatWeek } from '@/dates';
+import { addDays, formatDay, formatRange, formatShortDay, formatShortMonth, formatWeek } from '@/dates';
 import { oneDecimal, upToTwo } from '@/numbers';
 import { HatchPattern } from './HatchPattern';
 import { gapsOf } from './horizon-geometry';
 import { chartClass, haloClass, lineShape, lineStyle } from './line-parts';
 import { useSize } from './use-size';
-import { CHARACTER, lineScale, placeLabel, type Label } from './weekly-line-geometry';
+import { CHARACTER, lineScale, namedWeeks, placeLabel, type Label } from './weekly-line-geometry';
 
 /** The weeks of a period that has at least one complete week. */
 type Series = NonNullable<Body['weight']['series']>;
@@ -24,8 +24,8 @@ const FOOT = 22;
 /** From the sides of the plot to the first and to the last week. */
 const INSET_LEFT = 6;
 const INSET_RIGHT = 12;
-/** One of every four weeks has its date. */
-const NAMED = 4;
+/** Longer than a year, a date says its month and year, but the last, which is recent. */
+const WEEKS_IN_A_YEAR = 53;
 const BAND_LABEL = 'Donde sueles estar';
 
 /** Hollow when the average of the week comes from few readings. */
@@ -230,8 +230,8 @@ export function WeeklyLine({ name, unit, readings, series, limit = null, band = 
                 {scaleTexts[i]}
               </text>
             ))}
-            {weeks
-              .filter(({ week }) => week % NAMED === 0)
+            {namedWeeks(weeks.length)
+              .map((week) => weeks[week])
               .map(({ week, date }) => (
                 <text
                   key={date}
@@ -240,7 +240,7 @@ export function WeeklyLine({ name, unit, readings, series, limit = null, band = 
                   textAnchor={week === 0 ? 'start' : week === weeks.length - 1 ? 'end' : 'middle'}
                   className="fill-muted-foreground"
                 >
-                  {formatShortDay(date)}
+                  {weeks.length > WEEKS_IN_A_YEAR && week < weeks.length - 1 ? `${formatShortMonth(date)} ${date.slice(0, 4)}` : formatShortDay(date)}
                 </text>
               ))}
             {gapLabels()}
