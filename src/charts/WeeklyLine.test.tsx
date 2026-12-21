@@ -68,9 +68,10 @@ describe('WeeklyLine', () => {
     expect(description).not.toMatch(/ímite|sueles/);
   });
 
-  it('a usual range of a single value can still be seen', () => {
-    const { container } = draw(Array(13).fill(80), { band: { low: 80, high: 80 } });
-    expect(Number(container.querySelector('.recharts-reference-area path')?.getAttribute('height'))).toBeGreaterThan(2);
+  // The line with its halo is 6 px thick.
+  it.each([[80, 80], [80, 80.1]])('a usual range from %d to %d can be seen behind the line', (low, high) => {
+    const { container } = draw(Array(13).fill(80), { band: { low, high } });
+    expect(Number(container.querySelector('.recharts-reference-area path')?.getAttribute('height'))).toBeCloseTo(12);
   });
 
   it('says how far above the limit the last week is', () => {

@@ -67,8 +67,8 @@ export function WeeklyLine({ name, unit, readings, series, limit = null, band = 
   const x = (week: number) => plotLeft + INSET_LEFT + week * weekWidth;
   const y = (value: number) => plotBottom - ((value - scale.bottom) / (scale.top - scale.bottom)) * (plotBottom - HEAD);
   const edges = [-INSET_LEFT / weekWidth, weeks.length - 1 + INSET_RIGHT / weekWidth];
-  // A range of a single value is still a line that can be seen.
-  const bandRoom = band?.low === band?.high ? (scale.top - scale.bottom) / 100 : 0;
+  // A narrow band grows up to this height, or the line would hide it.
+  const bandRoom = band ? Math.max(0, (scale.top - scale.bottom) / 15 - (band.high - band.low)) / 2 : 0;
 
   const missing = `Sin ${readings}`;
   const fewReadings = `menos de 3 ${readings}`;
