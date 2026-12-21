@@ -4,6 +4,7 @@ import { ErrorScreen } from './components/ErrorScreen';
 import { ActividadScreen } from './screens/ActividadScreen';
 import { AjustesScreen } from './screens/AjustesScreen';
 import { CuerpoScreen } from './screens/CuerpoScreen';
+import { EjercicioScreen } from './screens/EjercicioScreen';
 import { EntrenosScreen } from './screens/EntrenosScreen';
 import { InicioScreen } from './screens/InicioScreen';
 
@@ -16,6 +17,7 @@ export const routes = createRoutesFromElements(
       <Route path="cuerpo" element={<CuerpoScreen />} />
       <Route path="actividad" element={<ActividadScreen />} />
       <Route path="entrenos" element={<EntrenosScreen />} />
+      <Route path="entrenos/ejercicios/:templateId" element={<EjercicioScreen />} />
       <Route path="ajustes" element={<AjustesScreen />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>

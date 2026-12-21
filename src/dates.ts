@@ -70,11 +70,22 @@ export function formatAgo(instant: Date, now: Date): string {
   return hours < 24 ? ago.format(-hours, 'hour') : ago.format(-Math.floor(hours / 24), 'day');
 }
 
+const sameYear = (day: string, other: string) => day.slice(0, 4) === other.slice(0, 4);
+
+/** "10 de agosto", or "10 de agosto de 2025" in another year. */
+export function formatPastDay(day: string, today: string): string {
+  return sameYear(day, today) ? formatDay(day) : `${formatDay(day)} de ${day.slice(0, 4)}`;
+}
+
+/** "10 ago", or "10 ago 2025" in another year. */
+export function formatShortPastDay(day: string, today: string): string {
+  return sameYear(day, today) ? formatShortDay(day) : `${formatShortDay(day)} ${day.slice(0, 4)}`;
+}
+
 /** "Hoy", "Sábado 3", "Sábado 28 de febrero" in another month, or with its year in another one. */
 export function formatSessionDay(day: string, today: string): string {
   if (day === today) return 'Hoy';
   const weekday = weekdayName.format(new Date(day));
-  const date = day.slice(0, 7) === today.slice(0, 7) ? Number(day.slice(8)) : formatDay(day);
-  const year = day.slice(0, 4) === today.slice(0, 4) ? '' : ` de ${day.slice(0, 4)}`;
-  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${date}${year}`;
+  const date = day.slice(0, 7) === today.slice(0, 7) ? Number(day.slice(8)) : formatPastDay(day, today);
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${date}`;
 }

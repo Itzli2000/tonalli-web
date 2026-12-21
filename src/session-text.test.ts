@@ -5,6 +5,9 @@ const none = { weightKg: null, reps: null, durationS: null, distanceM: null };
 describe('bestSetText', () => {
   it.each([
     [{ weightKg: 42.5, reps: 9 }, '42.5 kg × 9'],
+    // As Ejercicio, whose weights come rounded from the API.
+    [{ weightKg: 22.68, reps: 9 }, '22.7 kg × 9'],
+    [{ weightKg: 22.68, distanceM: 40 }, '22.7 kg, 40 m'],
     [{ reps: 15 }, '15 repeticiones'],
     [{ weightKg: 0, reps: 15 }, '15 repeticiones'],
     [{ reps: 1 }, '1 repetición'],

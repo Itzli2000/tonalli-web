@@ -1,8 +1,7 @@
 import { useId } from 'react';
 import { cn, type ClassValue } from 'cn';
 import {
-  Curve, DefaultZIndexes, Line, LineChart, ReferenceArea, ReferenceLine, XAxis, YAxis, ZIndexLayer,
-  type ActiveDotProps, type CurveProps,
+  DefaultZIndexes, Line, LineChart, ReferenceArea, ReferenceLine, XAxis, YAxis, ZIndexLayer, type ActiveDotProps,
 } from 'recharts';
 import type { Body } from '@/api/body';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
@@ -10,6 +9,7 @@ import { addDays, formatDay, formatRange, formatShortDay, formatWeek } from '@/d
 import { oneDecimal, upToTwo } from '@/numbers';
 import { HatchPattern } from './HatchPattern';
 import { gapsOf } from './horizon-geometry';
+import { chartClass, haloClass, lineShape, lineStyle } from './line-parts';
 import { useSize } from './use-size';
 import { CHARACTER, lineScale, placeLabel, type Label } from './weekly-line-geometry';
 
@@ -25,8 +25,6 @@ const INSET_RIGHT = 12;
 /** One of every four weeks has its date. */
 const NAMED = 4;
 const BAND_LABEL = 'Donde sueles estar';
-/** Text that can have the band, the hatching or a line of the scale behind it. */
-const haloClass = 'stroke-card stroke-4 [paint-order:stroke]';
 
 /** Hollow when the average of the week comes from few readings. */
 const dotClass = ({ lowConfidence }: Week) => (lowConfidence ? 'fill-card stroke-series' : 'fill-series stroke-card');
@@ -163,8 +161,7 @@ export function WeeklyLine({ name, unit, readings, series, limit = null, band = 
       <ChartContainer
         config={config}
         initialDimension={{ width, height }}
-        // Recharts makes its layers focusable, so a tap would outline them. Only the chart itself takes the focus.
-        className="absolute inset-0 aspect-auto [&_.recharts-curve.recharts-tooltip-cursor]:stroke-muted-foreground [&_.recharts-surface]:overflow-visible [&_g]:outline-hidden"
+        className={chartClass}
       >
         <LineChart
           data={weeks}
@@ -215,24 +212,13 @@ export function WeeklyLine({ name, unit, readings, series, limit = null, band = 
           ))}
           {limit !== null && <ReferenceLine y={limit} stroke="var(--limit)" strokeWidth={1.5} strokeDasharray="4 5" />}
           <Line
+            {...lineStyle}
             dataKey="value"
-            type="linear"
             stroke="var(--color-value)"
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            dot={false}
             activeDot={({ cx, cy, payload }: ActiveDotProps) => (
               <circle cx={cx} cy={cy} r={5} strokeWidth={2} className={dotClass(payload)} />
             )}
-            isAnimationActive={false}
-            shape={(curve: CurveProps) => (
-              // Line sets its own clipPath, so ours goes on a group. The wider curve separates the line from the band.
-              <g clipPath={animate ? `url(#${id}draw)` : undefined}>
-                <Curve {...curve} className="" stroke="var(--card)" strokeWidth={6} />
-                <Curve {...curve} />
-              </g>
-            )}
+            shape={lineShape(animate ? `${id}draw` : undefined)}
           />
           {/* Recharts makes its own dots again when the size changes, and they would move again. */}
           <ZIndexLayer zIndex={DefaultZIndexes.scatter}>{weeks.map(dot)}</ZIndexLayer>

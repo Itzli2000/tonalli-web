@@ -1,11 +1,14 @@
-import { render, screen } from '@testing-library/react';
+import { render as renderAlone, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router';
 import { mockRoutes } from '@/test/mock-fetch';
 import { makeExercise, makeWorkout } from '@/test/workouts';
 import { SessionCard, SessionExercises } from './SessionDetail';
 
 const ok = (body: unknown) => ({ status: 200, body });
 const NOT_FOUND = { status: 404, body: { error: 'NOT_FOUND', message: '' } };
+const render = (session: ReactElement) => renderAlone(session, { wrapper: MemoryRouter });
 const rows = () => screen.getAllByRole('listitem').map((row) => row.textContent);
 
 describe('SessionDetail', () => {
@@ -46,11 +49,12 @@ describe('SessionDetail', () => {
     expect(warnings).not.toHaveBeenCalled();
   });
 
-  it('no exercise is a link yet', async () => {
-    mockRoutes({ '/workouts/A': ok(makeWorkout('A')) });
-    render(<SessionExercises id="A" synced={0} />);
-    await screen.findByText('Press A');
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  it('an exercise with detail is a link that remembers its session', async () => {
+    const exercises = [makeExercise('Press', { templateId: 'a/b' }), makeExercise('Plancha', { position: 1, hasDetail: false })];
+    mockRoutes({ '/workouts/A%26b': ok(makeWorkout('A&b', { exercises })) });
+    render(<SessionExercises id="A&b" synced={0} />);
+    expect(await screen.findByRole('link', { name: /^Press/ })).toHaveAttribute('href', '/entrenos/ejercicios/a%2Fb?sesion=A%26b');
+    expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
   it('while it loads says so', () => {
