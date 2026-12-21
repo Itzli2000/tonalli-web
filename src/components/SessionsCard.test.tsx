@@ -1,22 +1,28 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import { MemoryRouter } from 'react-router';
 import type { WorkoutPage } from '@/api/workouts';
 import { mockRoutes } from '@/test/mock-fetch';
+import { mockWideScreen } from '@/test/wide-screen';
 import { hevyRow, makePage, watchRow } from '@/test/workouts';
 import { SessionsCard } from './SessionsCard';
 
 /** Adds the pages as the screen does. */
 function Holder({ first }: { first: WorkoutPage }) {
   const [page, setPage] = useState(first);
-  return <SessionsCard sessions={page} onMore={(next) => setPage({ ...next, items: [...page.items, ...next.items] })} />;
+  return <SessionsCard sessions={page} onMore={(next) => setPage({ ...next, items: [...page.items, ...next.items] })} openId="" onOpen={() => {}} />;
 }
-const show = (page: WorkoutPage) => render(<Holder first={page} />);
+const show = (page: WorkoutPage) => render(<Holder first={page} />, { wrapper: MemoryRouter });
 const rows = () => screen.getAllByRole('listitem').map((row) => row.textContent);
 const more = () => screen.getByRole('button', { name: 'Ver más' });
 
-describe('SessionsCard', () => {
+describe.each([
+  ['a phone', false],
+  ['a desktop', true],
+])('SessionsCard on %s', (_, wide) => {
   beforeEach(() => {
+    mockWideScreen(wide);
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-16T05:30:00Z') });
   });
   afterEach(() => {
@@ -53,6 +59,13 @@ describe('SessionsCard', () => {
     show(makePage([]));
     expect(screen.getByText('Aún no hay sesiones')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('a workout of the watch cannot be opened', () => {
+    show(makePage([watchRow('w'), hevyRow('A')]));
+    const control = wide ? 'link' : 'button';
+    expect(screen.getAllByRole(control)).toHaveLength(1);
+    expect(screen.getByRole(control, { name: /Sesión A/ })).toBeInTheDocument();
   });
 
   it('"Ver más" adds the next rows, takes the focus to the first of them and leaves at the end', async () => {

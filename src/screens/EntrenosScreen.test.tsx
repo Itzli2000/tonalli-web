@@ -1,18 +1,23 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import type { Training } from '@/api/training';
 import { mockRoutes } from '../test/mock-fetch';
 import { emptyTraining, makeTraining, noMonths } from '../test/training';
 import { mockWideScreen } from '../test/wide-screen';
-import { hevyRow, makePage } from '../test/workouts';
+import { hevyRow, makePage, makeWorkout, watchRow } from '../test/workouts';
 import { EntrenosScreen } from './EntrenosScreen';
 
-const open = () => render(<MemoryRouter><EntrenosScreen /></MemoryRouter>);
+const Address = () => <p data-testid="address">{useLocation().search}</p>;
+const open = (search = '') =>
+  render(<MemoryRouter initialEntries={[`/entrenos${search}`]}><EntrenosScreen /><Address /></MemoryRouter>);
+const address = () => screen.getByTestId('address').textContent;
+/** The answers of these made-up sessions, for the ones that open. */
+const DETAILS = Object.fromEntries(['A', 'B', 'C'].map((id) => [`/workouts/${id}`, { status: 200, body: makeWorkout(id) }]));
 const ok = (body: unknown) => ({ status: 200, body });
-async function show(training: Training, page = makePage([hevyRow('A')])) {
-  const fetchMock = mockRoutes({ '/training': ok(training), '/workouts': ok(page) });
-  const view = open();
+async function show(training: Training, page = makePage([hevyRow('A')]), search = '') {
+  const fetchMock = mockRoutes({ '/training': ok(training), '/workouts': ok(page), ...DETAILS });
+  const view = open(search);
   await screen.findByRole('heading', { level: 2, name: 'Entrenos por mes' });
   return { fetchMock, ...view };
 }
@@ -64,6 +69,7 @@ describe('EntrenosScreen', () => {
   it('"Ver más" adds the next page after the first one', async () => {
     const training = ok(makeTraining());
     mockRoutes({
+      ...DETAILS,
       '/training': training,
       '/workouts': ok(makePage([hevyRow('A')], 'A')),
       '/workouts?after=A': ok(makePage([hevyRow('B')], 'B')),
@@ -74,7 +80,8 @@ describe('EntrenosScreen', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Ver más' }));
       expect(await screen.findByText(name)).toBeInTheDocument();
     }
-    expect(within(card('Sesiones')).getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: /Sesión A/, expanded: true })).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Sesiones' })).getAllByText(/^Sesión/)).toHaveLength(3);
   });
 
   it('while it loads says so, under the title', () => {
@@ -109,5 +116,84 @@ describe('EntrenosScreen', () => {
     unmount();
     await show(makeTraining());
     expect(moving()).toEqual([false, false]);
+  });
+
+  const page = makePage([watchRow('w'), hevyRow('A'), hevyRow('B')]);
+  const row = (name: string) => screen.getByRole('button', { name: new RegExp(name) });
+
+  it('on a phone opens the newest session of Hevy in its place', async () => {
+    await show(makeTraining(), page);
+    expect(row('Sesión A')).toHaveAttribute('aria-expanded', 'true');
+    expect(await within(card('Sesiones')).findByText('Press A')).toBeInTheDocument();
+    expect(address()).toBe('');
+  });
+
+  it('on a phone opens one at a time, keeps it in the address and can close it', async () => {
+    await show(makeTraining(), page);
+    await userEvent.click(row('Sesión B'));
+    expect(await screen.findByText('Press B')).toBeInTheDocument();
+    expect(screen.queryByText('Press A')).not.toBeInTheDocument();
+    expect(address()).toBe('?sesion=B');
+    await userEvent.click(row('Sesión B'));
+    expect(screen.queryByText(/^Press/)).not.toBeInTheDocument();
+  });
+
+  it('on a desktop shows the open session in its own card and marks its row', async () => {
+    mockWideScreen(true);
+    await show(makeTraining(), page);
+    expect(await screen.findByRole('heading', { level: 2, name: 'Sesión A' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: /Sesión B/ }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Sesión B' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { current: true })).toHaveTextContent('Sesión B');
+    expect(within(card('Sesiones')).queryByText('Press B')).not.toBeInTheDocument();
+    expect(address()).toBe('?sesion=B');
+  });
+
+  it.each([false, true])('opening B while A loads never shows A inside B (desktop: %s)', async (wide) => {
+    mockWideScreen(wide);
+    const answers: Record<string, (response: Response) => void> = {};
+    vi.stubGlobal('fetch', vi.fn((url: string) => new Promise<Response>((resolve) => (answers[url] = resolve))));
+    const answer = (url: string, body: unknown) => act(async () => answers[url](new Response(JSON.stringify(body))));
+    open();
+    await answer('/training', makeTraining());
+    await answer('/workouts', page);
+    await userEvent.click(screen.getByRole(wide ? 'link' : 'button', { name: /Sesión B/ }));
+    await answer('/workouts/A', makeWorkout('A'));
+    expect(screen.queryByText('Press A')).not.toBeInTheDocument();
+    expect(screen.getByText('Cargando la sesión…')).toBeInTheDocument();
+    await answer('/workouts/B', makeWorkout('B'));
+    expect(screen.getByText('Press B')).toBeInTheDocument();
+    // What B shows does not stay while A loads again.
+    await userEvent.click(screen.getByRole(wide ? 'link' : 'button', { name: /Sesión A/ }));
+    expect(screen.queryByText('Press B')).not.toBeInTheDocument();
+  });
+
+  it.each([false, true])('opens the session of the address (desktop: %s)', async (wide) => {
+    mockWideScreen(wide);
+    await show(makeTraining(), page, '?sesion=B');
+    expect(await screen.findByText('Press B')).toBeInTheDocument();
+    expect(screen.queryByText('Press A')).not.toBeInTheDocument();
+  });
+
+  it.each([false, true])('shows the session of the address also when its page is not loaded (desktop: %s)', async (wide) => {
+    mockWideScreen(wide);
+    await show(makeTraining(), page, '?sesion=C');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Sesión C' })).toBeInTheDocument();
+    expect(screen.getByText('Press C')).toBeInTheDocument();
+  });
+
+  it.each([false, true])('an address with a session that does not exist keeps the screen (desktop: %s)', async (wide) => {
+    mockWideScreen(wide);
+    mockRoutes({ '/training': ok(makeTraining()), '/workouts': ok(page), '/workouts/no': { status: 404, body: { error: 'NOT_FOUND' } } });
+    open('?sesion=no');
+    expect(await screen.findByText('No encontramos esta sesión')).toBeInTheDocument();
+    expect(within(card('Sesiones')).getByText('Sesión A')).toBeInTheDocument();
+  });
+
+  it('on a desktop without sessions of Hevy has no card to open them', async () => {
+    mockWideScreen(true);
+    const { fetchMock } = await show(makeTraining(), makePage([watchRow('w')]));
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(3);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

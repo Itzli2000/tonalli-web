@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { getTraining, type Training } from '@/api/training';
 import { getWorkouts, type WorkoutPage } from '@/api/workouts';
 import { useFirstTime } from '@/charts/first-time';
 import { MonthlyCounts } from '@/charts/MonthlyCounts';
 import { MuscleSetsCard } from '@/components/MuscleSetsCard';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { SessionCard } from '@/components/SessionDetail';
 import { SessionsCard } from '@/components/SessionsCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -96,13 +97,30 @@ function Report({ training, sessions, onMore }: Data & { onMore: (next: WorkoutP
   // In one column only the first card is on the screen on arrival; the others are already drawn.
   const wide = useWideScreen();
   const [inOneRow] = useState(wide);
+
+  // The open session lives in the address, so it is still open on coming back to the screen. Without
+  // one it is the newest of Hevy. Empty means closed, which only the list of a phone can do.
+  const [params, setParams] = useSearchParams();
+  const newest = sessions.items.find(({ source }) => source !== 'watch')?.id ?? '';
+  const asked = params.get('sesion') ?? newest;
+  const openId = wide ? asked || newest : asked;
+  const open = (id: string) => setParams({ sesion: id }, { replace: true, preventScrollReset: true });
+  // On a phone, one from a page that is not loaded has no row to open in.
+  const ownCard = openId !== '' && (wide || sessions.items.every(({ id }) => id !== openId));
+
   return (
     <div className={cardsClass}>
       <MonthsCard training={training} animate={animate} />
       <MuscleSetsCard muscles={training.muscles} animate={animate && inOneRow} />
-      <div className="lg:col-span-2">
-        <SessionsCard sessions={sessions} onMore={onMore} />
-      </div>
+      {ownCard && !wide && <SessionCard key={openId} id={openId} />}
+      <SessionsCard
+        sessions={sessions}
+        onMore={onMore}
+        openId={openId}
+        onOpen={open}
+        className={wide && !ownCard ? 'col-span-2' : undefined}
+      />
+      {ownCard && wide && <SessionCard key={openId} id={openId} />}
     </div>
   );
 }
@@ -151,10 +169,12 @@ function Loading() {
             </CardContent>
           </Card>
         ))}
-        <Card className="lg:col-span-2">
-          <Skeleton className="h-5 w-24" />
-          <Skeleton className="h-80" />
-        </Card>
+        {['Sesiones', 'Sesión abierta'].map((name) => (
+          <Card key={name} className="last:max-lg:hidden">
+            <Skeleton className="h-10.75 w-24" />
+            <Skeleton className="h-80" />
+          </Card>
+        ))}
       </div>
     </div>
   );

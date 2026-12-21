@@ -12,3 +12,12 @@ export async function getWorkouts(after?: string, baseUrl = apiUrl): Promise<Wor
   if (!res.ok) throw await errorFrom(res);
   return (await res.json()) as WorkoutPage;
 }
+
+/** One session with its exercises, in order. */
+export type Workout = components['schemas']['WorkoutDetailDto'];
+
+export async function getWorkout(id: string, baseUrl = apiUrl): Promise<Workout> {
+  const res = await fetch(`${baseUrl}/workouts/${encodeURIComponent(id)}`, withSession);
+  if (!res.ok) throw await errorFrom(res);
+  return (await res.json()) as Workout;
+}
