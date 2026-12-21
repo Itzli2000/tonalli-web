@@ -257,6 +257,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StagesController_list"];
+        put?: never;
+        post: operations["StagesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["StagesController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["StagesController_update"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -287,10 +319,24 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        OverlappedStageDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: date */
+            startsOn: string;
+            /**
+             * Format: date
+             * @description null while it is open.
+             */
+            endsOn: string | null;
+        };
         ApiErrorDto: {
             /** @enum {string} */
-            error: "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "INVALID_INGEST_TOKEN" | "FORBIDDEN_ORIGIN" | "NOT_FOUND" | "RATE_LIMITED" | "PAYLOAD_TOO_LARGE" | "INVALID_PAYLOAD" | "INVALID_HEVY_KEY" | "HEVY_UNAVAILABLE" | "HEVY_NOT_CONFIGURED" | "SYNC_IN_PROGRESS" | "INGEST_USER_UNRESOLVED" | "INTERNAL";
+            error: "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "INVALID_INGEST_TOKEN" | "FORBIDDEN_ORIGIN" | "NOT_FOUND" | "RATE_LIMITED" | "PAYLOAD_TOO_LARGE" | "INVALID_PAYLOAD" | "INVALID_PERIOD" | "INVALID_HEVY_KEY" | "HEVY_UNAVAILABLE" | "HEVY_NOT_CONFIGURED" | "SYNC_IN_PROGRESS" | "STAGE_OVERLAP" | "INGEST_USER_UNRESOLVED" | "INTERNAL";
             message: string;
+            /** @description Only with STAGE_OVERLAP. */
+            stage?: components["schemas"]["OverlappedStageDto"];
         };
         IngestReceiptDto: {
             /** @description True when this body was cleaned into the Health tables now. */
@@ -511,8 +557,13 @@ export interface components {
             from: string;
             /** Format: date */
             to: string;
-            /** @description The day, or the average of the days with data of the week. */
+            /** @description The day, or the average of the days with data of the bar. */
             value: number | null;
+            /**
+             * @description How the bar is grouped: the dates of a cut week can be those of one day.
+             * @enum {string}
+             */
+            unit: "day" | "week" | "month";
         };
         GoalCountDto: {
             reached: number;
@@ -574,6 +625,28 @@ export interface components {
             /** @description Oldest first; a day without data is there with nulls. */
             last14: components["schemas"]["ActivityDayDto"][];
         };
+        PeriodDto: {
+            /** @enum {string} */
+            key: "7d" | "30d" | "90d" | "ytd" | "all";
+            /** @description What the charts cover; null when they are by weeks and none is complete. */
+            range: components["schemas"]["RangeDto"] | null;
+            /**
+             * Format: date
+             * @description First day with data of the screen, whatever the period; null without any.
+             */
+            firstDay: string | null;
+        };
+        PeriodComparisonDto: {
+            /**
+             * @description Average against average, or the first week with data against the last one.
+             * @enum {string}
+             */
+            kind: "average" | "first_last";
+            /** @description In first_last, the earliest week of the metrics that compare. */
+            beforeRange: components["schemas"]["RangeDto"] | null;
+            /** @description In first_last, the latest week of the metrics that compare. */
+            nowRange: components["schemas"]["RangeDto"] | null;
+        };
         LatestWeekDto: {
             value: number;
             /**
@@ -584,6 +657,16 @@ export interface components {
             /** @description Fewer than 3 days with data. */
             lowConfidence: boolean;
         };
+        MetricComparisonDto: {
+            /** @enum {string} */
+            status: "ok" | "no_data_to_compare";
+            beforeRange: components["schemas"]["RangeDto"] | null;
+            nowRange: components["schemas"]["RangeDto"] | null;
+            before: number | null;
+            now: number | null;
+            /** @description Now minus before, as both are shown. */
+            change: number | null;
+        };
         UsualRangeDto: {
             low: number;
             high: number;
@@ -591,12 +674,16 @@ export interface components {
         BodyWeightDto: {
             /** @description The last complete week with data. */
             latest: components["schemas"]["LatestWeekDto"] | null;
-            /** @description Average of the days with data in the series. */
+            /** @description Average of the days with data in the weeks of the period. */
             average: number | null;
-            /** @description The last 13 complete weeks. */
-            series: components["schemas"]["SeriesDto"];
+            /** @description The complete weeks of the period; null without any. */
+            series: components["schemas"]["SeriesDto"] | null;
+            /** @description Only in 7d: the four weeks before, to draw in grey. They count for nothing else. */
+            context: components["schemas"]["SeriesDto"] | null;
+            /** @description null without compare=previous. */
+            comparison: components["schemas"]["MetricComparisonDto"] | null;
             limitKg: number | null;
-            /** @description Middle half of the weeks; null with fewer than 4 with data. */
+            /** @description Middle half of the weeks of the period; null with fewer than 4 with data. */
             usualRange: components["schemas"]["UsualRangeDto"] | null;
         };
         BodyFatChangeDto: {
@@ -608,10 +695,14 @@ export interface components {
         BodyFatDto: {
             /** @description The last complete week with data. */
             latest: components["schemas"]["LatestWeekDto"] | null;
-            /** @description Average of the days with data in the series. */
+            /** @description Average of the days with data in the weeks of the period. */
             average: number | null;
-            /** @description The last 13 complete weeks. */
-            series: components["schemas"]["SeriesDto"];
+            /** @description The complete weeks of the period; null without any. */
+            series: components["schemas"]["SeriesDto"] | null;
+            /** @description Only in 7d: the four weeks before, to draw in grey. They count for nothing else. */
+            context: components["schemas"]["SeriesDto"] | null;
+            /** @description null without compare=previous. */
+            comparison: components["schemas"]["MetricComparisonDto"] | null;
             /** @description null with fewer than 2 weeks with data. */
             change: components["schemas"]["BodyFatChangeDto"] | null;
         };
@@ -621,6 +712,9 @@ export interface components {
              * @description The last complete day in Mexico City; nothing after it counts.
              */
             asOf: string;
+            period: components["schemas"]["PeriodDto"];
+            /** @description null without compare=previous. */
+            comparison: components["schemas"]["PeriodComparisonDto"] | null;
             weight: components["schemas"]["BodyWeightDto"];
             bodyFat: components["schemas"]["BodyFatDto"];
         };
@@ -814,6 +908,65 @@ export interface components {
             records: components["schemas"]["ExerciseRecordsDto"];
             /** @description Oldest first, one per workout; empty without sessions in the range. */
             sessions: components["schemas"]["ExerciseSessionDto"][];
+        };
+        StageDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "deficit" | "transition" | "maintenance" | "other";
+            /**
+             * Format: date
+             * @description First day of the stage.
+             */
+            startsOn: string;
+            /**
+             * Format: date
+             * @description Last day of the stage; null while it is open.
+             */
+            endsOn: string | null;
+            note: string | null;
+        };
+        StagesDto: {
+            /** @description Newest first. */
+            stages: components["schemas"]["StageDto"][];
+        };
+        PostStageDto: {
+            name: string;
+            /** @enum {string} */
+            kind: "deficit" | "transition" | "maintenance" | "other";
+            /**
+             * Format: date
+             * @description First day of the stage.
+             */
+            startsOn: string;
+            /**
+             * Format: date
+             * @description Last day of the stage; null while it is open.
+             */
+            endsOn?: string | null;
+            note?: string | null;
+            /**
+             * Format: uuid
+             * @description The open stage to end the day before this one starts, in the same step.
+             */
+            closeStageId?: string;
+        };
+        PatchStageDto: {
+            name?: string;
+            /** @enum {string} */
+            kind?: "deficit" | "transition" | "maintenance" | "other";
+            /**
+             * Format: date
+             * @description First day of the stage.
+             */
+            startsOn?: string;
+            /**
+             * Format: date
+             * @description Last day of the stage; null while it is open.
+             */
+            endsOn?: string | null;
+            note?: string | null;
         };
     };
     responses: never;
@@ -1340,7 +1493,12 @@ export interface operations {
     };
     BodyController_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 90d by default. */
+                period?: "7d" | "30d" | "90d" | "ytd" | "all";
+                /** @description none by default. previous compares with the period before, or the first week with the last one. */
+                compare?: "previous" | "none";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1354,6 +1512,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BodyDto"];
+                };
+            };
+            /** @description A malformed or repeated parameter (INVALID_PERIOD). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
                 };
             };
             /** @description No session (UNAUTHENTICATED). */
@@ -1508,6 +1675,193 @@ export interface operations {
             };
             /** @description Never done by the user, or not of weight and repetitions (NOT_FOUND). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    StagesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Without stages, an empty list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StagesDto"];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    StagesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostStageDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageDto"];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description `closeStageId` is not a stage of the user (NOT_FOUND); nothing is saved. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description STAGE_OVERLAP, with the earliest `stage` it overlaps; nothing is saved. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description INVALID_PAYLOAD; nothing is saved. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    StagesController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stage is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description Not a stage of the user (NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    StagesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchStageDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StageDto"];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description Not a stage of the user (NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description STAGE_OVERLAP, with the earliest `stage` it overlaps; nothing changes. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description INVALID_PAYLOAD; nothing changes. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

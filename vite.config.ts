@@ -19,6 +19,7 @@ export default defineConfig({
       '/workouts': 'http://localhost:3000',
       '/exercises': 'http://localhost:3000',
       '/sync': 'http://localhost:3000',
+      '/stages': 'http://localhost:3000',
       '/auth': { target: 'http://localhost:3000', changeOrigin: false },
     },
   },

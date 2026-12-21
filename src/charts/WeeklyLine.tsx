@@ -13,7 +13,9 @@ import { chartClass, haloClass, lineShape, lineStyle } from './line-parts';
 import { useSize } from './use-size';
 import { CHARACTER, lineScale, placeLabel, type Label } from './weekly-line-geometry';
 
-type Week = Body['weight']['series']['points'][number] & { week: number };
+/** The weeks of a period that has at least one complete week. */
+type Series = NonNullable<Body['weight']['series']>;
+type Week = Series['points'][number] & { week: number };
 
 const config = { value: { color: 'var(--series)' } } satisfies ChartConfig;
 /** Above the plot, for a text over the highest week; and under it, for the dates. */
@@ -36,7 +38,7 @@ interface WeeklyLineProps {
   /** What each day adds to its week. */
   readings: 'pesajes' | 'mediciones';
   /** At least one week has a value. */
-  series: Body['weight']['series'];
+  series: Series;
   limit?: number | null;
   /** Where the middle half of the weeks is. */
   band?: Body['weight']['usualRange'];
