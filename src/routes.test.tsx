@@ -2,10 +2,12 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { AppRoutes } from './routes';
+import { emptyHome } from './test/home';
 
 const ME = { id: '0b6c7c2e-0000-4000-8000-000000000001', email: 'user@example.com' };
 const ANSWERS: Record<string, unknown> = {
   '/auth/me': ME,
+  '/home': emptyHome,
   '/health': { status: 'ok', db: 'up' },
   '/settings': { sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme: 'system' },
   '/settings/hevy': { configured: false, last4: null, hevyUsername: null },
