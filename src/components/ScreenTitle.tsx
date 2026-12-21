@@ -1,6 +1,10 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
-/** The heading of a screen: one per screen. */
-export function ScreenTitle({ children }: { children: ReactNode }) {
-  return <h1 className="font-display text-[30px] leading-tight font-normal lg:text-4xl">{children}</h1>;
+/** The heading of a screen: one per screen. With `ref` it can receive the focus, but not with the keyboard. */
+export function ScreenTitle({ children, ref }: { children: ReactNode; ref?: Ref<HTMLHeadingElement> }) {
+  return (
+    <h1 ref={ref} tabIndex={ref ? -1 : undefined} className="font-display text-[30px] leading-tight font-normal outline-none lg:text-4xl">
+      {children}
+    </h1>
+  );
 }
