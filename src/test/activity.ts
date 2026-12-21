@@ -6,9 +6,9 @@ type Months = (number | null)[];
 const DAYS = 90;
 const WEEKLY_DAYS = 63;
 
-/** 90 days that go up and down around a value. */
-export const days = (middle: number, swing = 0): Days =>
-  Array.from({ length: DAYS }, (_, day) => Math.round(middle + swing * Math.sin(day * 1.7) * Math.cos(day / 9)));
+/** 90 days, or `length`, that go up and down around a value. */
+export const days = (middle: number, swing = 0, length = DAYS): Days =>
+  Array.from({ length }, (_, day) => Math.round(middle + swing * Math.sin(day * 1.7) * Math.cos(day / 9)));
 
 /** The same days without data in those positions, both included. */
 export const without = (values: Days, ...gaps: [from: number, to: number][]): Days =>
@@ -26,7 +26,17 @@ function monthBefore(day: string, count: number): string {
   return new Date(Date.UTC(year, month - 1 - count)).toISOString().slice(0, 7);
 }
 
+type Key = Activity['period']['key'];
+
+/** How many days each period has, as the API counts them: "ytd" from January 1. */
+function lengthOf(key: Key, asOf: string): number {
+  if (key === 'ytd') return (Date.parse(asOf) - Date.parse(`${asOf.slice(0, 4)}-01-01`)) / 86_400_000 + 1;
+  return { '7d': 7, '30d': 30, '90d': DAYS, all: 650 }[key];
+}
+
 interface Options {
+  /** The period: its days and how the API groups its bars. */
+  key?: Key;
   asOf?: string;
   activeKcal?: Days;
   totalKcal?: Days;
@@ -44,23 +54,25 @@ interface Options {
  * from February 2025 to January 2026.
  */
 export function makeActivity({
+  key = '90d',
   asOf = '2026-01-15',
-  activeKcal = days(600, 100),
-  totalKcal = days(2400, 120),
-  steps = days(9000, 2500),
-  sleep = days(420, 60),
+  activeKcal = days(600, 100, lengthOf(key, asOf)),
+  totalKcal = days(2400, 120, lengthOf(key, asOf)),
+  steps = days(9000, 2500, lengthOf(key, asOf)),
+  sleep = days(420, 60, lengthOf(key, asOf)),
   stepsGoal = 10000,
   sleepGoalMin = 420,
   vo2max = [40.1, 40, 40.4, 40.6, 41, 40.9, 41.3, 41.5, 41.4, 41.8, 42, 42.3],
   restingHr = [63, 64, 63, 62, 62, 61, 62, 60, 60, 59, 60, 59],
   hrvSdnn = [41, 40, 42, 43, 42, 44, 44, 45, 45, 46, 46, 48],
 }: Options = {}): Activity {
-  const day = (index: number) => addDays(asOf, index - (DAYS - 1));
+  const length = lengthOf(key, asOf);
+  const day = (index: number) => addDays(asOf, index - (length - 1));
   const range = { from: day(0), to: asOf };
 
   function series(values: Days, missing?: string): Activity['steps'] {
     const gaps: Activity['steps']['gaps'] = [];
-    for (let from = 0; missing && from < DAYS; from++) {
+    for (let from = 0; missing && from < length; from++) {
       if (values[from] !== null) continue;
       let to = from;
       while (values[to + 1] === null) to++;
@@ -70,7 +82,32 @@ export function makeActivity({
     return { range, points: values.map((value, index) => ({ date: day(index), value })), gaps };
   }
   const average7 = (values: Days) => series(values.map((_, index) => average(values.slice(Math.max(0, index - 6), index + 1))));
-  const bars = (values: Days): Activity['stepsBars'] => [
+  const bar = (values: Days, from: number, to: number, unit: Activity['stepsBars'][number]['unit']) => {
+    const part = values.slice(from, to + 1);
+    // A bar needs data in at least half of its days.
+    const known = part.filter((value) => value !== null);
+    const value = known.length < Math.ceil(part.length / 2) ? null : Math.round(known.reduce((sum, v) => sum + v!, 0) / known.length);
+    return { from: day(from), to: day(to), value, unit };
+  };
+  /** Weeks counted back from the last day, so only the first one can be short; or calendar months. */
+  function groups(by: 'week' | 'month'): [number, number][] {
+    const ends: [number, number][] = [];
+    for (let to = length - 1; to >= 0; ) {
+      const from = by === 'week' ? Math.max(0, to - 6) : Math.max(0, to - (Number(day(to).slice(8)) - 1));
+      ends.unshift([from, to]);
+      to = from - 1;
+    }
+    return ends;
+  }
+  const bars = (values: Days): Activity['stepsBars'] => {
+    if (length <= 31) return values.map((_, index) => bar(values, index, index, 'day'));
+    if (key !== '90d') {
+      const by = length <= 26 * 7 ? 'week' : 'month';
+      return groups(by).map(([from, to]) => bar(values, from, to, by));
+    }
+    return barsOf90(values);
+  };
+  const barsOf90 = (values: Days): Activity['stepsBars'] => [
     ...Array.from({ length: WEEKLY_DAYS / 7 }, (_, week) => ({
       from: day(week * 7), to: day(week * 7 + 6), value: average(values.slice(week * 7, week * 7 + 7)), unit: 'week' as const,
     })),
@@ -83,7 +120,7 @@ export function makeActivity({
 
   return {
     asOf,
-    period: { key: '90d', range, firstDay: '2025-06-02' },
+    period: { key, range, firstDay: '2025-06-02' },
     comparison: null,
     comparisons: null,
     activeKcal: series(activeKcal, 'Sin datos del reloj'),
@@ -107,18 +144,20 @@ export function makeActivity({
       sleepMin: null,
     })),
     last14: Array.from({ length: 14 }, (_, position) => {
-      const index = DAYS - 14 + position;
-      const active = activeKcal[index];
+      const index = length - 14 + position;
+      // The last 14 days do not follow the period: in 7 d the first ones are before it, with made-up values.
+      const of = (values: Days, before: number) => (index < 0 ? before : values[index]);
+      const active = of(activeKcal, 600);
       // The watch sends the calories and the exercise together.
-      const total = active === null ? null : totalKcal[index];
+      const total = active === null ? null : of(totalKcal, 2400);
       return {
         day: day(index),
         activeKcal: active,
         basalKcal: active === null || total === null ? null : total - active,
         totalKcal: total,
-        steps: steps[index],
+        steps: of(steps, 9000),
         exerciseMin: active === null ? null : 30 + (position * 7) % 40,
-        sleepMin: sleep[index],
+        sleepMin: of(sleep, 420),
       };
     }),
   };
@@ -127,7 +166,10 @@ export function makeActivity({
 const nothing: Days = Array<null>(DAYS).fill(null);
 export const noMonths: Months = Array<null>(12).fill(null);
 /** What GET /activity answers to a user who has not sent anything yet. */
-export const emptyActivity = makeActivity({
+const blank = makeActivity({
   activeKcal: nothing, totalKcal: nothing, steps: nothing, sleep: nothing,
   vo2max: noMonths, restingHr: noMonths, hrvSdnn: noMonths,
 });
+export const emptyActivity: Activity = { ...blank, period: { ...blank.period, firstDay: null } };
+/** Data before the period, and none in it: the API knows a first day. */
+export const emptyPeriod: Activity = blank;

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { getActivity, type Activity } from '@/api/activity';
 import { hoursSteps } from '@/charts/bars-geometry';
@@ -6,6 +6,7 @@ import { BarsWithAverage } from '@/charts/BarsWithAverage';
 import { useFirstTime } from '@/charts/first-time';
 import { HatchPattern } from '@/charts/HatchPattern';
 import { FitnessCard } from '@/components/FitnessCard';
+import { PeriodBar } from '@/components/PeriodBar';
 import { hasDayData } from '@/last-days';
 import { LastDaysCard } from '@/components/LastDaysCard';
 import { ScreenTitle } from '@/components/ScreenTitle';
@@ -13,12 +14,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatShortDay } from '@/dates';
+import { formatShortDay, formatShortPastRange } from '@/dates';
 import { daysOf, describeDays } from '@/gap-days';
-import { useKeepPeriod } from '@/hooks/use-period';
+import { useKeepPeriod, usePeriod } from '@/hooks/use-period';
+import { usePeriodData } from '@/hooks/use-period-data';
 import { duration, whole } from '@/numbers';
+import { apiQuery } from '@/period';
 
-type State = { kind: 'loading' } | { kind: 'unavailable' } | { kind: 'ready'; activity: Activity };
 type Bars = Activity['stepsBars'];
 
 const hasData = (bars: Bars) => bars.some(({ value }) => value !== null);
@@ -37,31 +39,18 @@ const cardsClass = 'grid gap-4 lg:px-2 xl:grid-cols-3 xl:gap-5';
 /** A card that takes the whole row. Without min-w-0 the table would widen the page instead of scrolling. */
 const rowClass = 'min-w-0 xl:col-span-3';
 
-/** Actividad: energy, steps and sleep of the last 90 days, fitness by month and the last 14 days. */
+/** Actividad: energy, steps and sleep of the period of the address, fitness by month and the last 14 days. */
 export function ActividadScreen() {
-  const [state, setState] = useState<State>({ kind: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+  const [period, setPeriod] = usePeriod();
+  const { state, retry } = usePeriodData(() => getActivity(period), apiQuery(period));
+  const bar = <PeriodBar period={period} onChange={setPeriod} />;
 
-  useEffect(() => {
-    let active = true;
-    getActivity()
-      .then((activity) => active && setState({ kind: 'ready', activity }))
-      .catch(() => active && setState({ kind: 'unavailable' }));
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
-
-  function retry() {
-    setState({ kind: 'loading' });
-    setAttempt((n) => n + 1);
-  }
-
-  if (state.kind === 'loading') return <Loading />;
-  if (state.kind === 'unavailable') {
+  if (state.kind === 'loading') return <Loading bar={bar} />;
+  if (state.kind === 'error') {
     return (
       <>
         <Heading />
+        {bar}
         <Empty role="alert">
           <EmptyHeader>
             <EmptyTitle>No se pudo cargar tu actividad</EmptyTitle>
@@ -73,7 +62,9 @@ export function ActividadScreen() {
       </>
     );
   }
-  return hasAnyData(state.activity) ? <Report activity={state.activity} /> : <NoData />;
+  // Without any data the only step is Ajustes. The monthly figures can come without a first day of the period.
+  const noData = state.data.period.firstDay === null && !hasAnyData(state.data);
+  return noData ? <NoData /> : <Report activity={state.data} bar={bar} />;
 }
 
 /** The title and the lines that are about every card. */
@@ -108,7 +99,16 @@ function NoData() {
   );
 }
 
-function Report({ activity }: { activity: Activity }) {
+const UNIT_NAMES = { day: 'día', week: 'semana', month: 'mes' } as const;
+
+/** How the bars are grouped: by week and then by day in 90 d, otherwise one unit for the whole period. */
+function groupingText({ stepsBars, period, steps, asOf }: Activity): string {
+  const lastWeek = stepsBars.findLast(({ unit }) => unit === 'week');
+  if (lastWeek && stepsBars.at(-1)!.unit === 'day') return `Por semana hasta el ${formatShortDay(lastWeek.to)}, por día después.`;
+  return `Una barra por ${UNIT_NAMES[stepsBars[0].unit]}, del ${formatShortPastRange(period.range ?? steps.range, asOf)}.`;
+}
+
+function Report({ activity, bar }: { activity: Activity; bar: ReactNode }) {
   const { activeKcal, steps, sleep, stepsGoalDays, sleepGoalNights } = activity;
   const animate = useFirstTime('actividad');
   // In one column only the first chart is on the screen on arrival; the others are already drawn.
@@ -121,15 +121,12 @@ function Report({ activity }: { activity: Activity }) {
     const days = daysOf(gaps).filter((day) => !noWatch.includes(day));
     return days.length > 0 && `${label}: ${describeDays(days, { unit, more: noWatch.length > 0 })}.`;
   };
-  const lastWeek = activity.stepsBars.findLast(({ from, to }) => from !== to);
   const under = sleepGoalNights.withData - sleepGoalNights.reached;
 
   return (
     <>
       <Heading>
-        <p>
-          Últimos {steps.points.length} días{lastWeek && `: por semana hasta el ${formatShortDay(lastWeek.to)}, por día después`}.
-        </p>
+        <p>{groupingText(activity)}</p>
         {noWatch.length > 0 && (
           <p className="flex gap-2">
             <HatchKey />
@@ -137,6 +134,7 @@ function Report({ activity }: { activity: Activity }) {
           </p>
         )}
       </Heading>
+      {bar}
       <div className={cardsClass}>
         <DailyCard
           name="Gasto diario"
@@ -150,6 +148,7 @@ function Report({ activity }: { activity: Activity }) {
           format={whole.format}
           unit=" kcal"
           animate={animate}
+          asOf={activity.asOf}
           notes={['Barras: calorías activas. Total = basal + activas.', ownGaps(activeKcal.gaps, 'Sin datos de calorías activas')]}
         />
         <DailyCard
@@ -165,6 +164,7 @@ function Report({ activity }: { activity: Activity }) {
           goal={activity.stepsGoal}
           format={whole.format}
           animate={animate && inOneRow}
+          asOf={activity.asOf}
           notes={[
             stepsGoalDays.withData > 0 &&
               `${stepsGoalDays.reached} de ${stepsGoalDays.withData} ${stepsGoalDays.withData === 1 ? 'día' : 'días'} ${stepsGoalDays.reached === 1 ? 'llegó' : 'llegaron'} a la meta.`,
@@ -184,6 +184,7 @@ function Report({ activity }: { activity: Activity }) {
           scaleSteps={hoursSteps}
           format={duration}
           animate={animate && inOneRow}
+          asOf={activity.asOf}
           notes={[
             sleepGoalNights.withData > 0 &&
               `${under} de ${sleepGoalNights.withData} ${sleepGoalNights.withData === 1 ? 'noche' : 'noches'} bajo la meta.`,
@@ -218,7 +219,7 @@ interface DailyCardProps extends ComponentProps<typeof BarsWithAverage> {
   notes: (string | false)[];
 }
 
-/** One metric of the 90 days: its latest average, its chart and what to know about it. */
+/** One metric of the period: its latest average, its chart and what to know about it. */
 function DailyCard({ description, missing, notes, ...chart }: DailyCardProps) {
   const { name, bars, averages, format, unit } = chart;
   const latest = averages.points.at(-1)?.value ?? null;
@@ -248,7 +249,7 @@ function DailyCard({ description, missing, notes, ...chart }: DailyCardProps) {
         </CardContent>
       ) : (
         <Empty>
-          <EmptyDescription>{missing} en estos {averages.points.length} días</EmptyDescription>
+          <EmptyDescription>{missing} en este periodo</EmptyDescription>
         </Empty>
       )}
     </Card>
@@ -256,12 +257,13 @@ function DailyCard({ description, missing, notes, ...chart }: DailyCardProps) {
 }
 
 /** The same blocks and heights as the report, so nothing jumps when it arrives. */
-function Loading() {
+function Loading({ bar }: { bar: ReactNode }) {
   return (
     <>
       <Heading>
         <Skeleton className="h-10 w-full max-w-90 lg:h-5" />
       </Heading>
+      {bar}
       <div role="status">
         <span className="sr-only">Cargando tu actividad…</span>
         <div aria-hidden="true" className={cardsClass}>
