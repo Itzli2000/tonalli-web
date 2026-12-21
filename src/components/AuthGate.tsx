@@ -1,5 +1,6 @@
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { getMe, logout, type Me } from '@/api/auth';
+import { SESSION_EXPIRED } from '@/api/http';
 import { Card } from '@/components/ui/card';
 import { LoginForm } from './LoginForm';
 import { Main } from './Main';
@@ -12,7 +13,13 @@ const SignOut = createContext<() => void>(() => {});
 /** Ends the session and goes back to the login. For anything inside AuthGate. */
 export const useSignOut = () => use(SignOut);
 
-/** Shows its children, a Main among them, only to the signed-in user; otherwise a Main with the login form. */
+/** React calls it when the login appears. What had the focus is gone, and here a screen reader says what this is. */
+const takeFocus = (title: HTMLElement | null) => title?.focus();
+
+/**
+ * Shows its children, a Main among them, only to the signed-in user; otherwise a Main with the login form.
+ * The address does not change, so signing in opens the same screen again, with fresh data.
+ */
 export function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ kind: 'checking' });
 
@@ -26,13 +33,19 @@ export function AuthGate({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    const showLogin = () => setState({ kind: 'signedOut' });
+    window.addEventListener(SESSION_EXPIRED, showLogin);
+    return () => window.removeEventListener(SESSION_EXPIRED, showLogin);
+  }, []);
+
   if (state.kind === 'checking') return <Notice>Comprobando tu sesión…</Notice>;
   if (state.kind === 'unavailable') return <Notice>API no disponible</Notice>;
   if (state.kind === 'signedOut') {
     return (
       <Main>
         <div className="flex flex-col gap-2 px-2">
-          <ScreenTitle>Inicia sesión</ScreenTitle>
+          <ScreenTitle ref={takeFocus}>Inicia sesión</ScreenTitle>
           <p className="text-muted-foreground">Tu salud y tus entrenos, en un solo lugar.</p>
         </div>
         <Card className="w-full max-w-xl p-5">
