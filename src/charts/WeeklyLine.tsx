@@ -282,8 +282,8 @@ export function WeeklyLine({ name, unit, readings, series, limit = null, band = 
                 {scaleTexts[i]}
               </text>
             ))}
-            {/* The five weeks of 7 d fit, each with its date. */}
-            {namedWeeks(weeks.length, context ? weeks.length : undefined)
+            {/* The five weeks of 7 d can each have its date, when there is room. */}
+            {namedWeeks(weeks.length, context ? weekWidth : undefined)
               .map((week) => weeks[week])
               .map(({ week, date }) => (
                 <text
