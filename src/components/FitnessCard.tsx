@@ -1,5 +1,8 @@
+import type { ReactNode } from 'react';
 import type { Activity } from '@/api/activity';
 import { MonthlyLine, type MonthValue } from '@/charts/MonthlyLine';
+import type { ComparedMetric, ComparisonKind } from '@/change';
+import { ComparisonFigures } from '@/components/ComparisonFigures';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription } from '@/components/ui/empty';
 import { formatMonth } from '@/dates';
@@ -13,17 +16,38 @@ const METRICS = [
   { key: 'hrvSdnn', name: 'HRV (SDNN)', unit: 'ms', format: whole.format },
 ] as const;
 
+/** The three metrics compared with the period before, and what the period is. */
+export interface FitnessComparison {
+  kind: ComparisonKind;
+  key: Activity['period']['key'];
+  asOf: string;
+  vo2max: ComparedMetric;
+  restingHr: ComparedMetric;
+  hrvSdnn: ComparedMetric;
+}
+
+/** "de los 90 días": what the comparison covers, while the lines keep their 12 months. */
+const COMPARED_PERIODS = {
+  '7d': 'los 7 días', '30d': 'los 30 días', '90d': 'los 90 días', ytd: 'lo que va del año', all: 'todo tu historial',
+} as const;
+
 /** More missing months than this are counted instead of listed. */
 const MAX_LISTED = 3;
 const list = new Intl.ListFormat('es-MX', { type: 'conjunction' });
 
 const isKnown = (month: MonthValue): month is MonthValue & { value: number } => month.value !== null;
 
-/** Three small charts in one card: VO2max, resting heart rate and HRV of the last 12 months. */
-export function FitnessCard({ months, className }: { months: Months; className?: string }) {
+/**
+ * Three small charts in one card: VO2max, resting heart rate and HRV of the last 12 months.
+ * With `compared`, each one says how its period changed, in place of the month to compare with.
+ */
+export function FitnessCard({ months, compared, className }: { months: Months; compared?: FitnessComparison | null; className?: string }) {
   const metrics = METRICS.map(({ key, ...metric }) => ({
     ...metric,
     months: months.map((month): MonthValue => ({ month: month.month, value: month[key] })),
+    figures: compared && (
+      <ComparisonFigures comparison={compared[key]} kind={compared.kind} asOf={compared.asOf} format={metric.format} unit={metric.unit || undefined} />
+    ),
   }));
   const withData = metrics.filter((metric) => metric.months.some(isKnown));
   const note = missingNote(withData);
@@ -34,6 +58,7 @@ export function FitnessCard({ months, className }: { months: Months; className?:
         <CardTitle>
           <h2>Condición física por mes</h2>
         </CardTitle>
+        {compared && <CardDescription>Las líneas son de 12 meses; la comparación, de {COMPARED_PERIODS[compared.key]}.</CardDescription>}
       </CardHeader>
       {withData.length > 0 ? (
         <CardContent>
@@ -58,10 +83,12 @@ interface MetricProps {
   unit: string;
   format: (value: number) => string;
   months: MonthValue[];
+  /** Before, now and change, which take the place of the month to compare with. */
+  figures?: ReactNode;
 }
 
 /** One metric: the current month, the first one to compare it with, and the line between them. */
-function Metric({ name, unit, format, months }: MetricProps) {
+function Metric({ name, unit, format, months, figures }: MetricProps) {
   // With a space that does not break, so a figure never loses its unit at the end of a line.
   const withUnit = (value: number) => (unit ? `${format(value)}\u00a0${unit}` : format(value));
   const current = months[months.length - 1];
@@ -79,7 +106,7 @@ function Metric({ name, unit, format, months }: MetricProps) {
     <section className="flex flex-col justify-between gap-3 border-t border-border pt-4 xl:border-0 xl:pt-0">
       <CardHeader>
         <h3 className="leading-tight">{name}</h3>
-        {known.length > 0 && <CardDescription>{reference}</CardDescription>}
+        {!figures && known.length > 0 && <CardDescription>{reference}</CardDescription>}
         <CardAction>
           {isKnown(current) ? (
             <p className="text-[17px] leading-tight font-semibold tabular-nums xl:text-[22px]">
@@ -98,6 +125,7 @@ function Metric({ name, unit, format, months }: MetricProps) {
       ) : (
         <p className="flex h-16 items-center text-sm text-muted-foreground">Sin datos en estos {months.length} meses</p>
       )}
+      {figures}
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { ComparisonFigures } from '@/components/ComparisonFigures';
 import { Link } from 'react-router';
 import { getActivity, type Activity } from '@/api/activity';
 import { hoursSteps } from '@/charts/bars-geometry';
@@ -109,7 +110,11 @@ function groupingText({ stepsBars, period, steps, asOf }: Activity): string {
 }
 
 function Report({ activity, bar }: { activity: Activity; bar: ReactNode }) {
-  const { activeKcal, steps, sleep, stepsGoalDays, sleepGoalNights } = activity;
+  const { activeKcal, steps, sleep, stepsGoalDays, sleepGoalNights, comparison, comparisons } = activity;
+  // With "Comparar", the figures go under the chart of each card.
+  const compare = (key: 'totalKcal' | 'steps' | 'sleepMin', unit?: string, format: (value: number) => string = whole.format) =>
+    comparison &&
+    comparisons && <ComparisonFigures comparison={comparisons[key]} kind={comparison.kind} asOf={activity.asOf} format={format} unit={unit} />;
   const animate = useFirstTime('actividad');
   // In one column only the first chart is on the screen on arrival; the others are already drawn.
   const [inOneRow] = useState(() => window.matchMedia?.('(min-width: 80rem)').matches ?? false);
@@ -149,6 +154,7 @@ function Report({ activity, bar }: { activity: Activity; bar: ReactNode }) {
           unit=" kcal"
           animate={animate}
           asOf={activity.asOf}
+          compared={compare('totalKcal', 'kcal')}
           notes={['Barras: calorías activas. Total = basal + activas.', ownGaps(activeKcal.gaps, 'Sin datos de calorías activas')]}
         />
         <DailyCard
@@ -165,6 +171,7 @@ function Report({ activity, bar }: { activity: Activity; bar: ReactNode }) {
           format={whole.format}
           animate={animate && inOneRow}
           asOf={activity.asOf}
+          compared={compare('steps')}
           notes={[
             stepsGoalDays.withData > 0 &&
               `${stepsGoalDays.reached} de ${stepsGoalDays.withData} ${stepsGoalDays.withData === 1 ? 'día' : 'días'} ${stepsGoalDays.reached === 1 ? 'llegó' : 'llegaron'} a la meta.`,
@@ -185,13 +192,18 @@ function Report({ activity, bar }: { activity: Activity; bar: ReactNode }) {
           format={duration}
           animate={animate && inOneRow}
           asOf={activity.asOf}
+          compared={compare('sleepMin', undefined, duration)}
           notes={[
             sleepGoalNights.withData > 0 &&
               `${under} de ${sleepGoalNights.withData} ${sleepGoalNights.withData === 1 ? 'noche' : 'noches'} bajo la meta.`,
             ownGaps(sleep.gaps, 'Sin datos de sueño', 'noches'),
           ]}
         />
-        <FitnessCard months={activity.fitnessMonthly} className={rowClass} />
+        <FitnessCard
+          months={activity.fitnessMonthly}
+          compared={comparison && comparisons && { ...comparisons, kind: comparison.kind, key: activity.period.key, asOf: activity.asOf }}
+          className={rowClass}
+        />
         <LastDaysCard days={activity.last14} className={rowClass} />
       </div>
     </>
@@ -213,6 +225,8 @@ function HatchKey() {
 
 interface DailyCardProps extends ComponentProps<typeof BarsWithAverage> {
   description: string;
+  /** Before, now and change, under the chart. */
+  compared?: ReactNode;
   /** What the card says without a single day of data. */
   missing: string;
   /** The sentences under the chart. */
@@ -220,7 +234,7 @@ interface DailyCardProps extends ComponentProps<typeof BarsWithAverage> {
 }
 
 /** One metric of the period: its latest average, its chart and what to know about it. */
-function DailyCard({ description, missing, notes, ...chart }: DailyCardProps) {
+function DailyCard({ description, missing, notes, compared, ...chart }: DailyCardProps) {
   const { name, bars, averages, format, unit } = chart;
   const latest = averages.points.at(-1)?.value ?? null;
   const known = hasData(bars);
@@ -245,6 +259,7 @@ function DailyCard({ description, missing, notes, ...chart }: DailyCardProps) {
       {known ? (
         <CardContent>
           <BarsWithAverage {...chart} />
+          {compared}
           <p className="text-xs leading-normal text-muted-foreground">{notes.filter(Boolean).join(' ')}</p>
         </CardContent>
       ) : (
