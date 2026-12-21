@@ -1,5 +1,5 @@
 import { makeActivity } from '@/test/activity';
-import { countScale, endLabelY, goalScale, hoursSteps, placeBars } from './bars-geometry';
+import { axisDates, countScale, endLabelY, goalScale, hoursSteps, placeBars } from './bars-geometry';
 
 describe('placeBars', () => {
   const placed = placeBars(makeActivity().stepsBars, 40, 340);
@@ -16,6 +16,68 @@ describe('placeBars', () => {
   it('a bar without data keeps its place', () => {
     const bars = makeActivity().stepsBars.map((bar, i) => (i === 3 ? { ...bar, value: null } : bar));
     expect(placeBars(bars, 40, 340).map(({ x }) => x)).toEqual(placed.map(({ x }) => x));
+  });
+});
+
+describe('placeBars by unit', () => {
+  const widths = (bars: ReturnType<typeof makeActivity>['stepsBars']) => placeBars(bars, 40, 340).map(({ left, right }) => right - left);
+
+  it.each([
+    ['7 days', '7d', '2026-01-15', 7],
+    ['30 days', '30d', '2026-01-15', 30],
+    ['weeks of a short year', 'ytd', '2026-05-20', 20],
+    ['months of a year', 'ytd', '2026-12-20', 12],
+  ] as const)('gives the same width to %s', (_, key, asOf, count) => {
+    const all = widths(makeActivity({ key, asOf }).stepsBars);
+    expect(all).toHaveLength(count);
+    for (const width of all) expect(width).toBeCloseTo(300 / count);
+  });
+
+  it('a first week of one day is still a week, as wide as the others', () => {
+    const { stepsBars } = makeActivity();
+    const bars = [{ ...stepsBars[0], to: stepsBars[0].from }, ...stepsBars.slice(1)];
+    const placed = placeBars(bars, 40, 340);
+    expect(placed[0].right - placed[0].left).toBeCloseTo(placed[1].right - placed[1].left);
+    expect(placed[0].week).toBe(true);
+  });
+});
+
+describe('axisDates', () => {
+  const texts = (key: Parameters<typeof makeActivity>[0] extends infer O ? O extends { key?: infer K } ? K : never : never, asOf = '2026-12-20') =>
+    axisDates(makeActivity({ key, asOf }).stepsBars, asOf).map(({ text }) => text);
+
+  it('names each of the 7 days by its weekday', () => {
+    expect(texts('7d')).toEqual(['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom']);
+  });
+
+  it('names four of 30 days, the first and the last at the edges', () => {
+    const dates = axisDates(makeActivity({ key: '30d', asOf: '2026-12-20' }).stepsBars, '2026-12-20');
+    expect(dates.map(({ text }) => text)).toEqual(['21 nov', '1 dic', '11 dic', '20 dic']);
+    expect(dates.map(({ place }) => place)).toEqual(['start', 'middle', 'middle', 'end']);
+  });
+
+  it('names a week by its first day, and the last one by its last day', () => {
+    const dates = texts('ytd', '2026-05-20');
+    expect(dates[0]).toBe('1 ene');
+    expect(dates.at(-1)).toBe('20 may');
+  });
+
+  it('names five of the months of a year', () => {
+    expect(texts('ytd')).toEqual(['ene', 'abr', 'jul', 'oct', 'dic']);
+  });
+
+  it('says the year of a month of another year, and where it changes', () => {
+    expect(texts('all')).toEqual(['mar 2025', 'sep 2025', 'mar 2026', 'dic']);
+  });
+
+  it('names fewer months when the ones with a year would touch', () => {
+    const bars = makeActivity({ key: 'all', asOf: '2026-12-20' }).stepsBars;
+    expect(axisDates(bars, '2026-12-20', 300).map(({ text }) => text)).toEqual(['mar 2025', 'oct 2025', 'may 2026', 'dic']);
+    expect(axisDates(bars, '2026-12-20', 230).map(({ text }) => text)).toEqual(['mar 2025', 'feb 2026', 'dic']);
+  });
+
+  it('in 90 days names the first week, the first day and the last day, as before', () => {
+    expect(texts('90d', '2026-01-15')).toEqual(['18 oct', '20 dic', '15 ene']);
   });
 });
 

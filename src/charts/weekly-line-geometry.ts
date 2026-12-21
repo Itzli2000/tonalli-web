@@ -80,9 +80,13 @@ const DATE_ROOM = 6 * CHARACTER * 1.5;
  * With `weekWidth`, as in 7 d, every week has its date when there is room for it.
  */
 export function namedWeeks(count: number, weekWidth?: number): number[] {
+  return spreadIndexes(count, weekWidth !== undefined && weekWidth >= DATE_ROOM ? count : DATES);
+}
+
+/** At most `most` of `count` places, evenly spread from the first, and the last one always; none too close to the last. */
+export function spreadIndexes(count: number, most: number): number[] {
   const last = count - 1;
-  const most = weekWidth !== undefined && weekWidth >= DATE_ROOM ? count : DATES;
   const step = Math.max(1, Math.ceil(last / Math.max(most - 1, 1)));
-  const spread = Array.from({ length: Math.ceil(last / step) }, (_, i) => i * step).filter((week) => week === 0 || last - week >= step * 0.6);
+  const spread = Array.from({ length: Math.ceil(last / step) }, (_, i) => i * step).filter((index) => index === 0 || last - index >= step * 0.6);
   return last > 0 ? [...spread, last] : [0];
 }
