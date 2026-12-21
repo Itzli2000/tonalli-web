@@ -59,6 +59,17 @@ export function inMexicoCity(instant: Date): { day: string; time: string } {
   return { day, time: time.replace(/^0(?=\d)/, '') };
 }
 
+const ago = new Intl.RelativeTimeFormat('es-MX');
+
+/** "hace un momento", "hace 20 minutos", "hace 2 horas" or "hace 3 días" */
+export function formatAgo(instant: Date, now: Date): string {
+  const minutes = Math.floor((now.getTime() - instant.getTime()) / 60_000);
+  if (minutes < 1) return 'hace un momento';
+  if (minutes < 60) return ago.format(-minutes, 'minute');
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? ago.format(-hours, 'hour') : ago.format(-Math.floor(hours / 24), 'day');
+}
+
 /** "Hoy", "Sábado 3", "Sábado 28 de febrero" in another month, or with its year in another one. */
 export function formatSessionDay(day: string, today: string): string {
   if (day === today) return 'Hoy';
