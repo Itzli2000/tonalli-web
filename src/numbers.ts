@@ -7,3 +7,9 @@ export const whole = format(0, 0);
 export const oneDecimal = format(1, 1);
 /** "82" or "82.25": what the user typed in Ajustes. */
 export const upToTwo = format(0, 2);
+
+/** Minutes in words: 408 is "6 h 48 min"; 420 is "7 h". */
+export function duration(minutes: number): string {
+  const rest = minutes % 60;
+  return `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ''}`;
+}

@@ -1,33 +1,42 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
-import { AppRoutes } from './routes';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { routes } from './routes';
+import { emptyActivity } from './test/activity';
 import { emptyHome } from './test/home';
+import { mockWideScreen } from './test/wide-screen';
 
 const ME = { id: '0b6c7c2e-0000-4000-8000-000000000001', email: 'user@example.com' };
 const ANSWERS: Record<string, unknown> = {
   '/auth/me': ME,
   '/home': emptyHome,
+  '/activity': emptyActivity,
   '/health': { status: 'ok', db: 'up' },
   '/settings': { sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme: 'system' },
   '/settings/hevy': { configured: false, last4: null, hevyUsername: null },
 };
 
-function openAt(path: string, signedIn = true) {
+function openAt(path: string, { signedIn = true, answers = ANSWERS } = {}) {
   const fetchMock = vi.fn(async (url: string) => {
     if (url === '/auth/logout') return new Response(null, { status: 204 });
     if (url === '/auth/me' && !signedIn) return new Response('{}', { status: 401 });
-    return new Response(JSON.stringify(ANSWERS[url]), { status: 200 });
+    return new Response(JSON.stringify(answers[url]), { status: 200 });
   });
   vi.stubGlobal('fetch', fetchMock);
-  render(<MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>);
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
   return fetchMock;
 }
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
 
-describe('AppRoutes', () => {
-  beforeEach(() => vi.stubGlobal('scrollTo', vi.fn()));
-  afterEach(() => vi.unstubAllGlobals());
+describe('routes', () => {
+  beforeEach(() => {
+    vi.stubGlobal('scrollTo', vi.fn());
+    mockWideScreen(false);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it('goes from Inicio to Ajustes and back without checking the session again', async () => {
     const fetchMock = openAt('/');
@@ -40,9 +49,41 @@ describe('AppRoutes', () => {
     expect(fetchMock.mock.calls.filter(([url]) => url === '/auth/me')).toHaveLength(1);
   });
 
+  it('opens a section from its top', async () => {
+    openAt('/');
+    await heading('Inicio');
+    vi.stubGlobal('scrollY', 300);
+    await userEvent.click(screen.getByRole('link', { name: 'Ajustes' }));
+    await heading('Ajustes');
+    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 0);
+  });
+
   it('opens /ajustes directly', async () => {
     openAt('/ajustes');
     expect(await heading('Ajustes')).toBeInTheDocument();
+  });
+
+  it('opens /actividad directly', async () => {
+    openAt('/actividad');
+    expect(await heading('Actividad')).toBeInTheDocument();
+  });
+
+  it('goes from Inicio to Actividad', async () => {
+    openAt('/');
+    await heading('Inicio');
+    await userEvent.click(screen.getByRole('link', { name: 'Actividad' }));
+    expect(await heading('Actividad')).toBeInTheDocument();
+  });
+
+  it('a screen that breaks says so in Spanish, and the others still open', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    openAt('/actividad', { answers: { ...ANSWERS, '/activity': {} } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Algo salió mal');
+    expect(screen.getByRole('button', { name: 'Recargar' })).toBeInTheDocument();
+    expect(screen.queryByText(/Unexpected Application Error/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'Inicio' }));
+    expect(await heading('Inicio')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('sends an unknown address to Inicio', async () => {
@@ -58,7 +99,7 @@ describe('AppRoutes', () => {
   });
 
   it('without a session shows only the login, on any address', async () => {
-    openAt('/ajustes', false);
+    openAt('/ajustes', { signedIn: false });
     expect(await heading('Inicia sesión')).toBeInTheDocument();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });

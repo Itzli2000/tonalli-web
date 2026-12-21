@@ -161,6 +161,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ActivityController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -371,7 +387,7 @@ export interface components {
             /** Format: date */
             to: string;
             /** @enum {string} */
-            kind: "no_weigh_ins";
+            kind: "no_weigh_ins" | "no_watch_data";
             /** @description Text for the user, in Spanish. */
             label: string;
         };
@@ -415,6 +431,74 @@ export interface components {
             /** @description Always null until the alert exists (M8). */
             weightAlert: components["schemas"]["WeightAlertDto"] | null;
             staleSources: components["schemas"]["StaleSourceDto"][];
+        };
+        ActivityBarDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description The day, or the average of the days with data of the week. */
+            value: number | null;
+        };
+        GoalCountDto: {
+            reached: number;
+            /** @description Days with data in the 90 days. */
+            withData: number;
+        };
+        FitnessMonthDto: {
+            /**
+             * @description YYYY-MM.
+             * @example 2026-01
+             */
+            month: string;
+            vo2max: number | null;
+            /** @description Beats per minute. */
+            restingHr: number | null;
+            /** @description Milliseconds. */
+            hrvSdnn: number | null;
+            sleepMin: number | null;
+        };
+        ActivityDayDto: {
+            /** Format: date */
+            day: string;
+            activeKcal: number | null;
+            basalKcal: number | null;
+            /** @description Active plus basal, as both are shown. */
+            totalKcal: number | null;
+            steps: number | null;
+            exerciseMin: number | null;
+            sleepMin: number | null;
+        };
+        ActivityDto: {
+            /**
+             * Format: date
+             * @description The last complete day in Mexico City. Every series covers the 90 days that end on it.
+             */
+            asOf: string;
+            activeKcal: components["schemas"]["SeriesDto"];
+            /** @description Oldest first: 9 bars of 7 days, then 27 of one day. A week with fewer than 4 days with data is null. */
+            activeKcalBars: components["schemas"]["ActivityBarDto"][];
+            /** @description Average of the 7 days that end on each day; null with fewer than 4 with data. Has no named gaps. */
+            totalKcalAvg7: components["schemas"]["SeriesDto"];
+            steps: components["schemas"]["SeriesDto"];
+            /** @description Oldest first: 9 bars of 7 days, then 27 of one day. A week with fewer than 4 days with data is null. */
+            stepsBars: components["schemas"]["ActivityBarDto"][];
+            /** @description Average of the 7 days that end on each day; null with fewer than 4 with data. Has no named gaps. */
+            stepsAvg7: components["schemas"]["SeriesDto"];
+            stepsGoal: number;
+            stepsGoalDays: components["schemas"]["GoalCountDto"];
+            /** @description Minutes asleep; each night belongs to the day it ends. */
+            sleep: components["schemas"]["SeriesDto"];
+            /** @description Oldest first: 9 bars of 7 days, then 27 of one day. A week with fewer than 4 days with data is null. */
+            sleepBars: components["schemas"]["ActivityBarDto"][];
+            /** @description Average of the 7 days that end on each day; null with fewer than 4 with data. Has no named gaps. */
+            sleepAvg7: components["schemas"]["SeriesDto"];
+            sleepGoalMin: number;
+            sleepGoalNights: components["schemas"]["GoalCountDto"];
+            /** @description The last 12 months, oldest first; the current one up to asOf. */
+            fitnessMonthly: components["schemas"]["FitnessMonthDto"][];
+            /** @description Oldest first; a day without data is there with nulls. */
+            last14: components["schemas"]["ActivityDayDto"][];
         };
     };
     responses: never;
@@ -897,6 +981,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HomeDto"];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ActivityController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What Actividad shows. Without data, 200 with nulls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDto"];
                 };
             };
             /** @description No session (UNAUTHENTICATED). */
