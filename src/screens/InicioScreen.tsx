@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { addDays, formatWeek, weekStart } from '@/dates';
-import { oneDecimal, whole } from '@/numbers';
+import { duration, oneDecimal, whole } from '@/numbers';
 
 type State = { kind: 'loading' } | { kind: 'unavailable' } | { kind: 'ready'; home: Home };
 type Indicators = Home['indicators'];
@@ -20,12 +20,6 @@ const linkClass = 'flex min-h-11 items-center self-start text-sm text-link under
 
 /** null stays null, so an indicator can tell "no data" from 0. */
 const write = (value: number | null, text: (value: number) => string) => (value === null ? null : text(value));
-
-/** 408 is "6 h 48 min"; 420 is "7 h". */
-function duration(minutes: number): string {
-  const rest = minutes % 60;
-  return `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ''}`;
-}
 
 /** "0.4 kg menos", "120 más" or null when nothing changed: words, not signs or colors. */
 function change(delta: number, format: Intl.NumberFormat, unit = ''): string | null {

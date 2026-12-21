@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from './routes';
+import { emptyActivity } from './test/activity';
 import { emptyHome } from './test/home';
 import { mockWideScreen } from './test/wide-screen';
 
@@ -9,6 +10,7 @@ const ME = { id: '0b6c7c2e-0000-4000-8000-000000000001', email: 'user@example.co
 const ANSWERS: Record<string, unknown> = {
   '/auth/me': ME,
   '/home': emptyHome,
+  '/activity': emptyActivity,
   '/health': { status: 'ok', db: 'up' },
   '/settings': { sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme: 'system' },
   '/settings/hevy': { configured: false, last4: null, hevyUsername: null },
@@ -56,6 +58,11 @@ describe('routes', () => {
   it('opens /ajustes directly', async () => {
     openAt('/ajustes');
     expect(await heading('Ajustes')).toBeInTheDocument();
+  });
+
+  it('opens /actividad directly', async () => {
+    openAt('/actividad');
+    expect(await heading('Actividad')).toBeInTheDocument();
   });
 
   it('sends an unknown address to Inicio', async () => {

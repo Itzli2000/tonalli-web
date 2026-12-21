@@ -1,5 +1,6 @@
 import { createRoutesFromElements, Navigate, Route } from 'react-router';
 import { AppShell } from './components/AppShell';
+import { ActividadScreen } from './screens/ActividadScreen';
 import { AjustesScreen } from './screens/AjustesScreen';
 import { InicioScreen } from './screens/InicioScreen';
 
@@ -7,6 +8,7 @@ import { InicioScreen } from './screens/InicioScreen';
 export const routes = createRoutesFromElements(
   <Route element={<AppShell />}>
     <Route index element={<InicioScreen />} />
+    <Route path="actividad" element={<ActividadScreen />} />
     <Route path="ajustes" element={<AjustesScreen />} />
     <Route path="*" element={<Navigate to="/" replace />} />
   </Route>,

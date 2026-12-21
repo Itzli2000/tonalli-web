@@ -10,6 +10,7 @@ import { addDays, formatRange, formatWeek } from '@/dates';
 import { oneDecimal, upToTwo } from '@/numbers';
 import { glowCurve } from './horizon-curve';
 import { gapsOf, horizonGeometry, monthTicks } from './horizon-geometry';
+import { HatchPattern } from './HatchPattern';
 import { useSize } from './use-size';
 
 type Week = Home['weightSeries']['points'][number] & { week: number };
@@ -126,9 +127,7 @@ export function Horizon({ series, marginKg, limitKg, animate = false }: HorizonP
             aria-label={`${description.filter(Boolean).join('. ')}.`}
           >
             <defs>
-              <pattern id={`${id}hatch`} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                <line y2={6} className="stroke-muted-foreground opacity-35" strokeWidth={1.5} />
-              </pattern>
+              <HatchPattern id={`${id}hatch`} />
               <linearGradient id={`${id}line`} gradientUnits="userSpaceOnUse" x1={x(0)} x2={x(0) + (width - 2 * inset) * 0.6}>
                 <stop stopColor="var(--color-value)" stopOpacity={0.35} />
                 <stop offset="1" stopColor="var(--color-value)" />

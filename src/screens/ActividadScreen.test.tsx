@@ -1,0 +1,142 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import type { Activity } from '@/api/activity';
+import { days, emptyActivity, makeActivity, without } from '../test/activity';
+import { mockFetch } from '../test/mock-fetch';
+import { mockWideScreen } from '../test/wide-screen';
+import { ActividadScreen } from './ActividadScreen';
+
+const open = () => render(<MemoryRouter><ActividadScreen /></MemoryRouter>);
+async function show(activity: Activity) {
+  mockFetch({ status: 200, body: activity });
+  open();
+  await screen.findByRole('heading', { level: 2, name: 'Pasos' });
+}
+const card = (name: string) => screen.getByRole('heading', { level: 2, name }).closest<HTMLElement>('[data-slot=card]')!;
+const steps = days(9000, 2500);
+const nothing = without(steps, [0, 89]);
+
+describe('ActividadScreen', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('asks the API with the session cookie', async () => {
+    const fetchMock = mockFetch({ status: 200, body: makeActivity() });
+    open();
+    await screen.findByRole('heading', { level: 2, name: 'Pasos' });
+    expect(fetchMock).toHaveBeenCalledWith('/activity', expect.objectContaining({ credentials: 'include' }));
+  });
+
+  it('says what the bars are, with the dates of the data', async () => {
+    await show(makeActivity());
+    expect(screen.getByText('Últimos 90 días: por semana hasta el 19 dic, por día después.')).toBeInTheDocument();
+  });
+
+  it('each headline is the latest average of 7 days', async () => {
+    await show(makeActivity({ steps: days(9000), sleep: days(412), totalKcal: days(2369) }));
+    expect(within(card('Gasto diario')).getByText('2,369')).toBeInTheDocument();
+    expect(within(card('Pasos')).getByText('9,000')).toBeInTheDocument();
+    expect(within(card('Sueño')).getByText('6 h 52 min')).toBeInTheDocument();
+  });
+
+  it('counts the days and nights against the goal', async () => {
+    await show({ ...makeActivity(), stepsGoalDays: { reached: 38, withData: 80 }, sleepGoalNights: { reached: 36, withData: 77 } });
+    expect(card('Pasos')).toHaveTextContent('38 de 80 días llegaron a la meta.');
+    expect(card('Sueño')).toHaveTextContent('41 de 77 noches bajo la meta.');
+  });
+
+  it.each([
+    [{ reached: 1, withData: 80 }, '1 de 80 días llegó a la meta.'],
+    [{ reached: 1, withData: 1 }, '1 de 1 día llegó a la meta.'],
+    [{ reached: 0, withData: 1 }, '0 de 1 día llegaron a la meta.'],
+  ])('counts one day in singular', async (stepsGoalDays, text) => {
+    await show({ ...makeActivity(), stepsGoalDays });
+    expect(card('Pasos')).toHaveTextContent(text);
+  });
+
+  it('counts one night in singular', async () => {
+    await show({ ...makeActivity(), sleepGoalNights: { reached: 0, withData: 1 } });
+    expect(card('Sueño')).toHaveTextContent('1 de 1 noche bajo la meta.');
+  });
+
+  it('explains the gaps of the watch once, and each card only its own', async () => {
+    const watch: [number, number][] = [[21, 27], [79, 79]];
+    await show(makeActivity({
+      activeKcal: without(days(600), ...watch), steps: without(steps, ...watch), sleep: without(days(420), ...watch, [84, 84]),
+    }));
+    expect(screen.getByText('Sin datos del reloj: 8 al 14 nov y 5 ene')).toBeInTheDocument();
+    expect(screen.getAllByText(/Sin datos del reloj/)).toHaveLength(1);
+    expect(card('Sueño')).toHaveTextContent('Sin datos de sueño: 10 ene.');
+    expect(card('Pasos')).not.toHaveTextContent('Sin datos');
+  });
+
+  // Steps can come from the phone on a day without the watch.
+  it('a day with steps and without calories is a gap of its card only', async () => {
+    await show(makeActivity({ activeKcal: without(days(600), [79, 79]), steps }));
+    expect(screen.queryByText(/Sin datos del reloj/)).not.toBeInTheDocument();
+    expect(card('Gasto diario')).toHaveTextContent('Sin datos de calorías activas: 5 ene.');
+  });
+
+  it('sums up many gaps instead of listing them', async () => {
+    const many: [number, number][] = [[2, 2], [10, 12], [30, 30], [40, 40], [70, 70]];
+    await show(makeActivity({ activeKcal: without(days(600), ...many), steps: without(steps, ...many) }));
+    expect(screen.getByText('Sin datos del reloj: 7 días en 5 periodos, el más largo del 28 al 30 oct')).toBeInTheDocument();
+  });
+
+  it('a card without data says so, without a chart, a count or a list of dates', async () => {
+    await show(makeActivity({ sleep: nothing }));
+    const sleep = within(card('Sueño'));
+    expect(sleep.getByText('Sin datos de sueño en estos 90 días')).toBeInTheDocument();
+    expect(sleep.queryByRole('img')).not.toBeInTheDocument();
+    expect(card('Sueño')).not.toHaveTextContent(/noches bajo|NaN|null/);
+    expect(within(card('Pasos')).getByRole('img')).toBeInTheDocument();
+  });
+
+  it('with too few days for the average keeps the bars and says there is no average', async () => {
+    await show(makeActivity({ steps: without(steps, [0, 87]) }));
+    const card_ = within(card('Pasos'));
+    expect(card_.getByText('Sin promedio')).toBeInTheDocument();
+    expect(card_.getByRole('img')).toBeInTheDocument();
+  });
+
+  it('without any data shows one message', async () => {
+    mockFetch({ status: 200, body: emptyActivity });
+    open();
+    expect(await screen.findByText('Aún no hay datos')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Actividad' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+  });
+
+  it('while it loads says so', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    open();
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando tu actividad…');
+  });
+
+  it('if it fails offers to try again', async () => {
+    mockFetch(new Error('offline'), { status: 200, body: makeActivity() });
+    open();
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar tu actividad');
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Pasos' })).toBeInTheDocument();
+  });
+
+  const moving = (name: string) => card(name).querySelectorAll('[class*="motion-safe:"]').length > 0;
+
+  it('in one column moves only the first chart: the others are below the fold', async () => {
+    await show(makeActivity());
+    expect(['Gasto diario', 'Pasos', 'Sueño'].map(moving)).toEqual([true, false, false]);
+  });
+
+  it('in three columns moves the three, and nothing on coming back', async () => {
+    mockWideScreen(true);
+    mockFetch({ status: 200, body: makeActivity() }, { status: 200, body: makeActivity() });
+    const { unmount } = open();
+    await screen.findByRole('heading', { level: 2, name: 'Pasos' });
+    expect(['Gasto diario', 'Pasos', 'Sueño'].map(moving)).toEqual([true, true, true]);
+    unmount();
+    open();
+    await screen.findByRole('heading', { level: 2, name: 'Pasos' });
+    expect(['Gasto diario', 'Pasos', 'Sueño'].map(moving)).toEqual([false, false, false]);
+  });
+});

@@ -4,6 +4,7 @@
  */
 const DAY_MS = 86_400_000;
 const dayMonth = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const shortDayMonth = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 export function addDays(day: string, count: number): string {
   return new Date(Date.parse(day) + count * DAY_MS).toISOString().slice(0, 10);
@@ -19,10 +20,15 @@ export function formatDay(day: string): string {
   return dayMonth.format(new Date(day));
 }
 
+/** "12 ene", for the charts and their notes. */
+export function formatShortDay(day: string): string {
+  return shortDayMonth.format(new Date(day)).replace('.', '');
+}
+
 /** "8 al 14 de diciembre", or "29 de diciembre al 4 de enero" when the month changes. */
-export function formatRange(from: string, to: string): string {
+export function formatRange(from: string, to: string, formatDate = formatDay): string {
   const sameMonth = from.slice(0, 7) === to.slice(0, 7);
-  return `${sameMonth ? Number(from.slice(8)) : formatDay(from)} al ${formatDay(to)}`;
+  return `${sameMonth ? Number(from.slice(8)) : formatDate(from)} al ${formatDate(to)}`;
 }
 
 /** The dates of the week that starts that Monday. */
