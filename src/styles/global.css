@@ -29,6 +29,7 @@
   --color-ring: var(--ring);
   --color-link: var(--link);
   --color-limit: var(--limit);
+  --color-nav-active: var(--nav-active);
   --color-series: var(--series);
   --color-warning-surface: var(--warning-surface);
   --color-warning-foreground: var(--warning-foreground);

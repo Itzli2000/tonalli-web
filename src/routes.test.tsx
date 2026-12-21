@@ -26,6 +26,7 @@ function openAt(path: string, signedIn = true) {
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
 
 describe('AppRoutes', () => {
+  beforeEach(() => vi.stubGlobal('scrollTo', vi.fn()));
   afterEach(() => vi.unstubAllGlobals());
 
   it('goes from Inicio to Ajustes and back without checking the session again', async () => {
@@ -49,15 +50,23 @@ describe('AppRoutes', () => {
     expect(await heading('Inicio')).toBeInTheDocument();
   });
 
+  it('with a session shows one navigation, outside the main content', async () => {
+    openAt('/');
+    await heading('Inicio');
+    expect(screen.getByRole('main')).not.toContainElement(screen.getByRole('navigation'));
+    expect(screen.getAllByRole('link', { name: 'Ajustes' })).toHaveLength(1);
+  });
+
   it('without a session shows only the login, on any address', async () => {
     openAt('/ajustes', false);
     expect(await heading('Inicia sesión')).toBeInTheDocument();
-    expect(screen.queryByText('Ajustes')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 
   it('signs out from Ajustes', async () => {
     openAt('/ajustes');
     await userEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
     expect(await heading('Inicia sesión')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 });
