@@ -68,3 +68,57 @@ export function reportOrigin(search: string): { from: ReportOrigin; name: string
   const from = isOrigin(de) ? de : 'cuerpo';
   return { from, name: REPORT_ORIGINS[from], to: { pathname: `/${from}`, search: keepPeriod(search) } };
 }
+
+/** What the report compares: two periods, or two stages. */
+export type ReportView = 'periodos' | 'etapas';
+
+export const readView = (params: URLSearchParams): ReportView => (params.get('vista') === 'etapas' ? 'etapas' : 'periodos');
+
+/** "Antes" can be a stage or `inicio`: the first week of the stage of "Ahora". */
+export const FIRST_WEEK = 'inicio';
+export interface StageChoice {
+  now: string;
+  before: string;
+}
+type DatedStage = { id: string; startsOn: string };
+
+/** Oldest first, by their first day. */
+const byStart = <T extends DatedStage>(stages: T[]) => [...stages].sort((a, b) => a.startsOn.localeCompare(b.startsOn));
+
+/** The stage that started just before this one, or its own first week. */
+function stageBefore(stages: DatedStage[], now: string, today: string): string {
+  const start = stages.find(({ id }) => id === now)!.startsOn;
+  const earlier = byStart(stages).filter(({ startsOn }) => startsOn < start && startsOn <= today);
+  return earlier.at(-1)?.id ?? FIRST_WEEK;
+}
+
+/**
+ * "Ahora" is the latest stage that has started, and "Antes" the one before it (design 7.2). A future
+ * stage is never the default, unless there are only future ones: then the latest of them.
+ */
+export function defaultStages(stages: DatedStage[], today: string): StageChoice {
+  const sorted = byStart(stages);
+  const now = (sorted.findLast(({ startsOn }) => startsOn <= today) ?? sorted.at(-1)!).id;
+  return { now, before: stageBefore(stages, now, today) };
+}
+
+/** The stages of the address. One that does not exist, or "Antes" equal to "Ahora", is read as its default. */
+export function readStages(params: URLSearchParams, stages: DatedStage[], today: string): StageChoice {
+  const exists = (id: string | null) => id !== null && stages.some((stage) => stage.id === id);
+  const asked = params.get('ahora');
+  const now = exists(asked) ? asked! : defaultStages(stages, today).now;
+  const before = params.get('antes');
+  const valid = before === FIRST_WEEK || (exists(before) && before !== now);
+  return { now, before: valid ? before! : stageBefore(stages, now, today) };
+}
+
+/** The same address with these stages; a default is never written. */
+export function writeStages(params: URLSearchParams, { now, before }: StageChoice, stages: DatedStage[], today: string): URLSearchParams {
+  const next = new URLSearchParams(params);
+  next.set('vista', 'etapas');
+  if (now === defaultStages(stages, today).now) next.delete('ahora');
+  else next.set('ahora', now);
+  if (before === stageBefore(stages, now, today)) next.delete('antes');
+  else next.set('antes', before);
+  return next;
+}
