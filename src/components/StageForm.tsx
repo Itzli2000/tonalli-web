@@ -117,7 +117,7 @@ export function StageForm({ onSaved, onClose }: { onSaved: (stage: Stage) => voi
           <Select value={texts.kind} onValueChange={(kind) => change('kind', kind)}>
             <SelectTrigger
               id="stage-kind"
-              className="h-11 w-full"
+              className="w-full data-[size=default]:h-11"
               aria-invalid={Boolean(errors.kind)}
               aria-describedby={describedBy('kind')}
             >
