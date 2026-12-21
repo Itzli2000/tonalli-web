@@ -89,3 +89,9 @@ export function formatSessionDay(day: string, today: string): string {
   const date = day.slice(0, 7) === today.slice(0, 7) ? Number(day.slice(8)) : formatPastDay(day, today);
   return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${date}`;
 }
+
+/** "5 al 11 ene", or "6 al 12 oct 2025" when it ends in another year. */
+export function formatShortPastRange({ from, to }: { from: string; to: string }, today: string): string {
+  const range = formatRange(from, to, formatShortDay);
+  return sameYear(to, today) ? range : `${range} ${to.slice(0, 4)}`;
+}

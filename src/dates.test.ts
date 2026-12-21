@@ -1,4 +1,4 @@
-import { formatAgo, formatPastDay, formatSessionDay, formatShortPastDay } from './dates';
+import { formatAgo, formatPastDay, formatSessionDay, formatShortPastDay, formatShortPastRange } from './dates';
 
 describe('formatSessionDay', () => {
   it.each([
@@ -39,5 +39,16 @@ describe('formatAgo', () => {
     ['2026-01-15T18:05:00Z', 'hace un momento'],
   ])('%s is "%s"', (instant, text) => {
     expect(formatAgo(new Date(instant), now)).toBe(text);
+  });
+});
+
+describe('formatShortPastRange', () => {
+  it.each([
+    ['2026-01-05', '2026-01-11', '5 al 11 ene'],
+    ['2025-10-06', '2025-10-12', '6 al 12 oct 2025'],
+    ['2025-09-29', '2025-10-05', '29 sep al 5 oct 2025'],
+    ['2025-12-29', '2026-01-04', '29 dic al 4 ene'],
+  ])('%s to %s, read in 2026, is "%s"', (from, to, text) => {
+    expect(formatShortPastRange({ from, to }, '2026-01-15')).toBe(text);
   });
 });
