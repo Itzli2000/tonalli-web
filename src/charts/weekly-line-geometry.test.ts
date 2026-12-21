@@ -6,6 +6,17 @@ describe('lineScale', () => {
     expect(lineScale([80, 92], null).lines).toEqual([80, 90]);
   });
 
+  it.each([[[0, 0]], [[1, 60]], [[2, 5]]])('with %o never goes under 0', (values) => {
+    const { bottom, top, lines } = lineScale(values, null);
+    expect(bottom).toBeGreaterThanOrEqual(0);
+    expect(top).toBeGreaterThan(Math.max(...values));
+    expect(Math.min(...lines)).toBeGreaterThan(0);
+  });
+
+  it('has round lines for a wide range too', () => {
+    expect(lineScale([60, 230], null).lines).toEqual([100, 200, 300]);
+  });
+
   it('leaves out the line that is too close to the limit', () => {
     expect(lineScale([80.9, 81.2, 82.6], 82).lines).toEqual([81, 83]);
     expect(lineScale([80.9, 81.2, 82.6], 81.9).lines).toEqual([81, 83]);

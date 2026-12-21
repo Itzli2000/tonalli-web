@@ -1,11 +1,13 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from './routes';
 import { emptyActivity } from './test/activity';
 import { makeBody } from './test/body';
+import { makeProgress } from './test/exercise';
 import { emptyHome } from './test/home';
 import { emptyTraining } from './test/training';
+import { hevyRow, makePage, makeWorkout } from './test/workouts';
 import { mockWideScreen } from './test/wide-screen';
 
 const ME = { id: '0b6c7c2e-0000-4000-8000-000000000001', email: 'user@example.com' };
@@ -16,6 +18,7 @@ const ANSWERS: Record<string, unknown> = {
   '/body': makeBody(),
   '/training': emptyTraining,
   '/workouts': { items: [], nextAfter: null },
+  '/exercises/T-1': makeProgress(),
   '/health': { status: 'ok', db: 'up' },
   '/settings': { sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme: 'system' },
   '/settings/hevy': { configured: false, last4: null, hevyUsername: null },
@@ -83,6 +86,27 @@ describe('routes', () => {
   it('opens /entrenos directly', async () => {
     openAt('/entrenos');
     expect(await heading('Entrenos')).toBeInTheDocument();
+  });
+
+  it('opens an exercise directly', async () => {
+    openAt('/entrenos/ejercicios/T-1');
+    expect(await heading('Demo Press')).toBeInTheDocument();
+  });
+
+  it('goes from a session to an exercise, and back to the same session', async () => {
+    openAt('/entrenos?sesion=B', {
+      answers: {
+        ...ANSWERS,
+        '/workouts': makePage([hevyRow('A'), hevyRow('B')]),
+        '/workouts/B': makeWorkout('B'),
+        '/exercises/T-Press%20B': makeProgress({ title: 'Press B' }),
+      },
+    });
+    await userEvent.click(await screen.findByRole('link', { name: /^Press B/ }));
+    await heading('Press B');
+    await userEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Entrenos' }));
+    expect(await screen.findByRole('button', { name: /^Sesión B/, expanded: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Sesión A/, expanded: false })).toBeInTheDocument();
   });
 
   it('goes from Inicio to Cuerpo', async () => {

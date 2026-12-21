@@ -1,4 +1,4 @@
-import { formatAgo, formatSessionDay } from './dates';
+import { formatAgo, formatPastDay, formatSessionDay, formatShortPastDay } from './dates';
 
 describe('formatSessionDay', () => {
   it.each([
@@ -13,6 +13,15 @@ describe('formatSessionDay', () => {
 
   it('says the month, without the year, when it is another one of this year', () => {
     expect(formatSessionDay('2026-02-28', '2026-03-02')).toBe('Sábado 28 de febrero');
+  });
+});
+
+describe('formatPastDay', () => {
+  it('has the year only when it is another one', () => {
+    expect(formatPastDay('2026-01-05', '2026-01-15')).toBe('5 de enero');
+    expect(formatPastDay('2025-08-10', '2026-01-15')).toBe('10 de agosto de 2025');
+    expect(formatShortPastDay('2026-01-05', '2026-01-15')).toBe('5 ene');
+    expect(formatShortPastDay('2025-08-10', '2026-01-15')).toBe('10 ago 2025');
   });
 });
 

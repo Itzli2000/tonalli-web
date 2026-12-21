@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { getBody, type Body } from '@/api/body';
 import { useFirstTime } from '@/charts/first-time';
 import { WeeklyLine } from '@/charts/WeeklyLine';
+import { CardFigure } from '@/components/CardFigure';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -126,10 +127,7 @@ function WeeklyCard({ metric: { latest, average, series }, children, ...chart }:
         {latest && <CardDescription>Semana del {formatWeek(latest.weekStart)}</CardDescription>}
         <CardAction>
           {latest ? (
-            <p className="text-[22px] leading-tight font-semibold tabular-nums">
-              {oneDecimal.format(latest.value)}
-              <span className="text-sm font-normal text-muted-foreground"> {unit}</span>
-            </p>
+            <CardFigure value={oneDecimal.format(latest.value)} unit={unit} />
           ) : (
             <p className="text-sm text-muted-foreground">Sin datos</p>
           )}

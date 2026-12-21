@@ -44,7 +44,8 @@ function DesktopSidebar() {
                 <SidebarMenuItem key={section.label}>
                   <SidebarMenuButton
                     {...linkTo(section)}
-                    isActive={matchPath(section.to, pathname) !== null}
+                    // A screen inside a section, as an exercise in Entrenos, also marks it.
+                    isActive={matchPath({ path: section.to, end: section.to === '/' }, pathname) !== null}
                     className="h-11 gap-3 px-3 text-[15px] data-[active=true]:font-semibold [&>svg]:size-5"
                   />
                 </SidebarMenuItem>

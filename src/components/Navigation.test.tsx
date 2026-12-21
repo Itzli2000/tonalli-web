@@ -34,11 +34,17 @@ describe.each([
     ['/actividad', 'Actividad', 'Cuerpo'],
     ['/entrenos', 'Entrenos', 'Actividad'],
     ['/entrenos?sesion=A', 'Entrenos', 'Actividad'],
+    ['/entrenos/ejercicios/T-1?sesion=A', 'Entrenos', 'Inicio'],
     ['/ajustes', 'Ajustes', 'Entrenos'],
   ])('at %s marks only %s as the current page', (path, current, other) => {
     const nav = openAt(path);
     expect(nav.getByRole('link', { name: current })).toHaveAttribute('aria-current', 'page');
     expect(nav.getByRole('link', { name: other })).not.toHaveAttribute('aria-current');
+  });
+
+  it('looks marked also inside one of its screens', () => {
+    const marked = openAt('/entrenos/ejercicios/T-1').getAllByRole('link').filter((link) => link.matches('[data-active=true], [aria-current=page]'));
+    expect(marked.map((link) => [link.textContent, link.dataset.active])).toEqual([['Entrenos', wide ? 'true' : undefined]]);
   });
 
   it('every section takes the keyboard focus', async () => {
