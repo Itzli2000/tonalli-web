@@ -47,10 +47,11 @@ describe('StagesSettings', () => {
     await screen.findByText('Mantenimiento');
     expect(within(card()).getByText('Una a la vez. Puede haber días sin etapa.')).toBeInTheDocument();
     expect(rows().map((row) => row.textContent)).toEqual([
-      'MantenimientoDesde el 2 de noviembre',
-      'Déficit11 de mayo al 25 de octubre',
-      'Transición2 de febrero al 3 de mayo',
+      'MantenimientoDesde el 2 de noviembreEditar',
+      'Déficit11 de mayo al 25 de octubreEditar',
+      'Transición2 de febrero al 3 de mayoEditar',
     ]);
+    expect(within(rows()[1]).getByRole('button', { name: 'Editar Déficit' })).toBeInTheDocument();
     expect(within(card()).getByRole('button', { name: 'Agregar etapa' })).toBeInTheDocument();
   });
 
@@ -110,5 +111,68 @@ describe('StagesSettings', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('edits a stage, and gives the focus back to its "Editar"', async () => {
+    const changed = { ...STAGES[1], name: 'Déficit largo' };
+    const fetchMock = mockFetch(
+      { status: 200, body: { stages: STAGES } },
+      { status: 200, body: changed },
+      { status: 200, body: { stages: [STAGES[0], changed, STAGES[2]] } },
+    );
+    render(<StagesSettings />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Déficit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Editar etapa' });
+    expect(within(dialog).getByLabelText('Nombre')).toHaveValue('Déficit');
+    await userEvent.type(within(dialog).getByLabelText('Nombre'), ' largo');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    expect(await within(card()).findByText('Déficit largo')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Editar Déficit largo' })).toHaveFocus());
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('after deleting, the list loads again and the focus goes to "Agregar etapa"', async () => {
+    mockFetch({ status: 200, body: { stages: STAGES } }, { status: 204 }, { status: 200, body: { stages: [STAGES[0], STAGES[2]] } });
+    render(<StagesSettings />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Déficit' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Borrar etapa' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Sí, borrar' }));
+    await vi.waitFor(() => expect(rows()).toHaveLength(2));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Agregar etapa' })).toHaveFocus());
+  });
+
+  it('a stage deleted in another tab: says it no longer exists and loads the list again', async () => {
+    const fetchMock = mockFetch(
+      { status: 200, body: { stages: STAGES } },
+      { status: 404, body: { error: 'NOT_FOUND', message: '' } },
+      { status: 200, body: { stages: [STAGES[0], STAGES[2]] } },
+    );
+    render(<StagesSettings />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Déficit' }));
+    await userEvent.type(screen.getByLabelText('Nombre'), ' largo');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await within(card()).findByRole('status')).toHaveTextContent('Esta etapa ya no existe');
+    await vi.waitFor(() => expect(rows()).toHaveLength(2));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Agregar etapa' })).toHaveFocus());
+  });
+
+  it('the notice goes away with the next change', async () => {
+    mockFetch(
+      { status: 200, body: { stages: STAGES } },
+      { status: 404, body: { error: 'NOT_FOUND', message: '' } },
+      { status: 200, body: { stages: STAGES } },
+    );
+    render(<StagesSettings />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Déficit' }));
+    await userEvent.type(screen.getByLabelText('Nombre'), ' 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await within(card()).findByText('Esta etapa ya no existe');
+    await userEvent.click(screen.getByRole('button', { name: 'Agregar etapa' }));
+    expect(screen.queryByText('Esta etapa ya no existe')).not.toBeInTheDocument();
   });
 });
