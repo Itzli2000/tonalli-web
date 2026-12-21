@@ -7,6 +7,7 @@ import { emptyBody, makeBody } from './test/body';
 import { makeProgress } from './test/exercise';
 import { emptyHome, makeHome } from './test/home';
 import { emptyTraining, makeTraining } from './test/training';
+import { makeReport } from './test/report';
 import { hevyRow, makePage, makeWorkout } from './test/workouts';
 import { mockWideScreen } from './test/wide-screen';
 
@@ -20,6 +21,7 @@ const ANSWERS: Record<string, unknown> = {
   '/workouts': { items: [], nextAfter: null },
   '/exercises/T-1': makeProgress(),
   '/health': { status: 'ok', db: 'up' },
+  '/report': makeReport(),
   '/settings': { sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme: 'system' },
   '/settings/hevy': { configured: false, last4: null, hevyUsername: null },
 };
@@ -46,6 +48,13 @@ describe('routes', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('opens the report without marking any section', async () => {
+    openAt('/informe?de=actividad');
+    await heading('Informe');
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(screen.getAllByRole('link').filter((link) => link.matches('[data-active=true], [aria-current=page]'))).toEqual([]);
   });
 
   it('goes from Inicio to Ajustes and back without checking the session again', async () => {
