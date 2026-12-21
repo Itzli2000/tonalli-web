@@ -20,10 +20,14 @@ export function formatDay(day: string): string {
 }
 
 /** "8 al 14 de diciembre", or "29 de diciembre al 4 de enero" when the month changes. */
+export function formatRange(from: string, to: string): string {
+  const sameMonth = from.slice(0, 7) === to.slice(0, 7);
+  return `${sameMonth ? Number(from.slice(8)) : formatDay(from)} al ${formatDay(to)}`;
+}
+
+/** The dates of the week that starts that Monday. */
 export function formatWeek(monday: string): string {
-  const sunday = addDays(monday, 6);
-  const sameMonth = monday.slice(0, 7) === sunday.slice(0, 7);
-  return `${sameMonth ? Number(monday.slice(8)) : formatDay(monday)} al ${formatDay(sunday)}`;
+  return formatRange(monday, addDays(monday, 6));
 }
 
 /** The calendar day of an instant in Mexico City, and its time there as "4:10". */

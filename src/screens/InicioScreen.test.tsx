@@ -101,6 +101,17 @@ describe('InicioScreen', () => {
     expect(screen.queryByRole('link', { name: 'Pon tu límite de peso' })).not.toBeInTheDocument();
   });
 
+  it('draws the horizon and the last 12 weeks', async () => {
+    await show(makeHome());
+    expect(screen.getByRole('img', { name: /^Horizonte: tu peso está 1.8 kg debajo/ })).toBeInTheDocument();
+    expect(card('Peso, últimas 12 semanas').getByRole('img')).toBeInTheDocument();
+  });
+
+  it('without a limit draws no horizon', async () => {
+    await show(makeHome({ weightLimitKg: null, marginToLimitKg: null }));
+    expect(screen.queryByRole('img', { name: /^Horizonte/ })).not.toBeInTheDocument();
+  });
+
   it('warns about each source that is behind', async () => {
     await show(makeHome({ staleSources: [{ source: 'health', lastDataAt: null }, { source: 'hevy', lastDataAt: null }] }));
     expect(screen.getByText('Salud no manda datos')).toBeInTheDocument();

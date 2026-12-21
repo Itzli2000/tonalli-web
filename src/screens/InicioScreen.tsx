@@ -2,16 +2,17 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 import { getHome, type Home } from '@/api/home';
+import { HorizonBand } from '@/charts/HorizonBand';
+import { WeeklyWeightChart } from '@/charts/WeeklyWeightChart';
 import { IndicatorCard } from '@/components/IndicatorCard';
 import { StaleSourceBanner } from '@/components/StaleSourceBanner';
 import { Button } from '@/components/ui/button';
 import { addDays, formatWeek, weekStart } from '@/dates';
+import { oneDecimal, whole } from '@/numbers';
 
 type State = { kind: 'loading' } | { kind: 'unavailable' } | { kind: 'ready'; home: Home };
 type Indicators = Home['indicators'];
 
-const whole = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
-const oneDecimal = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const NOTHING_TO_COMPARE = 'Sin datos para comparar';
 const linkClass = 'flex min-h-11 items-center self-start text-sm text-link underline underline-offset-4';
 
@@ -52,7 +53,7 @@ function energyDetail({ comparison: { delta } }: Indicators['energy']): string {
   return delta === null ? NOTHING_TO_COMPARE : `${change(delta, whole) ?? 'Igual'} que los 30 días previos`;
 }
 
-/** Inicio: the weight, a sentence about the last weeks and five indicators. */
+/** Inicio: the weight, a sentence about the last weeks, the weight of 12 weeks and five indicators. */
 export function InicioScreen() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -101,30 +102,43 @@ function Summary({ home }: { home: Home }) {
       {home.staleSources.map((source) => (
         <StaleSourceBanner key={source.source} source={source} />
       ))}
-      <div className="flex flex-col px-2 pt-3">
-        <p
-          data-testid="headline"
-          className={cn(
-            'font-display text-7xl leading-none font-light tracking-[-0.01em] tabular-nums lg:text-[88px]',
-            (weight.stale || weight.value === null) && 'text-muted-foreground',
+      <div className="grid gap-4.5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8">
+        <div className="flex min-w-0 flex-col px-2 pt-3">
+          <p
+            data-testid="headline"
+            className={cn(
+              'font-display text-7xl leading-none font-light tracking-[-0.01em] tabular-nums lg:text-[88px]',
+              (weight.stale || weight.value === null) && 'text-muted-foreground',
+            )}
+          >
+            {weight.value === null ? (
+              'Sin datos'
+            ) : (
+              <>
+                {oneDecimal.format(weight.value)}
+                <span className="text-2xl text-muted-foreground lg:text-[28px]"> kg</span>
+              </>
+            )}
+          </p>
+          <p className="mt-2 text-sm leading-[1.45] text-muted-foreground lg:text-[15px]">{weightCaption(weight, today)}</p>
+          {home.weightLimitKg === null && (
+            <Link to="/ajustes" className={linkClass}>
+              Pon tu límite de peso
+            </Link>
           )}
-        >
-          {weight.value === null ? (
-            'Sin datos'
-          ) : (
-            <>
-              {oneDecimal.format(weight.value)}
-              <span className="text-2xl text-muted-foreground lg:text-[28px]"> kg</span>
-            </>
+          {home.weightLimitKg !== null && home.marginToLimitKg !== null && (
+            <div className="-mx-6 mt-3.5 lg:mx-0">
+              <HorizonBand marginKg={home.marginToLimitKg} limitKg={home.weightLimitKg} />
+            </div>
           )}
-        </p>
-        <p className="mt-2 text-sm leading-[1.45] text-muted-foreground lg:text-[15px]">{weightCaption(weight, today)}</p>
-        {home.weightLimitKg === null && (
-          <Link to="/ajustes" className={linkClass}>
-            Pon tu límite de peso
-          </Link>
-        )}
-        <p className="mt-3.5 max-w-[60ch] leading-normal lg:text-[17px]">{home.summary}</p>
+          <p className="mt-3.5 leading-normal lg:text-[17px]">{home.summary}</p>
+        </div>
+        <section aria-labelledby="weight-12w" className="flex min-w-0 flex-col gap-2.5 rounded-box bg-card p-3.5 lg:p-5.5">
+          <h2 id="weight-12w" className="text-[13px] text-muted-foreground lg:text-sm">
+            Peso, últimas 12 semanas
+          </h2>
+          <WeeklyWeightChart series={home.weightSeries} usualRange={home.usualRange} limitKg={home.weightLimitKg} />
+        </section>
       </div>
       <div className="grid auto-rows-fr grid-cols-2 gap-2 lg:mt-3 lg:grid-cols-5 lg:gap-4">
         <IndicatorCard
@@ -174,8 +188,10 @@ function Loading() {
       <div aria-hidden="true" className="flex flex-col gap-3 px-2 pt-3">
         <div className="h-18 w-48 rounded-field bg-muted lg:h-22" />
         <div className="h-5 w-full max-w-sm rounded-field bg-muted" />
+        <div className="h-30 lg:max-w-sm" />
         <div className="h-12 w-full max-w-md rounded-field bg-muted" />
       </div>
+      <div aria-hidden="true" className="h-[202px] rounded-box bg-card lg:hidden" />
       <div aria-hidden="true" className="grid grid-cols-2 gap-2 lg:mt-3 lg:grid-cols-5 lg:gap-4">
         {['Grasa', 'Gasto', 'Sueño', 'Pasos', 'Fuerza'].map((name) => (
           <div key={name} className="h-32 rounded-box bg-card last:col-span-2 lg:last:col-span-1" />
