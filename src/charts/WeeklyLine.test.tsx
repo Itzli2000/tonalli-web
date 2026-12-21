@@ -167,4 +167,46 @@ describe('WeeklyLine', () => {
     document.body.replaceChildren();
     expect(moving(false)).toBe(0);
   });
+
+  describe('stages', () => {
+    const stage = (name: string, startsOn: string, endsOn: string | null) => ({ id: name, name, kind: 'other' as const, startsOn, endsOn });
+    const bands = (container: HTMLElement) => [...container.querySelectorAll<SVGElement>('[data-testid=stage]')];
+
+    it('draws a band under the dates for each stage, with its name', () => {
+      const { container, description } = draw(falling, {
+        stages: [stage('Etapa A', '2025-09-01', '2025-11-30'), stage('Etapa B', '2025-12-08', null)],
+      });
+      expect(bands(container)).toHaveLength(2);
+      expect(screen.getByText('Etapa A')).toBeInTheDocument();
+      expect(screen.getByText('Etapa B')).toBeInTheDocument();
+      expect(bands(container).map((band) => band.dataset.continues)).toEqual(['false', 'true']);
+      expect(description).toContain('Etapas: Etapa A, del 1 de septiembre de 2025 al 30 de noviembre de 2025; Etapa B, desde el 8 de diciembre de 2025.');
+    });
+
+    it('the open one has a straight right side, and the cut one a straight left side', () => {
+      const { container } = draw(falling, { stages: [stage('Etapa A', '2025-09-01', '2025-11-30'), stage('Etapa B', '2025-12-08', null)] });
+      const [first, second] = bands(container).map((band) => band.querySelector('path')!.getAttribute('d')!);
+      // A rounded corner is an arc: the cut side has none.
+      expect(first.match(/A/g)).toHaveLength(2);
+      expect(second.match(/A/g)).toHaveLength(2);
+    });
+
+    it('a stage without room says its name in a note', () => {
+      draw(falling, { stages: [stage('Etapa A', '2025-10-20', '2026-01-14'), stage('Etapa larga', '2026-01-17', null)] });
+      expect(screen.getByText('La última es Etapa larga.')).toBeInTheDocument();
+    });
+
+    it('without stages has no room for them and no sentence', () => {
+      const { container, description } = draw(falling, { stages: [] });
+      expect(bands(container)).toHaveLength(0);
+      expect(container.firstElementChild).toHaveClass('h-55.5');
+      expect(description).not.toContain('Etapas');
+      expect(screen.queryByText(/La última es/)).not.toBeInTheDocument();
+    });
+
+    it('with stages the chart is taller, so the bands fit under the dates', () => {
+      const { container } = draw(falling, { stages: [stage('Etapa A', '2025-09-01', null)] });
+      expect(container.firstElementChild).toHaveClass('h-63');
+    });
+  });
 });

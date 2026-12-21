@@ -8,6 +8,8 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { addDays, formatDay, formatRange, formatShortDay, formatShortMonth, formatWeek } from '@/dates';
 import { oneDecimal, upToTwo } from '@/numbers';
 import { HatchPattern } from './HatchPattern';
+import { STAGE_HEIGHT, StageBands } from './StageBands';
+import { placeStages, stagesText } from './stage-bands-geometry';
 import { gapsOf } from './horizon-geometry';
 import { chartClass, haloClass, lineShape, lineStyle } from './line-parts';
 import { useSize } from './use-size';
@@ -22,6 +24,8 @@ const config = { value: { color: 'var(--series)' } } satisfies ChartConfig;
 /** Above the plot, for a text over the highest week; and under it, for the dates. */
 const HEAD = 20;
 const FOOT = 22;
+/** Under the dates, the row of the stages. */
+const STAGES_ROW = STAGE_HEIGHT + 8;
 /** From the sides of the plot to the first and to the last week. */
 const INSET_LEFT = 6;
 const INSET_RIGHT = 12;
@@ -47,12 +51,17 @@ interface WeeklyLineProps {
   animate?: boolean;
   /** In 7 d, the weeks before the period: grey, on the same scale, and counted for nothing else. */
   context?: Series | null;
+  /** The stages that touch the period, oldest first, on the same scale of time. */
+  stages?: Body['stages'];
 }
 
 /** One point per week with a scale at the left, which does not start at 0. */
-export function WeeklyLine({ name, unit, readings, series, limit = null, band = null, animate = false, context = null }: WeeklyLineProps) {
+export function WeeklyLine({
+  name, unit, readings, series, limit = null, band = null, animate = false, context = null, stages = [],
+}: WeeklyLineProps) {
   const id = useId();
-  const { ref, width, height } = useSize<HTMLDivElement>({ width: 326, height: 222 });
+  const withStages = stages.length > 0;
+  const { ref, width, height } = useSize<HTMLDivElement>({ width: 326, height: withStages ? 252 : 222 });
   const appear = animate && 'motion-safe:animate-appear-point';
 
   const earlier = context?.points ?? [];
@@ -70,11 +79,14 @@ export function WeeklyLine({ name, unit, readings, series, limit = null, band = 
   // The kilos go without their unit, which is in the figure of the card. A percentage always has it.
   const scaleTexts = scale.lines.map((line) => upToTwo.format(line) + (unit === '%' ? ' %' : ''));
   const plotLeft = Math.ceil(Math.max(...scaleTexts.map((text) => text.length)) * CHARACTER) + 8;
-  const plotBottom = height - FOOT;
+  const foot = FOOT + (withStages ? STAGES_ROW : 0);
+  const plotBottom = height - foot;
   const weekWidth = (width - INSET_RIGHT - plotLeft - INSET_LEFT) / Math.max(weeks.length - 1, 1);
   const x = (week: number) => plotLeft + INSET_LEFT + week * weekWidth;
   const y = (value: number) => plotBottom - ((value - scale.bottom) / (scale.top - scale.bottom)) * (plotBottom - HEAD);
   const edges = [-INSET_LEFT / weekWidth, weeks.length - 1 + INSET_RIGHT / weekWidth];
+  const placed = placeStages(stages, weeks.map(({ date }) => date), x, [plotLeft, width]);
+  const aboutStages = stagesText(stages, placed, series.range.to);
   // A narrow band grows up to this height, or the line would hide it.
   const bandRoom = band ? Math.max(0, (scale.top - scale.bottom) / 15 - (band.high - band.low)) / 2 : 0;
 
@@ -99,6 +111,7 @@ export function WeeklyLine({ name, unit, readings, series, limit = null, band = 
     gaps.length > 0 && `${missing}: ${gaps.map(({ from, to }) => formatRange(weeks[from].date, addDays(weeks[to].date, 6))).join(', ')}`,
     low.length > 0 && `Semanas con ${fewReadings}: ${low.map(({ date }) => formatWeek(date)).join(', ')}`,
   ];
+  const label = `${description.filter(Boolean).join('. ')}.${aboutStages.description ? ` ${aboutStages.description}` : ''}`;
 
   /** The last week, those with few readings and a week between two gaps, which has no line. */
   function dot({ week: index, value, lowConfidence }: Week) {
@@ -205,7 +218,8 @@ export function WeeklyLine({ name, unit, readings, series, limit = null, band = 
   }
 
   return (
-    <div ref={ref} className="relative h-55.5">
+    <>
+    <div ref={ref} className={cn('relative', withStages ? 'h-63' : 'h-55.5')}>
       <ChartContainer
         config={config}
         initialDimension={{ width, height }}
@@ -213,9 +227,9 @@ export function WeeklyLine({ name, unit, readings, series, limit = null, band = 
       >
         <LineChart
           data={weeks}
-          margin={{ top: HEAD, right: 0, bottom: FOOT, left: plotLeft }}
+          margin={{ top: HEAD, right: 0, bottom: foot, left: plotLeft }}
           role="img"
-          aria-label={`${description.filter(Boolean).join('. ')}.`}
+          aria-label={label}
         >
           <defs>
             <HatchPattern id={`${id}hatch`} />
@@ -289,7 +303,7 @@ export function WeeklyLine({ name, unit, readings, series, limit = null, band = 
                 <text
                   key={date}
                   x={x(week)}
-                  y={height - 6}
+                  y={plotBottom + FOOT - 6}
                   textAnchor={week === 0 ? 'start' : week === weeks.length - 1 ? 'end' : 'middle'}
                   className="fill-muted-foreground"
                 >
@@ -298,9 +312,12 @@ export function WeeklyLine({ name, unit, readings, series, limit = null, band = 
               ))}
             {gapLabels()}
             {labels()}
+            {withStages && <StageBands stages={placed} top={plotBottom + FOOT + 4} />}
           </ZIndexLayer>
         </LineChart>
       </ChartContainer>
     </div>
+    {aboutStages.note && <p className="text-xs leading-normal text-muted-foreground">{aboutStages.note}</p>}
+    </>
   );
 }

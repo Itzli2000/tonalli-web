@@ -68,7 +68,7 @@ function NoData() {
   );
 }
 
-function Report({ body: { weight, bodyFat, comparison, asOf } }: { body: Body }) {
+function Report({ body: { weight, bodyFat, comparison, asOf, stages } }: { body: Body }) {
   const keep = useKeepPeriod();
   const animate = useFirstTime('cuerpo');
   // In one column only the first chart is on the screen on arrival; the other is already drawn.
@@ -85,10 +85,13 @@ function Report({ body: { weight, bodyFat, comparison, asOf } }: { body: Body })
         metric={weight}
         limit={weight.limitKg}
         band={weight.usualRange}
+        stages={stages}
         animate={animate}
         compared={comparison && weight.comparison && <ComparisonFigures comparison={weight.comparison} kind={comparison.kind} asOf={asOf} format={oneDecimal.format} unit="kg" />}
       >
-        {weight.usualRange && <p>La franja es donde estuviste la mitad de las semanas.</p>}
+        {(weight.usualRange || stages.length > 0) && (
+          <p>{[weight.usualRange && 'La franja es donde estuviste la mitad de las semanas.', stages.length > 0 && 'Abajo, tus etapas.'].filter(Boolean).join(' ')}</p>
+        )}
         {notedInWeight && greyNote}
         {weight.limitKg === null && (
           <Button asChild variant="link" className="self-start px-0">
@@ -137,6 +140,8 @@ interface WeeklyCardProps {
   metric: Metric;
   limit?: number | null;
   band?: Body['weight']['usualRange'];
+  /** Only the weight draws the stages. */
+  stages?: Body['stages'];
   animate: boolean;
   /** With "Comparar", before, now and change: they take the place of the average. */
   compared?: ReactNode;

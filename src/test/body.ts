@@ -18,6 +18,7 @@ interface Options {
   change?: Body['bodyFat']['change'];
   /** The first day with data of the screen, whatever the period: null without any. */
   firstDay?: string | null;
+  stages?: Body['stages'];
 }
 
 /** A made-up answer of GET /body: the 13 weeks from Monday 2025-10-20 to 2026-01-18. */
@@ -29,6 +30,7 @@ export function makeBody({
   bodyFat = [21, 20.9, 20.9, 20.7, 20.6, 20.6, 20.5, 20.4, 20.4, 20.3, 20.2, 20.2, 20.1],
   change = { delta: -0.9, weeks: 12 },
   firstDay = '2025-06-02',
+  stages = [],
 }: Options = {}): Body {
   const weightSeries = makeSeries(weight, lowConfidence);
   const bodyFatSeries = makeSeries(bodyFat);
@@ -38,7 +40,7 @@ export function makeBody({
     comparison: null,
     weight: { latest: latestOf(weightSeries), average: 80.9, limitKg, usualRange, series: weightSeries, context: null, comparison: null },
     bodyFat: { latest: latestOf(bodyFatSeries), average: 20.5, change, series: bodyFatSeries, context: null, comparison: null },
-    stages: [],
+    stages,
   };
 }
 
