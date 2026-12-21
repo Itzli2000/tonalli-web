@@ -50,3 +50,21 @@ export function apiQuery({ option, compare }: Period): string {
   if (compare) query.set('compare', 'previous');
   return asSearch(query);
 }
+
+/** The screens that open the report, and the name of each one in the link back. */
+const REPORT_ORIGINS = { cuerpo: 'Cuerpo', actividad: 'Actividad', entrenos: 'Entrenos' } as const;
+export type ReportOrigin = keyof typeof REPORT_ORIGINS;
+
+const isOrigin = (value: string | null): value is ReportOrigin => value !== null && Object.hasOwn(REPORT_ORIGINS, value);
+
+/** The link to the report from a screen, with its period. Cuerpo is the default, so it is never written. */
+export function reportLink(search: string, from: ReportOrigin): { pathname: string; search: string } {
+  return { pathname: '/informe', search: keepPeriod(search, from === 'cuerpo' ? undefined : { de: from }) };
+}
+
+/** Where the report goes back to: the screen of `de`, or Cuerpo without it or with an unknown one. */
+export function reportOrigin(search: string): { from: ReportOrigin; name: string; to: { pathname: string; search: string } } {
+  const de = new URLSearchParams(search).get('de');
+  const from = isOrigin(de) ? de : 'cuerpo';
+  return { from, name: REPORT_ORIGINS[from], to: { pathname: `/${from}`, search: keepPeriod(search) } };
+}

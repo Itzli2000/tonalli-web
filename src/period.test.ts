@@ -1,4 +1,4 @@
-import { apiQuery, keepPeriod, readPeriod, writePeriod, type Period } from './period';
+import { apiQuery, keepPeriod, readPeriod, reportLink, reportOrigin, writePeriod, type Period } from './period';
 
 const read = (search: string) => readPeriod(new URLSearchParams(search));
 const write = (search: string, period: Period) => writePeriod(new URLSearchParams(search), period).toString();
@@ -61,5 +61,26 @@ describe('the period in a link', () => {
 
   it.each(['', '?sesion=A', '?periodo=nunca', '?periodo=90d'])('from "%s" there is nothing to keep', (search) => {
     expect(keepPeriod(search)).toBe('');
+  });
+});
+
+describe('the report link', () => {
+  it.each<[from: 'cuerpo' | 'actividad' | 'entrenos', search: string, expected: string]>([
+    ['cuerpo', '?periodo=anio&comparar=si', '?periodo=anio&comparar=si'],
+    ['actividad', '?periodo=7d', '?de=actividad&periodo=7d'],
+    ['entrenos', '?sesion=A', '?de=entrenos'],
+  ])('from %s keeps the period and says where it comes from', (from, search, expected) => {
+    expect(reportLink(search, from)).toEqual({ pathname: '/informe', search: expected });
+  });
+
+  it.each([
+    ['', '/cuerpo', 'Cuerpo'],
+    ['?de=actividad&periodo=30d', '/actividad?periodo=30d', 'Actividad'],
+    ['?de=entrenos&periodo=todo&comparar=si', '/entrenos?periodo=todo&comparar=si', 'Entrenos'],
+    ['?de=ajustes', '/cuerpo', 'Cuerpo'],
+  ])('"%s" goes back to %s', (search, to, name) => {
+    const back = reportOrigin(search);
+    expect(`${back.to.pathname}${back.to.search}`).toBe(to);
+    expect(back.name).toBe(name);
   });
 });

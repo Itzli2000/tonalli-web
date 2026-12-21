@@ -6,6 +6,7 @@ import { AjustesScreen } from './screens/AjustesScreen';
 import { CuerpoScreen } from './screens/CuerpoScreen';
 import { EjercicioScreen } from './screens/EjercicioScreen';
 import { EntrenosScreen } from './screens/EntrenosScreen';
+import { InformeScreen } from './screens/InformeScreen';
 import { InicioScreen } from './screens/InicioScreen';
 
 /** Every screen is a child of AppShell, so moving between them keeps the header and the session. */
@@ -19,6 +20,7 @@ export const routes = createRoutesFromElements(
       <Route path="entrenos" element={<EntrenosScreen />} />
       <Route path="entrenos/ejercicios/:templateId" element={<EjercicioScreen />} />
       <Route path="ajustes" element={<AjustesScreen />} />
+      <Route path="informe" element={<InformeScreen />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
   </Route>,
