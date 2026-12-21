@@ -8,7 +8,7 @@ const twoGapWeeks = falling.map((value, week) => (week === 2 || week === 3 ? nul
 const twoWeeks = falling.map((value, week) => (week < 10 ? null : value));
 
 function draw(values: (number | null)[], marginKg: number, lowConfidence: number[] = []) {
-  const { container } = render(<Horizon series={makeSeries(values, lowConfidence)} marginKg={marginKg} limitKg={82} />);
+  const { container } = render(<Horizon series={makeSeries(values, lowConfidence)} marginKg={marginKg} limitKg={82} animate />);
   const line = container.querySelector('.recharts-line-curve');
   return {
     container,
@@ -19,8 +19,6 @@ function draw(values: (number | null)[], marginKg: number, lowConfidence: number
 }
 
 describe('Horizon', () => {
-  beforeEach(() => sessionStorage.clear());
-
   it('draws 12 weeks under the limit and says the margin', () => {
     const { description, pieces, hatched } = draw(falling, 1.9);
     expect(description).toBe(
@@ -119,14 +117,28 @@ describe('Horizon', () => {
     expect(container.querySelector('.recharts-active-dot circle')).toHaveClass('fill-background', 'stroke-series');
   });
 
-  it('moves only the first time in the session, and only if motion is welcome', () => {
-    const show = () => render(<Horizon series={makeSeries(falling)} marginKg={1.9} limitKg={82} />);
-    const moving = (container: HTMLElement) => container.querySelectorAll('[class*="motion-safe:animate-"]').length;
-    const { container, unmount } = show();
+  it('moves only when asked to, and only if motion is welcome', () => {
+    const show = (animate: boolean) => render(<Horizon series={makeSeries(falling)} marginKg={1.9} limitKg={82} animate={animate} />);
+    const moving = ({ container }: { container: HTMLElement }) => container.querySelectorAll('[class*="motion-safe:animate-"]').length;
     // What uncovers the line and its light, the dot and the margin text.
-    expect(moving(container)).toBe(3);
-    unmount();
-    expect(moving(show().container)).toBe(0);
+    expect(moving(show(true))).toBe(3);
+    expect(moving(show(false))).toBe(0);
+  });
+
+  it('without a limit draws the line and says nothing about a limit', () => {
+    const { container } = render(<Horizon series={makeSeries(falling)} marginKg={null} limitKg={null} />);
+    expect(screen.getByRole('img')).toHaveAccessibleName('Horizonte. Peso semanal de las últimas 12 semanas: de 81.6 a 80.1 kg.');
+    expect(container.querySelector('.recharts-line-curve')).toBeInTheDocument();
+    expect(container.querySelector('.recharts-reference-line')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Límite/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('margin')).not.toBeInTheDocument();
+  });
+
+  it('with a limit and no weigh-in yet has no margin to say', () => {
+    render(<Horizon series={makeSeries(Array<null>(12).fill(null))} marginKg={null} limitKg={82} />);
+    expect(screen.getByRole('img')).toHaveAccessibleName('Horizonte: límite de 82 kg. Aún sin pesajes.');
+    expect(screen.getByText('Límite 82 kg')).toBeInTheDocument();
+    expect(screen.queryByTestId('margin')).not.toBeInTheDocument();
   });
 
   // Safari measures a CSS clip-path from each shape's own box, and the line would fall behind its light.

@@ -8,7 +8,6 @@ import type { Home } from '@/api/home';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { addDays, formatRange, formatWeek } from '@/dates';
 import { oneDecimal, upToTwo } from '@/numbers';
-import { useFirstTime } from './first-time';
 import { glowCurve } from './horizon-curve';
 import { gapsOf, horizonGeometry, monthTicks } from './horizon-geometry';
 import { useSize } from './use-size';
@@ -32,17 +31,26 @@ function marginText(marginKg: number): { figure: string; rest: string; described
     : { figure, rest: ' arriba del límite', described: `${figure} arriba del límite` };
 }
 
+interface HorizonProps {
+  series: Home['weightSeries'];
+  /** null without a limit or without a weight. */
+  marginKg: number | null;
+  /** null without a limit: only the weight is drawn. */
+  limitKg: number | null;
+  /** Whether it is drawn from left to right. */
+  animate?: boolean;
+}
+
 /**
  * The weekly weight of the last 12 weeks as a horizon under the limit line. It goes from edge to
  * edge of the screen, and its text stays in the column it is placed in.
  */
-export function Horizon({ series, marginKg, limitKg }: { series: Home['weightSeries']; marginKg: number; limitKg: number }) {
+export function Horizon({ series, marginKg, limitKg, animate = false }: HorizonProps) {
   const id = useId();
   const { ref: columnRef, width: columnWidth } = useSize<HTMLDivElement>({ width: 342, height: 0 });
   const { ref, width, height } = useSize<HTMLDivElement>({ width: 390, height: 196 });
-  const firstTime = useFirstTime('horizon');
-  const clip = firstTime ? `url(#${id}draw)` : undefined;
-  const appear = firstTime ? 'motion-safe:animate-appear' : '';
+  const clip = animate ? `url(#${id}draw)` : undefined;
+  const appear = animate ? 'motion-safe:animate-appear' : '';
 
   const weeks: Week[] = series.points.map((point, week) => ({ ...point, week }));
   const values = weeks.map(({ value }) => value);
@@ -62,11 +70,15 @@ export function Horizon({ series, marginKg, limitKg }: { series: Home['weightSer
     .map(({ from, to }) => formatRange(weeks[from].date, addDays(weeks[to].date, 6)))
     .join(', ');
   const gapNote = gapDates && `Sin pesajes: ${gapDates}`;
-  const text = marginText(marginKg);
+  const limitText = limitKg === null ? null : `${upToTwo.format(limitKg)} kg`;
+  const text = marginKg === null ? null : marginText(marginKg);
   const description = [
-    `Horizonte: tu peso está ${text.described} de ${upToTwo.format(limitKg)} kg`,
-    known.length > 0 &&
-      `Peso semanal de las últimas ${weeks.length} semanas: de ${oneDecimal.format(known[0])} a ${oneDecimal.format(known[known.length - 1])} kg`,
+    limitText === null
+      ? 'Horizonte'
+      : `Horizonte: ${text ? `tu peso está ${text.described}` : 'límite'} de ${limitText}`,
+    known.length === 0
+      ? 'Aún sin pesajes'
+      : `Peso semanal de las últimas ${weeks.length} semanas: de ${oneDecimal.format(known[0])} a ${oneDecimal.format(known[known.length - 1])} kg`,
     gapNote,
     low.length > 0 && `Semanas con pocos pesajes: ${low.map(({ date }) => formatWeek(date)).join(', ')}`,
   ];
@@ -129,7 +141,7 @@ export function Horizon({ series, marginKg, limitKg }: { series: Home['weightSer
                 <stop stopColor="white" stopOpacity={0} />
                 <stop offset="0.12" stopColor="white" />
               </linearGradient>
-              {firstTime && (
+              {animate && (
                 <clipPath id={`${id}draw`}>
                   <rect width={width} height={height} className="motion-safe:animate-draw" />
                 </clipPath>
@@ -201,7 +213,7 @@ export function Horizon({ series, marginKg, limitKg }: { series: Home['weightSer
               isAnimationActive={false}
               clipPath={clip}
             />
-            <ReferenceLine y={limitKg} stroke="var(--limit)" strokeWidth={1.5} strokeDasharray="4 5" />
+            {limitKg !== null && <ReferenceLine y={limitKg} stroke="var(--limit)" strokeWidth={1.5} strokeDasharray="4 5" />}
             <Line
               dataKey="value"
               type="monotone"
@@ -217,24 +229,28 @@ export function Horizon({ series, marginKg, limitKg }: { series: Home['weightSer
               shape={(curve: CurveProps) => <Curve {...curve} clipPath={clip} />}
             />
             <ZIndexLayer zIndex={DefaultZIndexes.label}>
-              <text x={inset} y={limitLabelY} className={cn('fill-limit font-semibold', haloClass)}>
-                Límite {upToTwo.format(limitKg)} kg
-              </text>
+              {limitText !== null && (
+                <text x={inset} y={limitLabelY} className={cn('fill-limit font-semibold', haloClass)}>
+                  Límite {limitText}
+                </text>
+              )}
               {first && (
                 <text x={first.x} y={first.y} className="fill-muted-foreground tabular-nums">
                   {oneDecimal.format(first.value)}
                 </text>
               )}
-              <text
-                data-testid="margin"
-                x={width - inset}
-                y={marginY}
-                textAnchor="end"
-                className={cn('fill-muted-foreground text-[13px]', haloClass, appear)}
-              >
-                <tspan className="fill-foreground text-[15px] font-semibold">{text.figure}</tspan>
-                {text.rest}
-              </text>
+              {text && (
+                <text
+                  data-testid="margin"
+                  x={width - inset}
+                  y={marginY}
+                  textAnchor="end"
+                  className={cn('fill-muted-foreground text-[13px]', haloClass, appear)}
+                >
+                  <tspan className="fill-foreground text-[15px] font-semibold">{text.figure}</tspan>
+                  {text.rest}
+                </text>
+              )}
             </ZIndexLayer>
           </ComposedChart>
         </ChartContainer>

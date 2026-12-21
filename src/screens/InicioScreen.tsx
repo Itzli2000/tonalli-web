@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 import { getHome, type Home } from '@/api/home';
+import { useFirstTime } from '@/charts/first-time';
 import { Horizon } from '@/charts/Horizon';
-import { WeeklyWeightChart } from '@/charts/WeeklyWeightChart';
-import { IndicatorCard } from '@/components/IndicatorCard';
-import { StaleSourceBanner } from '@/components/StaleSourceBanner';
+import { IndicatorGroup, IndicatorItem, IndicatorSkeleton } from '@/components/IndicatorItem';
+import { StaleSourceAlert } from '@/components/StaleSourceAlert';
 import { Button } from '@/components/ui/button';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
+import { Skeleton } from '@/components/ui/skeleton';
 import { addDays, formatWeek, weekStart } from '@/dates';
 import { oneDecimal, whole } from '@/numbers';
 
@@ -16,7 +18,7 @@ type Indicators = Home['indicators'];
 const NOTHING_TO_COMPARE = 'Sin datos para comparar';
 const linkClass = 'flex min-h-11 items-center self-start text-sm text-link underline underline-offset-4';
 
-/** null stays null, so a card can tell "no data" from 0. */
+/** null stays null, so an indicator can tell "no data" from 0. */
 const write = (value: number | null, text: (value: number) => string) => (value === null ? null : text(value));
 
 /** 408 is "6 h 48 min"; 420 is "7 h". */
@@ -53,7 +55,12 @@ function energyDetail({ comparison: { delta } }: Indicators['energy']): string {
   return delta === null ? NOTHING_TO_COMPARE : `${change(delta, whole) ?? 'Igual'} que los 30 días previos`;
 }
 
-/** Inicio: the weight, a sentence about the last weeks, the weight of 12 weeks and five indicators. */
+/** Whether the user has not sent anything yet. */
+function isEmpty({ indicators, weightSeries }: Home): boolean {
+  return Object.values(indicators).every(({ value }) => value === null) && weightSeries.points.every(({ value }) => value === null);
+}
+
+/** Inicio: the weight, its last 12 weeks, a sentence about them and five indicators. */
 export function InicioScreen() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -78,101 +85,132 @@ export function InicioScreen() {
       <h1 className="sr-only">Inicio</h1>
       {state.kind === 'loading' && <Loading />}
       {state.kind === 'unavailable' && (
-        <div className="flex flex-col items-start gap-3 px-2">
-          <p role="alert">No se pudo cargar tu resumen</p>
-          <Button onClick={retry}>Reintentar</Button>
+        <Empty role="alert">
+          <EmptyHeader>
+            <EmptyTitle>No se pudo cargar tu resumen</EmptyTitle>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button onClick={retry}>Reintentar</Button>
+          </EmptyContent>
+        </Empty>
+      )}
+      {state.kind === 'ready' && (
+        <div className="flex flex-col gap-5 px-2 lg:gap-6">
+          {state.home.staleSources.map((source) => (
+            <StaleSourceAlert key={source.source} source={source} />
+          ))}
+          {isEmpty(state.home) ? <NoData /> : <Summary home={state.home} />}
         </div>
       )}
-      {state.kind === 'ready' && <Summary home={state.home} />}
     </>
+  );
+}
+
+function NoData() {
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>Aún no hay datos</EmptyTitle>
+        <EmptyDescription>Tu resumen aparece aquí cuando llega el primer día completo.</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button asChild variant="outline">
+          <Link to="/ajustes">Ir a Ajustes</Link>
+        </Button>
+      </EmptyContent>
+    </Empty>
+  );
+}
+
+/** On desktop the sentence goes next to the figure, and the horizon under both. */
+function Overview({ figure, horizon, sentence }: { figure: ReactNode; horizon: ReactNode; sentence: ReactNode }) {
+  return (
+    <div className="grid gap-x-8 pt-1 lg:pt-0 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="flex min-w-0 flex-col">{figure}</div>
+      <div className="mt-5.5 min-w-0 lg:mt-6 lg:col-span-2 lg:row-start-2">{horizon}</div>
+      <div className="mt-2.5 max-w-122 lg:col-start-2 lg:row-start-1 lg:mt-0 lg:self-end">{sentence}</div>
+    </div>
   );
 }
 
 function Summary({ home }: { home: Home }) {
   const { weight, bodyFat, energy, sleep, steps, strength } = home.indicators;
+  // One sequence for the whole screen, the first time its data arrives.
+  const animate = useFirstTime('inicio');
   // asOf is the last complete day, yesterday. On the 1st, the month it counts is already over.
   const today = addDays(home.asOf, 1);
   const monthEnded = today.endsWith('-01');
   return (
     <>
-      {home.staleSources.map((source) => (
-        <StaleSourceBanner key={source.source} source={source} />
-      ))}
-      {/* On desktop the sentence goes next to the figure, and the horizon under both. */}
-      <div className="grid gap-x-8 px-2 pt-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="flex min-w-0 flex-col">
-          <p
-            data-testid="headline"
-            className={cn(
-              'font-display text-7xl leading-none font-light tracking-[-0.01em] tabular-nums lg:text-[88px]',
-              (weight.stale || weight.value === null) && 'text-muted-foreground',
+      <Overview
+        figure={
+          <>
+            <p
+              data-testid="headline"
+              className={cn(
+                'font-display text-7xl leading-none font-light tracking-[-0.01em] tabular-nums lg:text-[88px]',
+                (weight.stale || weight.value === null) && 'text-muted-foreground',
+              )}
+            >
+              {weight.value === null ? (
+                'Sin datos'
+              ) : (
+                <>
+                  {oneDecimal.format(weight.value)}
+                  <span className="text-2xl text-muted-foreground lg:text-[28px]"> kg</span>
+                </>
+              )}
+            </p>
+            <p className="mt-2 text-sm leading-[1.45] text-muted-foreground lg:text-[15px]">{weightCaption(weight, today)}</p>
+            {home.weightLimitKg === null && (
+              <Link to="/ajustes" className={linkClass}>
+                Pon tu límite de peso
+              </Link>
             )}
-          >
-            {weight.value === null ? (
-              'Sin datos'
-            ) : (
-              <>
-                {oneDecimal.format(weight.value)}
-                <span className="text-2xl text-muted-foreground lg:text-[28px]"> kg</span>
-              </>
-            )}
-          </p>
-          <p className="mt-2 text-sm leading-[1.45] text-muted-foreground lg:text-[15px]">{weightCaption(weight, today)}</p>
-          {home.weightLimitKg === null && (
-            <Link to="/ajustes" className={linkClass}>
-              Pon tu límite de peso
-            </Link>
-          )}
-        </div>
-        {home.weightLimitKg !== null && home.marginToLimitKg !== null && (
-          <div className="mt-6 min-w-0 lg:col-span-2 lg:row-start-2">
-            <Horizon series={home.weightSeries} marginKg={home.marginToLimitKg} limitKg={home.weightLimitKg} />
-          </div>
-        )}
-        <p className="mt-2.5 leading-normal text-pretty lg:col-start-2 lg:row-start-1 lg:mt-0 lg:self-end lg:text-[17px]">{home.summary}</p>
-      </div>
-      <section aria-labelledby="weight-12w" className="flex min-w-0 flex-col gap-2.5 rounded-box bg-card p-3.5 lg:p-5.5">
-        <h2 id="weight-12w" className="text-[13px] text-muted-foreground lg:text-sm">
-          Peso, últimas 12 semanas
-        </h2>
-        <WeeklyWeightChart series={home.weightSeries} usualRange={home.usualRange} limitKg={home.weightLimitKg} />
-      </section>
-      <div className="grid auto-rows-fr grid-cols-2 gap-2 lg:mt-3 lg:gap-4 xl:grid-cols-5">
-        <IndicatorCard
-          label="Grasa"
-          value={write(bodyFat.value, (v) => `${oneDecimal.format(v)} %`)}
-          detail={bodyFatDetail(bodyFat)}
-          dimmed={bodyFat.stale}
-        />
-        <IndicatorCard
-          label="Gasto diario"
-          value={write(energy.value, (v) => `${whole.format(v)} kcal`)}
-          detail={energyDetail(energy)}
-        />
-        <IndicatorCard
+          </>
+        }
+        horizon={<Horizon series={home.weightSeries} marginKg={home.marginToLimitKg} limitKg={home.weightLimitKg} animate={animate} />}
+        sentence={<p className="leading-normal text-pretty lg:text-[17px]">{home.summary}</p>}
+      />
+      <IndicatorGroup aria-label="Indicadores">
+        <IndicatorItem
           label="Sueño"
           value={write(sleep.value, duration)}
           detail={`Promedio de 14 días, meta ${duration(sleep.goal)}`}
           goalRatio={sleep.value === null ? null : sleep.value / sleep.goal}
+          animate={animate}
         />
-        <IndicatorCard
+        <IndicatorItem
           label="Pasos"
           value={write(steps.value, (v) => whole.format(v))}
           detail={`Promedio de 30 días, meta ${whole.format(steps.goal)}`}
           goalRatio={steps.value === null ? null : steps.value / steps.goal}
+          animate={animate}
         />
-        <div className="col-span-2 xl:col-span-1">
-          <IndicatorCard
-            label={monthEnded ? 'Fuerza el mes pasado' : 'Fuerza este mes'}
-            value={write(strength.value, (v) => `${whole.format(v)} ${v === 1 ? 'sesión' : 'sesiones'}`)}
-            detail={
-              strength.comparison.previous === null
-                ? NOTHING_TO_COMPARE
-                : `${whole.format(strength.comparison.previous)} el mes ${monthEnded ? 'anterior' : 'pasado'}`
-            }
-          />
-        </div>
-      </div>
+        <IndicatorItem
+          label="Grasa"
+          value={write(bodyFat.value, (v) => oneDecimal.format(v))}
+          unit="%"
+          detail={bodyFatDetail(bodyFat)}
+          dimmed={bodyFat.stale}
+        />
+        <IndicatorItem
+          label="Gasto diario"
+          value={write(energy.value, (v) => whole.format(v))}
+          unit="kcal"
+          detail={energyDetail(energy)}
+        />
+        <IndicatorItem
+          label={monthEnded ? 'Fuerza el mes pasado' : 'Fuerza este mes'}
+          value={write(strength.value, (v) => whole.format(v))}
+          unit={strength.value === 1 ? 'sesión' : 'sesiones'}
+          detail={
+            strength.comparison.previous === null
+              ? NOTHING_TO_COMPARE
+              : `${whole.format(strength.comparison.previous)} el mes ${monthEnded ? 'anterior' : 'pasado'}`
+          }
+        />
+      </IndicatorGroup>
     </>
   );
 }
@@ -180,19 +218,24 @@ function Summary({ home }: { home: Home }) {
 /** The same blocks and heights as the summary, so nothing jumps when it arrives. */
 function Loading() {
   return (
-    <div role="status" className="flex flex-col gap-4">
+    <div role="status" className="px-2">
       <span className="sr-only">Cargando tu resumen…</span>
-      <div aria-hidden="true" className="flex flex-col gap-3 px-2 pt-3">
-        <div className="h-18 w-48 rounded-field bg-muted lg:h-22" />
-        <div className="h-5 w-full max-w-sm rounded-field bg-muted" />
-        <div className="h-49 lg:h-60.5" />
-        <div className="h-12 w-full max-w-md rounded-field bg-muted" />
-      </div>
-      <div aria-hidden="true" className="h-[202px] rounded-box bg-card lg:hidden" />
-      <div aria-hidden="true" className="grid grid-cols-2 gap-2 lg:mt-3 lg:gap-4 xl:grid-cols-5">
-        {['Grasa', 'Gasto', 'Sueño', 'Pasos', 'Fuerza'].map((name) => (
-          <div key={name} className="h-32 rounded-box bg-card last:col-span-2 xl:last:col-span-1" />
-        ))}
+      <div aria-hidden="true" className="flex flex-col gap-5 lg:gap-6">
+        <Overview
+          figure={
+            <>
+              <Skeleton className="h-18 w-44 lg:h-22 lg:w-52" />
+              <Skeleton className="mt-2 h-10 w-full lg:h-11" />
+            </>
+          }
+          horizon={<Skeleton className="h-49 lg:h-60.5" />}
+          sentence={<Skeleton className="h-24 w-full lg:h-19" />}
+        />
+        <IndicatorGroup>
+          {['Sueño', 'Pasos', 'Grasa', 'Gasto', 'Fuerza'].map((name, index) => (
+            <IndicatorSkeleton key={name} meter={index < 2} />
+          ))}
+        </IndicatorGroup>
       </div>
     </div>
   );
