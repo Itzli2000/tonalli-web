@@ -2,7 +2,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Activity } from '@/api/activity';
-import { days, emptyActivity, emptyPeriod, makeActivity, noMonths, without } from '../test/activity';
+import { compared, days, emptyActivity, emptyPeriod, makeActivity, noMonths, notCompared, withComparisons, without } from '../test/activity';
 import { mockFetch } from '../test/mock-fetch';
 import { mockWideScreen } from '../test/wide-screen';
 import { ActividadScreen } from './ActividadScreen';
@@ -226,5 +226,33 @@ describe('ActividadScreen', () => {
     await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
     await screen.findByRole('heading', { level: 2, name: 'Pasos' });
     expect(moving('Gasto diario')).toBe(false);
+  });
+
+  describe('with "Comparar"', () => {
+    const figures = (name: string) =>
+      ['Antes', 'Ahora', 'Cambio'].map((column) => within(card(name)).getByText(column).nextElementSibling!.textContent);
+
+    it('shows before, now and change in each daily card, energy by its total', async () => {
+      await show(
+        withComparisons(makeActivity(), { totalKcal: compared(2300, 2350), steps: compared(8800, 9100), sleepMin: compared(400, 412) }),
+        '/actividad?comparar=si',
+      );
+      expect(figures('Gasto diario')).toEqual(['2,300 kcal', '2,350 kcal', '+50 kcal']);
+      expect(figures('Pasos')).toEqual(['8,800', '9,100', '+300']);
+      expect(figures('Sueño')).toEqual(['6 h 40 min', '6 h 52 min', '+12 min']);
+      expect(screen.getByText('Las líneas son de 12 meses; la comparación, de los 90 días.')).toBeInTheDocument();
+    });
+
+    it('one card without enough data says so, and the others compare', async () => {
+      await show(withComparisons(makeActivity(), { steps: notCompared }), '/actividad?comparar=si');
+      expect(within(card('Pasos')).getByText('Sin datos para comparar')).toBeInTheDocument();
+      expect(within(card('Sueño')).getByText('Cambio')).toBeInTheDocument();
+    });
+
+    it('without it shows no figures', async () => {
+      await show(makeActivity());
+      expect(screen.queryByText('Antes')).not.toBeInTheDocument();
+      expect(screen.queryByText('Sin datos para comparar')).not.toBeInTheDocument();
+    });
   });
 });

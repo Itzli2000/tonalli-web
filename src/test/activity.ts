@@ -173,3 +173,27 @@ const blank = makeActivity({
 export const emptyActivity: Activity = { ...blank, period: { ...blank.period, firstDay: null } };
 /** Data before the period, and none in it: the API knows a first day. */
 export const emptyPeriod: Activity = blank;
+
+type Compared = NonNullable<Activity['comparisons']>['steps'];
+type Comparisons = NonNullable<Activity['comparisons']>;
+
+/** A metric compared between two periods, as the API does: the change is now minus before. */
+export const compared = (before: number, now: number): Compared => ({
+  status: 'ok', beforeRange: null, nowRange: null, before, now, change: Math.round((now - before) * 10) / 10,
+});
+
+/** A metric without enough data in one of the two periods. */
+export const notCompared: Compared = { status: 'no_data_to_compare', beforeRange: null, nowRange: null, before: null, now: null, change: null };
+
+/** The same answer with "Comparar", every metric compared with the period before unless given. Made-up figures. */
+export function withComparisons(activity: Activity, metrics: Partial<Comparisons> = {}, kind: 'average' | 'first_last' = 'average'): Activity {
+  return {
+    ...activity,
+    comparison: { kind, beforeRange: null, nowRange: null },
+    comparisons: {
+      totalKcal: compared(2300, 2350), steps: compared(8800, 9100), sleepMin: compared(400, 412),
+      vo2max: compared(41.2, 42.3), restingHr: compared(60, 59), hrvSdnn: compared(46, 48),
+      ...metrics,
+    },
+  };
+}
