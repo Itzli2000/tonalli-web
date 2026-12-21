@@ -83,6 +83,9 @@ export function makeActivity({
 
   return {
     asOf,
+    period: { key: '90d', range, firstDay: '2025-06-02' },
+    comparison: null,
+    comparisons: null,
     activeKcal: series(activeKcal, 'Sin datos del reloj'),
     activeKcalBars: bars(activeKcal),
     totalKcalAvg7: average7(totalKcal),
