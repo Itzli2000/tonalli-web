@@ -156,7 +156,7 @@ function ProgressCard({ sessions, animate }: SessionsProps) {
           <SessionLines sessions={sessions} animate={animate} />
           <p className="text-xs leading-normal text-muted-foreground">
             {sessions.length === 1 && 'Con la siguiente sesión verás la línea. '}
-            1RM estimado con Epley: peso × (1 + repeticiones / 30), solo series de 10 repeticiones o menos.
+            1RM estimado con Epley: peso × (1 + repeticiones / 30), solo series de 15 repeticiones o menos.
           </p>
         </CardContent>
       ) : (

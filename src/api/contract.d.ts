@@ -756,7 +756,7 @@ export interface components {
             day: string;
         };
         OneRepMaxDto: {
-            /** @description Estimated with Epley, from sets of 1 to 10 repetitions. */
+            /** @description Estimated with Epley, from sets of 1 to 15 repetitions. */
             kg: number;
             /** Format: date */
             day: string;
@@ -769,7 +769,7 @@ export interface components {
         };
         ExerciseRecordsDto: {
             heaviest: components["schemas"]["HeaviestDto"] | null;
-            /** @description null when no set has 1 to 10 repetitions. */
+            /** @description null when no set has 1 to 15 repetitions. */
             oneRepMax: components["schemas"]["OneRepMaxDto"] | null;
             /** @description Highest weight × repetitions. */
             bestSet: components["schemas"]["RecordSetDto"] | null;
@@ -782,7 +782,7 @@ export interface components {
              * @description The day it started in Mexico City.
              */
             day: string;
-            /** @description The best of the session; null when no set has 1 to 10 repetitions. */
+            /** @description The best of the session; null when no set has 1 to 15 repetitions. */
             oneRepMaxKg: number | null;
             /** @description Without warm-ups. */
             heaviestKg: number | null;
