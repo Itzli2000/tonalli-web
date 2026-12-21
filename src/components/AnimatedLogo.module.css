@@ -1,0 +1,90 @@
+/*
+ * A CSS module, so its classes and keyframes (global.css has another "draw") stay in this logo.
+ * --start is when a foot starts and --order is the place of a toe; AnimatedLogo sets both.
+ * "backwards" leaves nothing applied at the end. With "both", Chrome keeps the toes blurry.
+ */
+.logo {
+  --ink: currentColor;
+  --cut: var(--background);
+  /* The line of the edge and the toes, as they pop, go a little out of the box. */
+  overflow: visible;
+}
+
+.fill,
+.toe {
+  fill: var(--ink);
+}
+
+/* Lines that draw themselves, and are only there while they do. pathLength is 1. */
+.edge,
+.carve {
+  fill: none;
+  stroke-width: 4;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1;
+  opacity: 0;
+}
+.edge {
+  stroke: var(--ink);
+  animation:
+    draw 0.9s var(--start) cubic-bezier(0.6, 0, 0.3, 1) backwards,
+    show 1.35s var(--start) linear;
+}
+.carve {
+  stroke: var(--cut);
+  animation:
+    draw 0.8s calc(var(--start) + 1.5s) cubic-bezier(0.6, 0, 0.3, 1) backwards,
+    show 1.25s calc(var(--start) + 1.5s) linear;
+}
+
+.sole {
+  animation: fade 0.45s calc(var(--start) + 0.95s) ease-in-out backwards;
+}
+.hole {
+  animation: fade 0.4s calc(var(--start) + 2.35s) ease-in-out backwards;
+}
+.toe {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pop 0.32s calc(var(--start) + 1.05s + var(--order) * 0.09s) cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes show {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Without animations, what is left is the finished mark. */
+@media (prefers-reduced-motion: reduce) {
+  .logo * {
+    animation: none;
+  }
+}
