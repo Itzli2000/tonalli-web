@@ -1,4 +1,5 @@
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 import { getMe, logout, type Me } from '@/api/auth';
 import { SESSION_EXPIRED } from '@/api/http';
 import { Card } from '@/components/ui/card';
@@ -19,10 +20,12 @@ const takeFocus = (title: HTMLElement | null) => title?.focus();
 
 /**
  * Shows its children, a Main among them, only to the signed-in user; otherwise a Main with the login form.
- * The address does not change, so signing in opens the same screen again, with fresh data.
+ * When a session expires the address does not change, so signing in opens the same screen again, with
+ * fresh data. After signing out on purpose, it opens Inicio.
  */
 export function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ kind: 'checking' });
+  const navigate = useNavigate();
 
   useEffect(() => {
     let active = true;
@@ -57,7 +60,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
     );
   }
 
-  const signOut = () => void logout().finally(() => setState({ kind: 'signedOut' }));
+  const signOut = () =>
+    void logout().finally(() => {
+      setState({ kind: 'signedOut' });
+      void navigate('/', { replace: true });
+    });
   return <SignOut value={signOut}>{children}</SignOut>;
 }
 
