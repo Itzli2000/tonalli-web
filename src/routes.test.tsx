@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
-import { AppRoutes } from './routes';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { routes } from './routes';
 import { emptyHome } from './test/home';
+import { mockWideScreen } from './test/wide-screen';
 
 const ME = { id: '0b6c7c2e-0000-4000-8000-000000000001', email: 'user@example.com' };
 const ANSWERS: Record<string, unknown> = {
@@ -20,13 +21,16 @@ function openAt(path: string, signedIn = true) {
     return new Response(JSON.stringify(ANSWERS[url]), { status: 200 });
   });
   vi.stubGlobal('fetch', fetchMock);
-  render(<MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>);
+  render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
   return fetchMock;
 }
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
 
-describe('AppRoutes', () => {
-  beforeEach(() => vi.stubGlobal('scrollTo', vi.fn()));
+describe('routes', () => {
+  beforeEach(() => {
+    vi.stubGlobal('scrollTo', vi.fn());
+    mockWideScreen(false);
+  });
   afterEach(() => vi.unstubAllGlobals());
 
   it('goes from Inicio to Ajustes and back without checking the session again', async () => {
@@ -38,6 +42,15 @@ describe('AppRoutes', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Tonalli' }));
     await heading('Inicio');
     expect(fetchMock.mock.calls.filter(([url]) => url === '/auth/me')).toHaveLength(1);
+  });
+
+  it('opens a section from its top', async () => {
+    openAt('/');
+    await heading('Inicio');
+    vi.stubGlobal('scrollY', 300);
+    await userEvent.click(screen.getByRole('link', { name: 'Ajustes' }));
+    await heading('Ajustes');
+    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 0);
   });
 
   it('opens /ajustes directly', async () => {

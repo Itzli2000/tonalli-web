@@ -1,4 +1,4 @@
-import { Link, Outlet } from 'react-router';
+import { Link, Outlet, ScrollRestoration } from 'react-router';
 import { cn } from 'cn';
 import { AuthGate } from './AuthGate';
 import { Main } from './Main';
@@ -38,6 +38,7 @@ export function AppShell() {
       <header className="flex items-center justify-between gap-4 px-2 pt-11 pb-5 lg:group-has-[nav]/shell:pt-10">
         <Link
           to="/"
+          viewTransition
           className={cn(
             'flex min-h-11 items-center font-display text-[22px]',
             // On desktop the wordmark is the top of the sidebar.
@@ -55,6 +56,8 @@ export function AppShell() {
           <Outlet />
         </Main>
       </AuthGate>
+      {/* The page is what scrolls, so without this a section opens where the last one was. */}
+      <ScrollRestoration />
     </div>
   );
 }

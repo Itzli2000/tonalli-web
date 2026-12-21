@@ -1,12 +1,17 @@
 import type { ReactNode } from 'react';
-import { NavLink } from 'react-router';
+import { matchPath, NavLink, useLocation } from 'react-router';
 import { cn } from 'cn';
+import { Button } from '@/components/ui/button';
+import {
+  Sidebar, SidebarContent, SidebarGroup, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
+} from '@/components/ui/sidebar';
+import { useWideScreen } from '@/hooks/use-wide-screen';
 
 interface Section {
   label: string;
   /** What goes inside the 24 by 24 icon. */
   icon: ReactNode;
-  /** Without an address the section says "Próximamente" and is not a link. */
+  /** Without an address the section is dimmed and is not a link. */
   to?: string;
 }
 
@@ -22,53 +27,61 @@ const SECTIONS: Section[] = [
   },
 ];
 
-const itemClass = cn(
-  'flex min-h-11 flex-col items-center gap-1 rounded-field text-[11px] leading-3.5 text-muted-foreground',
-  'lg:flex-row lg:gap-1.5 lg:pr-2 lg:pl-3 lg:text-[15px]',
-);
-
-/**
- * The sections of the app: a bar at the bottom of the screen, and from lg a sidebar. It is one
- * element with two layouts, so there is never a second, hidden navigation. AppShell leaves room for it.
- */
+/** The sections of the app: a sidebar from lg and a bar at the bottom below it. AppShell leaves room for them. */
 export function Navigation() {
+  return useWideScreen() ? <DesktopSidebar /> : <BottomBar />;
+}
+
+/** The wordmark above the sections is the one of AppShell's header. */
+function DesktopSidebar() {
+  const { pathname } = useLocation();
+  return (
+    <Sidebar className="fixed inset-y-0 left-0 z-10 w-58 border-r border-sidebar-border pt-21">
+      <SidebarContent>
+        <SidebarGroup className="px-4">
+          <nav aria-label="Secciones">
+            <SidebarMenu>
+              {SECTIONS.map((section) => (
+                <SidebarMenuItem key={section.label}>
+                  <SidebarMenuButton
+                    {...linkOrDisabled(section)}
+                    isActive={section.to !== undefined && matchPath(section.to, pathname) !== null}
+                    className="h-11 gap-3 px-3 text-[15px] disabled:opacity-42 data-[active=true]:font-semibold [&>svg]:size-5"
+                  />
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </nav>
+        </SidebarGroup>
+      </SidebarContent>
+    </Sidebar>
+  );
+}
+
+/** shadcn has no bottom bar, so this one is ours, made of its buttons. */
+function BottomBar() {
   return (
     <nav
       aria-label="Secciones"
       className={cn(
-        'fixed inset-x-0 bottom-0 z-10 border-t border-border bg-card/94 px-2 pt-2 backdrop-blur-md dark:bg-background/94',
+        'fixed inset-x-0 bottom-0 z-10 border-t border-border bg-card/94 px-2 pt-1.5 backdrop-blur-md',
         // Keeps the first and last labels 24 px from the edge; narrower phones need the room.
         'min-[375px]:px-5',
         // 96 px as in the mockup; more when the iPhone's home indicator needs over 20 px.
         'h-[calc(76px+max(20px,env(safe-area-inset-bottom)))]',
-        'lg:top-0 lg:right-auto lg:h-auto lg:w-58 lg:border-t-0 lg:border-r lg:bg-card lg:px-4 lg:pt-23 lg:dark:bg-card',
       )}
     >
-      <ul className="mx-auto flex max-w-xl lg:flex-col lg:gap-1">
-        {SECTIONS.map(({ label, icon, to }) => (
-          // Each item takes its text and an equal share of what is left, so three "Próximamente" in a row do not touch.
-          <li key={label} className="min-w-11 grow lg:grow-0">
-            {to ? (
-              <NavLink
-                to={to}
-                // The page is what scrolls, so without this a section opens where the last one was.
-                onClick={() => window.scrollTo(0, 0)}
-                className={({ isActive }) =>
-                  cn(itemClass, isActive ? 'font-semibold text-link lg:bg-nav-active' : 'hover:text-foreground')
-                }
-              >
-                <Icon>{icon}</Icon>
-                {label}
-              </NavLink>
-            ) : (
-              <span className={itemClass}>
-                <Icon className="opacity-50">{icon}</Icon>
-                {label}
-                <small className="-mt-[3px] text-[11px] leading-[13px] tracking-[-0.02em] lg:mt-0 lg:ml-auto">
-                  Próximamente
-                </small>
-              </span>
-            )}
+      <ul className="mx-auto flex max-w-xl">
+        {SECTIONS.map((section) => (
+          <li key={section.label} className="min-w-11 flex-1">
+            <Button
+              {...linkOrDisabled(section)}
+              variant="ghost"
+              className={cn(
+                'w-full flex-col gap-1 px-0 text-[11px] leading-3.5 font-normal text-muted-foreground disabled:opacity-42',
+                'aria-[current=page]:font-semibold aria-[current=page]:text-link has-[>svg]:px-0',
+              )}
+            />
           </li>
         ))}
       </ul>
@@ -76,17 +89,18 @@ export function Navigation() {
   );
 }
 
-function Icon({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      aria-hidden="true"
-      className={cn('size-5.5 shrink-0 lg:mr-1.5 lg:size-5', className)}
-    >
-      {children}
-    </svg>
+/** What both layouts give their button: a link around the section, or a disabled button when there is no address. */
+function linkOrDisabled({ label, icon, to }: Section) {
+  const content = (
+    <>
+      {/* The size of the bar; the sidebar sets its own. */}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" className="size-5.5">
+        {icon}
+      </svg>
+      {label}
+    </>
   );
+  return to === undefined
+    ? { disabled: true, children: content }
+    : { asChild: true, children: <NavLink to={to} viewTransition>{content}</NavLink> };
 }

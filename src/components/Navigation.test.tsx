@@ -1,19 +1,30 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { mockWideScreen } from '@/test/wide-screen';
 import { Navigation } from './Navigation';
 
 function openAt(path: string) {
-  render(<MemoryRouter initialEntries={[path]}><Navigation /></MemoryRouter>);
+  const router = createMemoryRouter([{ path: '*', element: <Navigation /> }], { initialEntries: [path] });
+  render(<RouterProvider router={router} />);
   return within(screen.getByRole('navigation', { name: 'Secciones' }));
 }
 
-describe('Navigation', () => {
-  beforeEach(() => vi.stubGlobal('scrollTo', vi.fn()));
-  afterEach(() => vi.unstubAllGlobals());
+describe.each([
+  ['bottom bar', false],
+  ['sidebar', true],
+])('Navigation as a %s', (_, wide) => {
+  let screenSize: ReturnType<typeof mockWideScreen>;
+  beforeEach(() => {
+    screenSize = mockWideScreen(wide);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(document, 'startViewTransition');
+  });
 
-  it('lists the five sections in order', () => {
-    const items = openAt('/').getAllByRole('listitem').map((item) => item.textContent?.replace('Próximamente', ''));
+  it('lists the five sections in order, with nothing else', () => {
+    const items = openAt('/').getAllByRole('listitem').map((item) => item.textContent);
     expect(items).toEqual(['Inicio', 'Cuerpo', 'Actividad', 'Entrenos', 'Ajustes']);
   });
 
@@ -26,11 +37,10 @@ describe('Navigation', () => {
     expect(nav.getByRole('link', { name: other })).not.toHaveAttribute('aria-current');
   });
 
-  it.each(['Cuerpo', 'Actividad', 'Entrenos'])('says %s is coming soon and does not link to it', (name) => {
+  it.each(['Cuerpo', 'Actividad', 'Entrenos'])('says %s is unavailable and does not link to it', (name) => {
     const nav = openAt('/');
-    const item = nav.getAllByRole('listitem').find((li) => li.textContent?.startsWith(name));
-    expect(item).toHaveTextContent('Próximamente');
-    expect(nav.queryByRole('link', { name: new RegExp(name) })).not.toBeInTheDocument();
+    expect(nav.getByRole('button', { name })).toBeDisabled();
+    expect(nav.queryByRole('link', { name })).not.toBeInTheDocument();
   });
 
   it('only the available sections take the keyboard focus', async () => {
@@ -43,8 +53,38 @@ describe('Navigation', () => {
     expect(document.body).toHaveFocus();
   });
 
-  it('opens a section from its top', async () => {
-    await userEvent.click(openAt('/').getByRole('link', { name: 'Ajustes' }));
-    expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+  it('changes section inside a view transition', async () => {
+    const startViewTransition = vi.fn((update: () => unknown) => {
+      const finished = Promise.resolve(update());
+      return { finished, ready: finished, updateCallbackDone: finished, skipTransition: vi.fn() };
+    });
+    Object.assign(document, { startViewTransition });
+    const nav = openAt('/');
+    await userEvent.click(nav.getByRole('link', { name: 'Ajustes' }));
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    expect(await nav.findByRole('link', { name: 'Ajustes', current: 'page' })).toBeInTheDocument();
+  });
+
+  it('changes section where view transitions do not exist', async () => {
+    const nav = openAt('/');
+    await userEvent.click(nav.getByRole('link', { name: 'Ajustes' }));
+    expect(await nav.findByRole('link', { name: 'Ajustes', current: 'page' })).toBeInTheDocument();
+  });
+
+  it('is only one navigation, also after the screen changes size', () => {
+    openAt('/');
+    const slot = () => screen.getByRole('link', { name: 'Inicio' }).getAttribute('data-slot');
+    expect(slot()).toBe(wide ? 'sidebar-menu-button' : 'button');
+    screenSize.change(!wide);
+    expect(slot()).toBe(wide ? 'button' : 'sidebar-menu-button');
+    expect(screen.getAllByRole('navigation')).toHaveLength(1);
+  });
+
+  it('leaves Ctrl+B to the browser and stores nothing', async () => {
+    openAt('/');
+    const event = new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, cancelable: true, bubbles: true });
+    document.body.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(document.cookie).not.toContain('sidebar_state');
   });
 });
