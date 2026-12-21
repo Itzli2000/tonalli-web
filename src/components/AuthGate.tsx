@@ -1,10 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { getMe, logout, type Me } from '@/api/auth';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { LoginForm } from './LoginForm';
+import { ScreenTitle } from './ScreenTitle';
 
 type State = { kind: 'checking' } | { kind: 'signedOut' } | { kind: 'signedIn'; me: Me } | { kind: 'unavailable' };
+
+const SignOut = createContext<() => void>(() => {});
+
+/** Ends the session and goes back to the login. For anything inside AuthGate. */
+export const useSignOut = () => use(SignOut);
 
 /** Shows its children only to the signed-in user; otherwise the login form. */
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -26,26 +31,16 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return (
       <>
         <div className="flex flex-col gap-2 px-2">
-          <h2 className="font-display text-[30px] leading-tight font-normal">Inicia sesión</h2>
+          <ScreenTitle>Inicia sesión</ScreenTitle>
           <p className="text-muted-foreground">Tu salud y tus entrenos, en un solo lugar.</p>
         </div>
-        <Card className="p-5">
+        <Card className="w-full max-w-xl p-5">
           <LoginForm onSignedIn={(me) => setState({ kind: 'signedIn', me })} />
         </Card>
       </>
     );
   }
 
-  return (
-    <>
-      {children}
-      <Button
-        variant="ghost"
-        className="self-start text-muted-foreground"
-        onClick={() => logout().finally(() => setState({ kind: 'signedOut' }))}
-      >
-        Cerrar sesión
-      </Button>
-    </>
-  );
+  const signOut = () => void logout().finally(() => setState({ kind: 'signedOut' }));
+  return <SignOut value={signOut}>{children}</SignOut>;
 }

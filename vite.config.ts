@@ -11,6 +11,8 @@ export default defineConfig({
   server: {
     proxy: {
       '/health': 'http://localhost:3000',
+      '/settings': 'http://localhost:3000',
+      '/home': 'http://localhost:3000',
       '/auth': { target: 'http://localhost:3000', changeOrigin: false },
     },
   },

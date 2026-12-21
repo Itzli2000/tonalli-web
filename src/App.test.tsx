@@ -5,8 +5,8 @@ describe('App', () => {
   beforeEach(() => vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {}))));
   afterEach(() => vi.unstubAllGlobals());
 
-  it('shows the Tonalli title', () => {
+  it('shows the header while the session is being checked', () => {
     render(<App />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Tonalli' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Tonalli' })).toBeInTheDocument();
   });
 });

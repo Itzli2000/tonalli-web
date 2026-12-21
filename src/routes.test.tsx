@@ -1,0 +1,61 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { AppRoutes } from './routes';
+
+const ME = { id: '0b6c7c2e-0000-4000-8000-000000000001', email: 'user@example.com' };
+const ANSWERS: Record<string, unknown> = {
+  '/auth/me': ME,
+  '/health': { status: 'ok', db: 'up' },
+  '/settings': { sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme: 'system' },
+  '/settings/hevy': { configured: false, last4: null, hevyUsername: null },
+};
+
+function openAt(path: string, signedIn = true) {
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url === '/auth/logout') return new Response(null, { status: 204 });
+    if (url === '/auth/me' && !signedIn) return new Response('{}', { status: 401 });
+    return new Response(JSON.stringify(ANSWERS[url]), { status: 200 });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  render(<MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>);
+  return fetchMock;
+}
+const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
+
+describe('AppRoutes', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('goes from Inicio to Ajustes and back without checking the session again', async () => {
+    const fetchMock = openAt('/');
+    await heading('Inicio');
+    await userEvent.click(screen.getByRole('link', { name: 'Ajustes' }));
+    await heading('Ajustes');
+    expect(await screen.findByLabelText('Límite de peso')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'Tonalli' }));
+    await heading('Inicio');
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/auth/me')).toHaveLength(1);
+  });
+
+  it('opens /ajustes directly', async () => {
+    openAt('/ajustes');
+    expect(await heading('Ajustes')).toBeInTheDocument();
+  });
+
+  it('sends an unknown address to Inicio', async () => {
+    openAt('/no-existe');
+    expect(await heading('Inicio')).toBeInTheDocument();
+  });
+
+  it('without a session shows only the login, on any address', async () => {
+    openAt('/ajustes', false);
+    expect(await heading('Inicia sesión')).toBeInTheDocument();
+    expect(screen.queryByText('Ajustes')).not.toBeInTheDocument();
+  });
+
+  it('signs out from Ajustes', async () => {
+    openAt('/ajustes');
+    await userEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+    expect(await heading('Inicia sesión')).toBeInTheDocument();
+  });
+});

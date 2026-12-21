@@ -84,7 +84,9 @@ export function HevySettings() {
   return (
     <Card aria-labelledby="hevy-title" role="region">
       <CardHeader>
-        <CardTitle id="hevy-title">Hevy</CardTitle>
+        <CardTitle>
+          <h2 id="hevy-title">Hevy</h2>
+        </CardTitle>
       </CardHeader>
       <CardContent>
         {state.kind === 'loading' && <p className="text-sm text-muted-foreground">Cargando Hevy…</p>}
