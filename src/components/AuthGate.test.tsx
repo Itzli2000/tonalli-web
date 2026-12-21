@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { SESSION_EXPIRED } from '@/api/http';
 import { mockFetch } from '../test/mock-fetch';
 import { AuthGate } from './AuthGate';
 
@@ -35,5 +36,21 @@ describe('AuthGate', () => {
     await userEvent.type(screen.getByLabelText('Contraseña'), 'correct horse battery');
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
     expect(await screen.findByText('contenido')).toBeInTheDocument();
+  });
+
+  // A new element would run the animation again.
+  it('the logo above the title stays the same while the person types and fails to sign in', async () => {
+    mockFetch({ status: 401, body: UNAUTHENTICATED }, { status: 401, body: { error: 'INVALID_CREDENTIALS', message: '' } });
+    const { container } = render(<AuthGate>contenido</AuthGate>);
+    const title = await screen.findByRole('heading', { level: 1, name: 'Inicia sesión' });
+    const logo = container.querySelector('svg');
+    expect(logo?.nextElementSibling).toBe(title);
+
+    await userEvent.type(screen.getByLabelText('Correo'), ME.email);
+    await userEvent.type(screen.getByLabelText('Contraseña'), 'wrong horse battery');
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    await screen.findByRole('alert');
+    act(() => void window.dispatchEvent(new Event(SESSION_EXPIRED)));
+    expect(container.querySelector('svg')).toBe(logo);
   });
 });

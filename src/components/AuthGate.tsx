@@ -2,6 +2,7 @@ import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { getMe, logout, type Me } from '@/api/auth';
 import { SESSION_EXPIRED } from '@/api/http';
 import { Card } from '@/components/ui/card';
+import { AnimatedLogo } from './AnimatedLogo';
 import { LoginForm } from './LoginForm';
 import { Main } from './Main';
 import { ScreenTitle } from './ScreenTitle';
@@ -44,11 +45,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (state.kind === 'signedOut') {
     return (
       <Main>
-        <div className="flex flex-col gap-2 px-2">
+        <div className="flex flex-col items-center gap-2 px-2 pb-2 text-center">
+          <AnimatedLogo className="mb-4 h-30 lg:h-36" />
           <ScreenTitle ref={takeFocus}>Inicia sesión</ScreenTitle>
           <p className="text-muted-foreground">Tu salud y tus entrenos, en un solo lugar.</p>
         </div>
-        <Card className="w-full max-w-xl p-5">
+        <Card className="w-full max-w-xl self-center p-5">
           <LoginForm onSignedIn={(me) => setState({ kind: 'signedIn', me })} />
         </Card>
       </Main>
