@@ -1,4 +1,4 @@
-import { lineScale, namedWeeks, placeLabel, type Label } from './weekly-line-geometry';
+import { footHeight, lineScale, namedWeeks, placeLabel, type Label } from './weekly-line-geometry';
 
 describe('namedWeeks', () => {
   it('names at most four weeks, spread to the last one', () => {
@@ -93,5 +93,20 @@ describe('placeLabel', () => {
 
   it('keeps the first place when all are taken', () => {
     expect(placeLabel('Límite', [left], [{ x: 10, y: 16 }])).toEqual(left);
+  });
+});
+
+describe('footHeight', () => {
+  it('has the row of the stages when there are stages', () => {
+    expect(footHeight({ stages: true, keepRow: false, height: 252 })).toBe(52);
+  });
+
+  it('keeps the empty row only when the chart was made taller for it', () => {
+    expect(footHeight({ stages: false, keepRow: true, height: 252 })).toBe(52);
+    expect(footHeight({ stages: false, keepRow: true, height: 222 })).toBe(22);
+  });
+
+  it('without stages and without the row is the room of the dates', () => {
+    expect(footHeight({ stages: false, keepRow: false, height: 252 })).toBe(22);
   });
 });

@@ -191,9 +191,22 @@ describe('WeeklyLine', () => {
       expect(second.match(/A/g)).toHaveLength(2);
     });
 
-    it('a stage without room says its name in a note', () => {
-      draw(falling, { stages: [stage('Etapa A', '2025-10-20', '2026-01-14'), stage('Etapa larga', '2026-01-17', null)] });
-      expect(screen.getByText('La última es Etapa larga.')).toBeInTheDocument();
+    it('a stage without room gives its name to the card, which says it with its notes', () => {
+      const onStagesNote = vi.fn();
+      draw(falling, { stages: [stage('Etapa A', '2025-10-20', '2026-01-14'), stage('Etapa larga', '2026-01-17', null)], onStagesNote });
+      expect(onStagesNote).toHaveBeenLastCalledWith('La última es Etapa larga.');
+      expect(screen.queryByText('La última es Etapa larga.')).not.toBeInTheDocument();
+    });
+
+    it('when every name fits there is no note', () => {
+      const onStagesNote = vi.fn();
+      draw(falling, { stages: [stage('Etapa A', '2025-09-01', null)], onStagesNote });
+      expect(onStagesNote).toHaveBeenLastCalledWith(null);
+    });
+
+    it('a chart without stages can keep their row when side by side, so its dates line up with the other', () => {
+      const { container } = draw(falling, { stages: [], stageRow: 'side-by-side' });
+      expect(container.firstElementChild).toHaveClass('h-55.5', 'xl:h-63');
     });
 
     it('without stages has no room for them and no sentence', () => {
