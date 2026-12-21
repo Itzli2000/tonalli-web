@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import type { Training } from '@/api/training';
 import { mockRoutes } from '../test/mock-fetch';
+import { paragraph } from '../test/text';
 import { compared, emptyTraining, makeTraining, noMonths } from '../test/training';
 import { mockWideScreen } from '../test/wide-screen';
 import { hevyRow, makeExercise, makePage, makeWorkout, watchRow } from '../test/workouts';
@@ -451,3 +452,35 @@ describe('EntrenosScreen', () => {
   });
 });
 
+
+describe('EntrenosScreen, "Ver informe"', () => {
+  beforeEach(() => mockWideScreen(false));
+  afterEach(() => vi.unstubAllGlobals());
+  const reportButton = () => screen.queryByRole('link', { name: 'Ver informe' });
+
+  it('opens the report from Entrenos, and in Todo compares the dates of the comparison', async () => {
+    mockRoutes({ '/training?period=all&compare=previous': ok(compared(makeTraining(), 'first_last')), '/workouts': ok(makePage([hevyRow('A')])), ...DETAILS });
+    open('?periodo=todo&comparar=si');
+    await screen.findByRole('heading', { level: 2, name: 'Entrenos por mes' });
+    expect(screen.getByText(paragraph('13 al 19 oct 2025 contra 5 al 11 ene'))).toBeInTheDocument();
+    expect(reportButton()).toHaveAttribute('href', '/informe?de=entrenos&periodo=todo&comparar=si');
+  });
+
+  it('is there while it loads and after an error', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    const loading = open();
+    expect(reportButton()).toBeInTheDocument();
+    loading.unmount();
+    mockRoutes({ '/training': { status: 500, body: { error: 'INTERNAL' } }, '/workouts': ok(makePage([])) });
+    open();
+    await screen.findByRole('alert');
+    expect(reportButton()).toBeInTheDocument();
+  });
+
+  it('is not there without any data', async () => {
+    mockRoutes({ '/training': ok(emptyTraining), '/workouts': ok(makePage([])) });
+    open();
+    await screen.findByText('Aún no hay datos');
+    expect(reportButton()).not.toBeInTheDocument();
+  });
+});

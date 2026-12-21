@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
+import { comparedDates } from '@/change';
 import { formatShortDay, formatShortPastRange } from '@/dates';
 import { daysOf, describeDays } from '@/gap-days';
 import { useKeepPeriod, usePeriod } from '@/hooks/use-period';
@@ -44,7 +45,8 @@ const rowClass = 'min-w-0 xl:col-span-3';
 export function ActividadScreen() {
   const [period, setPeriod] = usePeriod();
   const { state, retry } = usePeriodData(() => getActivity(period), apiQuery(period));
-  const bar = <PeriodBar period={period} onChange={setPeriod} />;
+  const dates = state.kind === 'ready' ? comparedDates(state.data.comparison, state.data.asOf) : null;
+  const bar = <PeriodBar period={period} onChange={setPeriod} report="actividad" dates={dates} />;
 
   if (state.kind === 'loading') return <Loading bar={bar} />;
   if (state.kind === 'error') {
