@@ -67,3 +67,17 @@ export function placeLabel(text: string, places: Label[], lines: (Point | null)[
   };
   return places.find(isFree) ?? places[0];
 }
+
+/** At most this many dates under a chart by weeks: more would touch at 320 px. */
+const DATES = 4;
+
+/**
+ * The weeks that have their date: evenly spread from the first, and the last one always.
+ * A spread week too close to the last is left out, so two dates never touch.
+ */
+export function namedWeeks(count: number): number[] {
+  const last = count - 1;
+  const step = Math.max(1, Math.ceil(last / (DATES - 1)));
+  const spread = Array.from({ length: Math.ceil(last / step) }, (_, i) => i * step).filter((week) => week === 0 || last - week >= step * 0.6);
+  return last > 0 ? [...spread, last] : [0];
+}

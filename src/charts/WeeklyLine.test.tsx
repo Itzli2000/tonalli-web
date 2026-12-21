@@ -29,6 +29,17 @@ describe('WeeklyLine', () => {
     expect(description).toBe('Peso por semana, del 20 de octubre al 18 de enero. De 81.7 kg a 80.1 kg.');
   });
 
+  it.each([
+    ['4 weeks, every one', 4, ['20 oct', '27 oct', '3 nov', '10 nov']],
+    ['a year, four spread to its last week', 50, ['20 oct', '16 feb', '15 jun', '28 sep']],
+    ['more than a year, with the year but the last', 62, ['oct 2025', 'mar 2026', 'ago 2026', '21 dic']],
+    ['a short last stretch, without two dates together', 11, ['20 oct', '17 nov', '29 dic']],
+  ])('names at most four dates: %s', (_, count, dates) => {
+    const { container } = draw(Array.from({ length: count }, (_, week) => 81 - week / 100));
+    const texts = [...container.querySelectorAll('text')].map((text) => text.textContent).filter((text) => /[a-z]/.test(text ?? ''));
+    expect(texts).toEqual(dates);
+  });
+
   it('breaks the line at the weeks without data, hatches them and says their dates', () => {
     const { description, pieces, hatched } = draw(withoutWeeks(5, 6));
     expect(pieces).toBe(2);
