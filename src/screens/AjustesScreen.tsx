@@ -3,6 +3,7 @@ import { GoalsSettings } from '@/components/GoalsSettings';
 import { HealthStatus } from '@/components/HealthStatus';
 import { HevySettings } from '@/components/HevySettings';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { StagesSettings } from '@/components/StagesSettings';
 import { Button } from '@/components/ui/button';
 
 export function AjustesScreen() {
@@ -17,6 +18,7 @@ export function AjustesScreen() {
         <HevySettings />
         <GoalsSettings />
       </div>
+      <StagesSettings />
       <Button variant="ghost" className="self-start text-muted-foreground" onClick={signOut}>
         Cerrar sesión
       </Button>
