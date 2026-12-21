@@ -15,6 +15,7 @@ const ANSWERS: Record<string, unknown> = {
   '/activity': emptyActivity,
   '/body': makeBody(),
   '/training': emptyTraining,
+  '/workouts': { items: [], nextAfter: null },
   '/health': { status: 'ok', db: 'up' },
   '/settings': { sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme: 'system' },
   '/settings/hevy': { configured: false, last4: null, hevyUsername: null },
@@ -90,6 +91,14 @@ describe('routes', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Cuerpo' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Peso' })).toBeInTheDocument();
     expect(await heading('Cuerpo')).toBeInTheDocument();
+  });
+
+  it('goes from Inicio to Entrenos', async () => {
+    openAt('/');
+    await heading('Inicio');
+    await userEvent.click(screen.getByRole('link', { name: 'Entrenos' }));
+    await screen.findByText('Aún no hay datos');
+    expect(await heading('Entrenos')).toBeInTheDocument();
   });
 
   it('goes from Inicio to Actividad', async () => {
