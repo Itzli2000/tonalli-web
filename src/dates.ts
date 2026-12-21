@@ -6,6 +6,7 @@ const DAY_MS = 86_400_000;
 const dayMonth = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const shortDayMonth = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
+const weekdayName = new Intl.DateTimeFormat('es-MX', { weekday: 'long', timeZone: 'UTC' });
 const monthName = new Intl.DateTimeFormat('es-MX', { month: 'long', timeZone: 'UTC' });
 const shortMonthName = new Intl.DateTimeFormat('es-MX', { month: 'short', timeZone: 'UTC' });
 
@@ -56,4 +57,35 @@ export function inMexicoCity(instant: Date): { day: string; time: string } {
   const day = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instant);
   const time = new Intl.DateTimeFormat('es-MX', { timeZone, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).format(instant);
   return { day, time: time.replace(/^0(?=\d)/, '') };
+}
+
+const ago = new Intl.RelativeTimeFormat('es-MX');
+
+/** "hace un momento", "hace 20 minutos", "hace 2 horas" or "hace 3 días" */
+export function formatAgo(instant: Date, now: Date): string {
+  const minutes = Math.floor((now.getTime() - instant.getTime()) / 60_000);
+  if (minutes < 1) return 'hace un momento';
+  if (minutes < 60) return ago.format(-minutes, 'minute');
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? ago.format(-hours, 'hour') : ago.format(-Math.floor(hours / 24), 'day');
+}
+
+const sameYear = (day: string, other: string) => day.slice(0, 4) === other.slice(0, 4);
+
+/** "10 de agosto", or "10 de agosto de 2025" in another year. */
+export function formatPastDay(day: string, today: string): string {
+  return sameYear(day, today) ? formatDay(day) : `${formatDay(day)} de ${day.slice(0, 4)}`;
+}
+
+/** "10 ago", or "10 ago 2025" in another year. */
+export function formatShortPastDay(day: string, today: string): string {
+  return sameYear(day, today) ? formatShortDay(day) : `${formatShortDay(day)} ${day.slice(0, 4)}`;
+}
+
+/** "Hoy", "Sábado 3", "Sábado 28 de febrero" in another month, or with its year in another one. */
+export function formatSessionDay(day: string, today: string): string {
+  if (day === today) return 'Hoy';
+  const weekday = weekdayName.format(new Date(day));
+  const date = day.slice(0, 7) === today.slice(0, 7) ? Number(day.slice(8)) : formatPastDay(day, today);
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${date}`;
 }

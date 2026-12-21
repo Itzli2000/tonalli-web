@@ -177,6 +177,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/body": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BodyController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/training": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TrainingController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkoutsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workouts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkoutsController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exercises/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ExerciseController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -209,7 +289,7 @@ export interface components {
         };
         ApiErrorDto: {
             /** @enum {string} */
-            error: "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "INVALID_INGEST_TOKEN" | "FORBIDDEN_ORIGIN" | "RATE_LIMITED" | "PAYLOAD_TOO_LARGE" | "INVALID_PAYLOAD" | "INVALID_HEVY_KEY" | "HEVY_UNAVAILABLE" | "HEVY_NOT_CONFIGURED" | "SYNC_IN_PROGRESS" | "INGEST_USER_UNRESOLVED" | "INTERNAL";
+            error: "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "INVALID_INGEST_TOKEN" | "FORBIDDEN_ORIGIN" | "NOT_FOUND" | "RATE_LIMITED" | "PAYLOAD_TOO_LARGE" | "INVALID_PAYLOAD" | "INVALID_HEVY_KEY" | "HEVY_UNAVAILABLE" | "HEVY_NOT_CONFIGURED" | "SYNC_IN_PROGRESS" | "INGEST_USER_UNRESOLVED" | "INTERNAL";
             message: string;
         };
         IngestReceiptDto: {
@@ -396,10 +476,6 @@ export interface components {
             points: components["schemas"]["PointDto"][];
             gaps: components["schemas"]["GapDto"][];
         };
-        UsualRangeDto: {
-            low: number;
-            high: number;
-        };
         WeightAlertDto: {
             weeksAbove: number;
             limitKg: number;
@@ -424,8 +500,6 @@ export interface components {
             weightLimitKg: number | null;
             /** @description The last 12 complete weeks. */
             weightSeries: components["schemas"]["SeriesDto"];
-            /** @description Lowest and highest week of the series. */
-            usualRange: components["schemas"]["UsualRangeDto"] | null;
             /** @description Text for the user, in Spanish. */
             summary: string;
             /** @description Always null until the alert exists (M8). */
@@ -499,6 +573,247 @@ export interface components {
             fitnessMonthly: components["schemas"]["FitnessMonthDto"][];
             /** @description Oldest first; a day without data is there with nulls. */
             last14: components["schemas"]["ActivityDayDto"][];
+        };
+        LatestWeekDto: {
+            value: number;
+            /**
+             * Format: date
+             * @description Its Monday.
+             */
+            weekStart: string;
+            /** @description Fewer than 3 days with data. */
+            lowConfidence: boolean;
+        };
+        UsualRangeDto: {
+            low: number;
+            high: number;
+        };
+        BodyWeightDto: {
+            /** @description The last complete week with data. */
+            latest: components["schemas"]["LatestWeekDto"] | null;
+            /** @description Average of the days with data in the series. */
+            average: number | null;
+            /** @description The last 13 complete weeks. */
+            series: components["schemas"]["SeriesDto"];
+            limitKg: number | null;
+            /** @description Middle half of the weeks; null with fewer than 4 with data. */
+            usualRange: components["schemas"]["UsualRangeDto"] | null;
+        };
+        BodyFatChangeDto: {
+            /** @description Last week with data minus the first one, as both are shown. */
+            delta: number;
+            /** @description Weeks between the two. */
+            weeks: number;
+        };
+        BodyFatDto: {
+            /** @description The last complete week with data. */
+            latest: components["schemas"]["LatestWeekDto"] | null;
+            /** @description Average of the days with data in the series. */
+            average: number | null;
+            /** @description The last 13 complete weeks. */
+            series: components["schemas"]["SeriesDto"];
+            /** @description null with fewer than 2 weeks with data. */
+            change: components["schemas"]["BodyFatChangeDto"] | null;
+        };
+        BodyDto: {
+            /**
+             * Format: date
+             * @description The last complete day in Mexico City; nothing after it counts.
+             */
+            asOf: string;
+            weight: components["schemas"]["BodyWeightDto"];
+            bodyFat: components["schemas"]["BodyFatDto"];
+        };
+        TrainingMonthDto: {
+            /**
+             * @description YYYY-MM.
+             * @example 2026-01
+             */
+            month: string;
+            /** @description The same count as Inicio. */
+            strength: number | null;
+            cardio: number | null;
+            other: number | null;
+            /** @description Sum of the three. */
+            total: number | null;
+        };
+        MuscleGroupSetsDto: {
+            /** @enum {string} */
+            group: "legs" | "back" | "chest" | "shoulders" | "arms" | "core" | "other";
+            /** @description One decimal. A set counts 1 for its main group and 0.5 for each secondary one. */
+            setsPerWeek: number;
+        };
+        MuscleSetsDto: {
+            /** @description Complete weeks behind the average: 13, or fewer since the first Hevy workout. */
+            weeks: number;
+            /** @description Most sets first. Always the six groups; other only above 0. */
+            groups: components["schemas"]["MuscleGroupSetsDto"][];
+        };
+        HevyStateDto: {
+            /** @description Whether a key is saved. */
+            connected: boolean;
+            /**
+             * Format: date-time
+             * @description The last sync that worked.
+             */
+            lastRunAt: string | null;
+            /** @description The last sync failed, or none has worked in 24 hours. */
+            failing: boolean;
+        };
+        TrainingDto: {
+            /**
+             * Format: date
+             * @description The last complete day in Mexico City; nothing after it counts.
+             */
+            asOf: string;
+            /** @description Six months, oldest first, up to asOf. null before the first day with data; 0 is a month without workouts. */
+            months: components["schemas"]["TrainingMonthDto"][];
+            /** @description null without Hevy workouts in those weeks. */
+            muscles: components["schemas"]["MuscleSetsDto"] | null;
+            hevy: components["schemas"]["HevyStateDto"];
+        };
+        WorkoutRowDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description hevy_and_watch when the copy in Health has a heart rate. watch is any workout that is not from Hevy.
+             * @enum {string}
+             */
+            source: "hevy" | "hevy_and_watch" | "watch";
+            /** @example walking */
+            activityType: string;
+            /** @description Only Hevy workouts have one. */
+            title: string | null;
+            /**
+             * Format: date
+             * @description The day it started in Mexico City.
+             */
+            day: string;
+            durationMin: number;
+            /** @description Without warm-ups; null for watch. */
+            sets: number | null;
+            activeKcal: number | null;
+        };
+        WorkoutPageDto: {
+            /** @description Newest first, 20 at most, today included. */
+            items: components["schemas"]["WorkoutRowDto"][];
+            /**
+             * Format: uuid
+             * @description Send it as `after` for the next page; null on the last one.
+             */
+            nextAfter: string | null;
+        };
+        BestSetDto: {
+            weightKg: number | null;
+            reps: number | null;
+            durationS: number | null;
+            distanceM: number | null;
+        };
+        WorkoutExerciseDto: {
+            /** @description Its place in the session, from 0. An exercise done twice comes twice. */
+            position: number;
+            templateId: string;
+            /** @description As Hevy sends it. */
+            title: string;
+            /** @description Without warm-ups. */
+            sets: number;
+            /** @description Highest weight × repetitions; null with only warm-ups. */
+            best: components["schemas"]["BestSetDto"] | null;
+            /** @description Warm-ups included; null when no set has weight and repetitions. */
+            volumeKg: number | null;
+            /** @description Whether Ejercicio opens for it: only exercises of weight and repetitions. */
+            hasDetail: boolean;
+        };
+        WorkoutDetailDto: {
+            /** Format: uuid */
+            id: string;
+            title: string | null;
+            /**
+             * Format: date
+             * @description The day it started in Mexico City.
+             */
+            day: string;
+            durationMin: number;
+            /** @description As in the list: without warm-ups, null for watch. */
+            sets: number | null;
+            /** @description Sum of its exercises, as they are shown. */
+            volumeKg: number | null;
+            /** @description Empty for a watch workout. */
+            exercises: components["schemas"]["WorkoutExerciseDto"][];
+        };
+        ExerciseRangeDto: {
+            /** Format: date */
+            from: string;
+            /**
+             * Format: date
+             * @description Today in Mexico City: a finished session is complete.
+             */
+            to: string;
+        };
+        HeaviestDto: {
+            weightKg: number;
+            /** Format: date */
+            day: string;
+        };
+        OneRepMaxDto: {
+            /** @description Estimated with Epley, from sets of 1 to 10 repetitions. */
+            kg: number;
+            /** Format: date */
+            day: string;
+        };
+        RecordSetDto: {
+            weightKg: number;
+            reps: number;
+            /** Format: date */
+            day: string;
+        };
+        ExerciseRecordsDto: {
+            heaviest: components["schemas"]["HeaviestDto"] | null;
+            /** @description null when no set has 1 to 10 repetitions. */
+            oneRepMax: components["schemas"]["OneRepMaxDto"] | null;
+            /** @description Highest weight × repetitions. */
+            bestSet: components["schemas"]["RecordSetDto"] | null;
+        };
+        ExerciseSessionDto: {
+            /** Format: uuid */
+            workoutId: string;
+            /**
+             * Format: date
+             * @description The day it started in Mexico City.
+             */
+            day: string;
+            /** @description The best of the session; null when no set has 1 to 10 repetitions. */
+            oneRepMaxKg: number | null;
+            /** @description Without warm-ups. */
+            heaviestKg: number | null;
+            /** @description Warm-ups included; null when no set has weight and repetitions. */
+            volumeKg: number | null;
+            /** @description Whether its 1RM is above every earlier session of the whole history. The first one is not a record. */
+            isRecord: boolean;
+        };
+        ExerciseDto: {
+            templateId: string;
+            /** @description As Hevy sends it. */
+            title: string;
+            /** @example chest */
+            primaryMuscle: string;
+            /**
+             * @example [
+             *       "triceps"
+             *     ]
+             */
+            secondaryMuscles: string[];
+            /** @description The 90 days of `sessions`. */
+            range: components["schemas"]["ExerciseRangeDto"];
+            /**
+             * Format: date
+             * @description The day of the last session of the whole history.
+             */
+            lastDay: string;
+            /** @description Of the whole history, not only of the range. */
+            records: components["schemas"]["ExerciseRecordsDto"];
+            /** @description Oldest first, one per workout; empty without sessions in the range. */
+            sessions: components["schemas"]["ExerciseSessionDto"][];
         };
     };
     responses: never;
@@ -1014,6 +1329,185 @@ export interface operations {
             };
             /** @description No session (UNAUTHENTICATED). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    BodyController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What Cuerpo shows. Without data, 200 with nulls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyDto"];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    TrainingController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The two cards of Entrenos and the state of Hevy. Without data, 200 with nulls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingDto"];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    WorkoutsController_list: {
+        parameters: {
+            query?: {
+                /** @description The last row received. */
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list of Entrenos. Without workouts, an empty one. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutPageDto"];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description `after` is not a workout of the user (NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    WorkoutsController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One session with its exercises, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkoutDetailDto"];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description Not a workout of the list of the user (NOT_FOUND). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    ExerciseController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The records of an exercise and its sessions of the last 90 days. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseDto"];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description Never done by the user, or not of weight and repetitions (NOT_FOUND). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

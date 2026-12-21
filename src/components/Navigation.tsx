@@ -11,15 +11,14 @@ interface Section {
   label: string;
   /** What goes inside the 24 by 24 icon. */
   icon: ReactNode;
-  /** Without an address the section is dimmed and is not a link. */
-  to?: string;
+  to: string;
 }
 
 const SECTIONS: Section[] = [
   { label: 'Inicio', to: '/', icon: <><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></> },
-  { label: 'Cuerpo', icon: <><path d="M4 18c2-6 14-6 16 0" /><circle cx="12" cy="8" r="3" /></> },
+  { label: 'Cuerpo', to: '/cuerpo', icon: <><path d="M4 18c2-6 14-6 16 0" /><circle cx="12" cy="8" r="3" /></> },
   { label: 'Actividad', to: '/actividad', icon: <path d="M3 12h4l3-7 4 14 3-7h4" /> },
-  { label: 'Entrenos', icon: <path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12" /> },
+  { label: 'Entrenos', to: '/entrenos', icon: <path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12" /> },
   {
     label: 'Ajustes',
     to: '/ajustes',
@@ -44,9 +43,10 @@ function DesktopSidebar() {
               {SECTIONS.map((section) => (
                 <SidebarMenuItem key={section.label}>
                   <SidebarMenuButton
-                    {...linkOrDisabled(section)}
-                    isActive={section.to !== undefined && matchPath(section.to, pathname) !== null}
-                    className="h-11 gap-3 px-3 text-[15px] disabled:opacity-42 data-[active=true]:font-semibold [&>svg]:size-5"
+                    {...linkTo(section)}
+                    // A screen inside a section, as an exercise in Entrenos, also marks it.
+                    isActive={matchPath({ path: section.to, end: section.to === '/' }, pathname) !== null}
+                    className="h-11 gap-3 px-3 text-[15px] data-[active=true]:font-semibold [&>svg]:size-5"
                   />
                 </SidebarMenuItem>
               ))}
@@ -75,10 +75,10 @@ function BottomBar() {
         {SECTIONS.map((section) => (
           <li key={section.label} className="min-w-11 flex-1">
             <Button
-              {...linkOrDisabled(section)}
+              {...linkTo(section)}
               variant="ghost"
               className={cn(
-                'w-full flex-col gap-1 px-0 text-[11px] leading-3.5 font-normal text-muted-foreground disabled:opacity-42',
+                'w-full flex-col gap-1 px-0 text-[11px] leading-3.5 font-normal text-muted-foreground',
                 'aria-[current=page]:font-semibold aria-[current=page]:text-link has-[>svg]:px-0',
               )}
             />
@@ -89,18 +89,18 @@ function BottomBar() {
   );
 }
 
-/** What both layouts give their button: a link around the section, or a disabled button when there is no address. */
-function linkOrDisabled({ label, icon, to }: Section) {
-  const content = (
-    <>
-      {/* The size of the bar; the sidebar sets its own. */}
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" className="size-5.5">
-        {icon}
-      </svg>
-      {label}
-    </>
-  );
-  return to === undefined
-    ? { disabled: true, children: content }
-    : { asChild: true, children: <NavLink to={to} viewTransition>{content}</NavLink> };
+/** What both layouts give their button: a link around the icon and the name of the section. */
+function linkTo({ label, icon, to }: Section) {
+  return {
+    asChild: true,
+    children: (
+      <NavLink to={to} viewTransition>
+        {/* The size of the bar; the sidebar sets its own. */}
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" className="size-5.5">
+          {icon}
+        </svg>
+        {label}
+      </NavLink>
+    ),
+  };
 }

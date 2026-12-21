@@ -30,24 +30,27 @@ describe.each([
 
   it.each([
     ['/', 'Inicio', 'Ajustes'],
-    ['/actividad', 'Actividad', 'Inicio'],
-    ['/ajustes', 'Ajustes', 'Actividad'],
+    ['/cuerpo', 'Cuerpo', 'Inicio'],
+    ['/actividad', 'Actividad', 'Cuerpo'],
+    ['/entrenos', 'Entrenos', 'Actividad'],
+    ['/entrenos?sesion=A', 'Entrenos', 'Actividad'],
+    ['/entrenos/ejercicios/T-1?sesion=A', 'Entrenos', 'Inicio'],
+    ['/ajustes', 'Ajustes', 'Entrenos'],
   ])('at %s marks only %s as the current page', (path, current, other) => {
     const nav = openAt(path);
     expect(nav.getByRole('link', { name: current })).toHaveAttribute('aria-current', 'page');
     expect(nav.getByRole('link', { name: other })).not.toHaveAttribute('aria-current');
   });
 
-  it.each(['Cuerpo', 'Entrenos'])('says %s is unavailable and does not link to it', (name) => {
-    const nav = openAt('/');
-    expect(nav.getByRole('button', { name })).toBeDisabled();
-    expect(nav.queryByRole('link', { name })).not.toBeInTheDocument();
+  it('looks marked also inside one of its screens', () => {
+    const marked = openAt('/entrenos/ejercicios/T-1').getAllByRole('link').filter((link) => link.matches('[data-active=true], [aria-current=page]'));
+    expect(marked.map((link) => [link.textContent, link.dataset.active])).toEqual([['Entrenos', wide ? 'true' : undefined]]);
   });
 
-  it('only the available sections take the keyboard focus', async () => {
+  it('every section takes the keyboard focus', async () => {
     const nav = openAt('/');
     await userEvent.tab();
-    for (const name of ['Inicio', 'Actividad', 'Ajustes']) {
+    for (const name of ['Inicio', 'Cuerpo', 'Actividad', 'Entrenos', 'Ajustes']) {
       expect(nav.getByRole('link', { name })).toHaveFocus();
       await userEvent.tab();
     }

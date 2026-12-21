@@ -1,0 +1,115 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import { makeSeries } from '@/test/home';
+import { WeeklyLine } from './WeeklyLine';
+
+const falling = [81.7, 81.6, 81.5, 81.2, 81.3, 81, 80.9, 81, 80.6, 80.5, 80.6, 80.2, 80.1];
+const rising = falling.map((value, week) => (week > 10 ? value + 2.4 : value));
+const withoutWeeks = (...weeks: number[]) => falling.map((value, week) => (weeks.includes(week) ? null : value));
+
+function draw(
+  values: (number | null)[],
+  { low = [], ...props }: Partial<ComponentProps<typeof WeeklyLine>> & { low?: number[] } = {},
+) {
+  const { container } = render(<WeeklyLine name="Peso" unit="kg" readings="pesajes" series={makeSeries(values, low)} {...props} />);
+  return {
+    container,
+    description: screen.getByRole('img').getAttribute('aria-label'),
+    pieces: container.querySelector('.recharts-line-curve')?.getAttribute('d')?.match(/M/g)?.length,
+    hatched: container.querySelectorAll('.recharts-reference-area').length,
+  };
+}
+
+describe('WeeklyLine', () => {
+  it('draws the weeks with their scale and names one of every four', () => {
+    const { description, pieces, hatched } = draw(falling);
+    expect(pieces).toBe(1);
+    expect(hatched).toBe(0);
+    for (const text of ['80', '81', '82', '20 oct', '17 nov', '15 dic', '12 ene']) expect(screen.getByText(text)).toBeInTheDocument();
+    expect(description).toBe('Peso por semana, del 20 de octubre al 18 de enero. De 81.7 kg a 80.1 kg.');
+  });
+
+  it('breaks the line at the weeks without data, hatches them and says their dates', () => {
+    const { description, pieces, hatched } = draw(withoutWeeks(5, 6));
+    expect(pieces).toBe(2);
+    expect(hatched).toBe(1);
+    expect(screen.getByText('Sin pesajes')).toBeInTheDocument();
+    expect(description).toMatch(/Sin pesajes: 24 de noviembre al 7 de diciembre\.$/);
+  });
+
+  it('names two gaps next to each other once, so the names do not touch', () => {
+    const { hatched } = draw(withoutWeeks(5, 7));
+    expect(hatched).toBe(2);
+    expect(screen.getAllByText('Sin pesajes')).toHaveLength(1);
+    expect(screen.getByTestId('alone')).toBeInTheDocument();
+  });
+
+  it('marks a week with few readings with a hollow dot, also the last one', () => {
+    const { description } = draw(falling, { low: [9, 12] });
+    expect(screen.getByTestId('low-confidence')).toHaveClass('fill-card', 'stroke-series');
+    expect(screen.getByTestId('last')).toHaveClass('fill-card', 'stroke-series');
+    expect(description).toMatch(/Semanas con menos de 3 pesajes: 22 al 28 de diciembre, 12 al 18 de enero\.$/);
+  });
+
+  it('draws the limit and the usual range', () => {
+    const { container, description, hatched } = draw(falling, { limit: 82.25, band: { low: 80.6, high: 81.3 } });
+    expect(screen.getByText('Límite 82.25 kg')).toBeInTheDocument();
+    expect(screen.getByText('Donde sueles estar')).toBeInTheDocument();
+    expect(container.querySelectorAll('.recharts-reference-line line[stroke-dasharray]')).toHaveLength(1);
+    expect(hatched).toBe(1);
+    expect(description).toMatch(/Límite: 82.25 kg\. Donde sueles estar: de 80.6 kg a 81.3 kg\.$/);
+    expect(screen.queryByText(/arriba del límite/)).not.toBeInTheDocument();
+  });
+
+  it('without them says nothing about them', () => {
+    const { container, description } = draw(falling, { limit: null, band: null });
+    expect(container.querySelector('line[stroke-dasharray]')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Límite|Donde sueles estar/)).not.toBeInTheDocument();
+    expect(description).not.toMatch(/ímite|sueles/);
+  });
+
+  // The line with its halo is 6 px thick.
+  it.each([[80, 80], [80, 80.1]])('a usual range from %d to %d can be seen behind the line', (low, high) => {
+    const { container } = draw(Array(13).fill(80), { band: { low, high } });
+    expect(Number(container.querySelector('.recharts-reference-area path')?.getAttribute('height'))).toBeCloseTo(12);
+  });
+
+  it('says how far above the limit the last week is', () => {
+    const { description } = draw(rising, { limit: 82 });
+    expect(screen.getByText('0.5 kg arriba del límite')).toBeInTheDocument();
+    expect(description).toMatch(/Límite: 82 kg, 0.5 kg arriba del límite/);
+  });
+
+  it('on the limit is not above it', () => {
+    draw(Array(13).fill(82), { limit: 82 });
+    expect(screen.queryByText(/arriba del límite/)).not.toBeInTheDocument();
+  });
+
+  it('writes a percentage with its own words', () => {
+    const { description } = draw([21.4, 21.3, null, null, 20.8], { name: 'Grasa', unit: '%', readings: 'mediciones' });
+    expect(screen.getByText('21 %')).toBeInTheDocument();
+    expect(screen.getByText('Sin mediciones')).toBeInTheDocument();
+    expect(description).toMatch(/De 21.4 % a 20.8 %\. Sin mediciones: 3 al 16 de noviembre\.$/);
+  });
+
+  it('reads a week with the keyboard', () => {
+    const { container } = draw(withoutWeeks(1), { low: [2] });
+    const chart = screen.getByRole('img');
+    const label = () => container.querySelector('.recharts-tooltip-wrapper');
+    act(() => chart.focus());
+    expect(label()).toHaveTextContent('20 al 26 de octubre81.7 kg');
+    fireEvent.keyDown(chart, { key: 'ArrowRight' });
+    expect(label()).toHaveTextContent('27 de octubre al 2 de noviembreSin pesajes');
+    fireEvent.keyDown(chart, { key: 'ArrowRight' });
+    expect(label()).toHaveTextContent('3 al 9 de noviembre81.5 kgSemana con menos de 3 pesajes');
+  });
+
+  it('moves only when asked to, and only if motion is welcome', () => {
+    const moving = (animate: boolean) =>
+      draw(rising, { limit: 82, animate }).container.querySelectorAll('[class*="motion-safe:animate-"]').length;
+    // What uncovers the line, the last dot and the text about the limit.
+    expect(moving(true)).toBe(3);
+    document.body.replaceChildren();
+    expect(moving(false)).toBe(0);
+  });
+});

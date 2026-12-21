@@ -1,15 +1,13 @@
 import { useId } from 'react';
 import { cn } from 'cn';
-import {
-  Bar, ComposedChart, Curve, DefaultZIndexes, Line, ReferenceArea, ReferenceLine, XAxis, YAxis, ZIndexLayer,
-  type CurveProps,
-} from 'recharts';
+import { Bar, ComposedChart, DefaultZIndexes, Line, ReferenceArea, ReferenceLine, XAxis, YAxis, ZIndexLayer } from 'recharts';
 import type { Activity } from '@/api/activity';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { formatDay, formatRange, formatShortDay } from '@/dates';
 import { countScale, endLabelY, goalScale, placeBars } from './bars-geometry';
 import { HatchPattern } from './HatchPattern';
 import { gapsOf } from './horizon-geometry';
+import { chartClass, haloClass, lineShape, lineStyle, Reading } from './line-parts';
 import { useSize } from './use-size';
 
 type PlacedBar = ReturnType<typeof placeBars<Activity['stepsBars'][number]>>[number] & { average: number | null };
@@ -131,7 +129,7 @@ export function BarsWithAverage({
         x={end}
         y={endLabelY([...marks, y(data[last].average!) - 3], lines)}
         textAnchor="end"
-        className={cn('fill-link stroke-card stroke-4 [paint-order:stroke]', animate && 'motion-safe:animate-appear')}
+        className={cn('fill-link', haloClass, animate && 'motion-safe:animate-appear')}
       >
         {lineLabel}
       </text>
@@ -143,13 +141,7 @@ export function BarsWithAverage({
       <ChartContainer
         config={config}
         initialDimension={{ width, height }}
-        // Recharts makes its layers focusable, so a tap would outline them. Only the chart itself takes the focus.
-        // The last dot is wider than its bar, so it needs a little of the padding of the card.
-        className={cn(
-          'absolute inset-0 aspect-auto [&_.recharts-surface]:overflow-visible [&_g]:outline-hidden',
-          // The guide of shadcn has the color of the borders, which is lost over the bars.
-          '[&_.recharts-curve.recharts-tooltip-cursor]:stroke-muted-foreground',
-        )}
+        className={chartClass}
       >
         <ComposedChart
           data={data}
@@ -202,23 +194,12 @@ export function BarsWithAverage({
           {goal !== undefined && <ReferenceLine y={goal} stroke="var(--muted-foreground)" />}
           {lineLabel && (
             <Line
+              {...lineStyle}
               dataKey="average"
-              type="linear"
               tooltipType="none"
               stroke="var(--color-value)"
-              strokeWidth={2.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              dot={false}
               activeDot={{ r: 4, className: 'fill-series stroke-card', strokeWidth: 2 }}
-              isAnimationActive={false}
-              shape={(curve: CurveProps) => (
-                // Line sets its own clipPath, so ours goes on a group. The wider curve separates the line from the bars.
-                <g clipPath={animate ? `url(#${id}draw)` : undefined}>
-                  <Curve {...curve} className="" stroke="var(--card)" strokeWidth={6} />
-                  <Curve {...curve} />
-                </g>
-              )}
+              shape={lineShape(animate ? `${id}draw` : undefined)}
             />
           )}
           {lineLabel && <ZIndexLayer zIndex={DefaultZIndexes.scatter}>{data.map(dot)}</ZIndexLayer>}
@@ -249,16 +230,6 @@ export function BarsWithAverage({
           </ZIndexLayer>
         </ComposedChart>
       </ChartContainer>
-    </div>
-  );
-}
-
-/** One figure of the bar that is being read. */
-function Reading({ name, text }: { name: string; text: string | null }) {
-  return (
-    <div className="flex justify-between gap-3">
-      <dt className="text-muted-foreground">{name}</dt>
-      <dd className="font-medium tabular-nums">{text ?? 'Sin datos'}</dd>
     </div>
   );
 }

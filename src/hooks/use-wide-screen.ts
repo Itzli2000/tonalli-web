@@ -9,5 +9,8 @@ function subscribe(onChange: () => void) {
   return () => query.removeEventListener('change', onChange);
 }
 
+/** Whether two cards with charts go side by side: Tailwind's xl. Read once, for what moves on arrival. */
+export const fitsTwoCharts = () => window.matchMedia?.('(min-width: 80rem)').matches ?? false;
+
 /** Whether the screen is at least as wide as Tailwind's lg. */
 export const useWideScreen = () => useSyncExternalStore(subscribe, () => window.matchMedia(LG).matches);
