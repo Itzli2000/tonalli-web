@@ -1,4 +1,27 @@
 import type { Home } from '@/api/home';
+import { addDays } from '@/dates';
+
+/** Twelve weeks from Monday 2025-10-20 with these values, and the gaps the API would name. */
+export function makeSeries(values: (number | null)[], lowConfidence: number[] = []): Home['weightSeries'] {
+  const monday = (week: number) => addDays('2025-10-20', week * 7);
+  const gaps: Home['weightSeries']['gaps'] = [];
+  for (let from = 0; from < values.length; from++) {
+    if (values[from] !== null) continue;
+    let to = from;
+    while (values[to + 1] === null) to++;
+    const weeks = to - from + 1;
+    gaps.push({
+      from: monday(from), to: addDays(monday(to), 6), kind: 'no_weigh_ins',
+      label: `Sin pesajes, ${weeks} ${weeks === 1 ? 'semana' : 'semanas'}`,
+    });
+    from = to;
+  }
+  return {
+    range: { from: monday(0), to: addDays(monday(values.length - 1), 6) },
+    points: values.map((value, i) => ({ date: monday(i), value, lowConfidence: lowConfidence.includes(i) })),
+    gaps,
+  };
+}
 
 /** A made-up answer of GET /home: Thursday 2026-01-15 seen from the 16th. */
 export function makeHome(changes: Partial<Omit<Home, 'indicators'>> & { indicators?: Partial<Home['indicators']> } = {}): Home {
@@ -22,8 +45,8 @@ export function makeHome(changes: Partial<Omit<Home, 'indicators'>> & { indicato
     },
     marginToLimitKg: 1.8,
     weightLimitKg: 82,
-    weightSeries: { range: { from: '2025-10-20', to: '2026-01-11' }, points: [], gaps: [] },
-    usualRange: null,
+    weightSeries: makeSeries([81.1, 81, 80.9, 80.8, 80.7, 80.6, 80.6, 80.5, 80.4, 80.3, 80.3, 80.2]),
+    usualRange: { low: 80.2, high: 81.1 },
     summary: 'Bajaste 0.4 kg en cuatro semanas.',
     weightAlert: null,
     staleSources: [],
@@ -46,5 +69,7 @@ export const emptyHome = makeHome({
   },
   marginToLimitKg: null,
   weightLimitKg: null,
+  weightSeries: makeSeries(Array<null>(12).fill(null)),
+  usualRange: null,
   summary: 'Aún no hay datos suficientes para un resumen.',
 });

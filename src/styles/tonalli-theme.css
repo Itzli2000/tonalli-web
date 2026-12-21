@@ -33,6 +33,7 @@
   --link: var(--color-primary-light-text);
   --limit: var(--color-accent-light-text);
   --series: #0077c2; /* chart series and meters, from the validated palette */
+  --glow: #bcdcf7; /* derived: the light under the horizon */
   --warning-surface: #fbefc9; /* derived */
   --warning-foreground: var(--color-warning-light-text);
 }
@@ -60,6 +61,7 @@
   --link: var(--color-primary-dark-text);
   --limit: var(--color-accent-dark-text);
   --series: #2b99e7;
+  --glow: #1b3552; /* derived */
   --warning-surface: #3a3220; /* derived */
   --warning-foreground: var(--color-warning-dark-text);
 }
