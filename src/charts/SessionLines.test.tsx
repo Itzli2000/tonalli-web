@@ -3,7 +3,7 @@ import { makeProgress } from '@/test/exercise';
 import { SessionLines } from './SessionLines';
 
 function draw(options: Parameters<typeof makeProgress>[0] = {}, animate = false) {
-  const { container } = render(<SessionLines sessions={makeProgress(options).sessions} animate={animate} />);
+  const { container } = render(<SessionLines points={makeProgress(options).points} today="2025-12-31" animate={animate} />);
   const pieces = (line: string) => container.querySelector(`.${line} .recharts-line-curve`)?.getAttribute('d')?.match(/M/g)?.length;
   return {
     container,
@@ -83,9 +83,9 @@ describe('SessionLines', () => {
   });
 
   it('spaces the sessions by order, not by date', () => {
-    const sessions = makeProgress({ oneRepMax: [50, 51, 52], recordsAt: [0, 1] }).sessions;
-    sessions[1].day = '2025-10-21';
-    render(<SessionLines sessions={sessions} />);
+    const { points } = makeProgress({ oneRepMax: [50, 51, 52], recordsAt: [0, 1] });
+    points[1].from = points[1].to = '2025-10-21';
+    render(<SessionLines points={points} today="2025-12-31" />);
     const [first, second] = screen.getAllByTestId('record').map((dot) => Number(dot.getAttribute('cx')));
     expect(second - first).toBeCloseTo(place('last-one-rep-max').x - second);
   });
@@ -109,4 +109,37 @@ describe('SessionLines', () => {
     document.body.replaceChildren();
     expect(moving(false)).toBe(0);
   });
+
+  describe('by month', () => {
+    const month = (from: string, to: string, oneRepMaxKg: number | null, isRecord = false) => ({
+      unit: 'month' as const, from, to, oneRepMaxKg, heaviestKg: oneRepMaxKg && oneRepMaxKg - 10, volumeKg: 1000, isRecord,
+    });
+    const points = [
+      month('2025-06-10', '2025-06-30', 50),
+      month('2025-07-01', '2025-07-31', 52, true),
+      month('2025-09-01', '2025-09-30', 53),
+      month('2025-10-01', '2025-10-20', 55, true),
+    ];
+
+    it('a month without sessions breaks the lines', () => {
+      const { container } = render(<SessionLines points={points} today="2025-10-20" />);
+      expect(container.querySelector('.one-rep-max .recharts-line-curve')?.getAttribute('d')?.match(/M/g)).toHaveLength(2);
+    });
+
+    it('marks a month with a record as a session with one, and says its month', () => {
+      render(<SessionLines points={points} today="2025-10-20" />);
+      expect(screen.getAllByTestId('record')).toHaveLength(1);
+      expect(screen.getByRole('img')).toHaveAccessibleName(
+        'Progresión en 4 meses, de junio a octubre. 1RM estimado: de 50 kg a 55 kg. Peso más alto: de 40 kg a 45 kg. Récords: julio, octubre.',
+      );
+    });
+
+    it('reads a month by its name', () => {
+      const { container } = render(<SessionLines points={points} today="2025-10-20" />);
+      const chart = screen.getByRole('img');
+      act(() => chart.focus());
+      expect(container.querySelector('.recharts-tooltip-wrapper')).toHaveTextContent(/^junio1RM estimado50 kg/);
+    });
+  });
 });
+

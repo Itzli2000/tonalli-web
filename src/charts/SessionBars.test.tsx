@@ -4,8 +4,8 @@ import { SessionBars } from './SessionBars';
 import { CHARACTER } from './weekly-line-geometry';
 
 function draw(volume: (number | null)[], { every = 7, animate = false } = {}) {
-  const { sessions } = makeProgress({ oneRepMax: volume.map(() => 50), volume, recordsAt: [], every });
-  const { container } = render(<SessionBars sessions={sessions} animate={animate} />);
+  const { points } = makeProgress({ oneRepMax: volume.map(() => 50), volume, recordsAt: [], every });
+  const { container } = render(<SessionBars points={points} today="2025-12-31" animate={animate} />);
   const bars = [...container.querySelectorAll('[data-testid=bar]')].map((bar) => {
     const [x, width, height] = ['x', 'width', 'height'].map((name) => Number(bar.getAttribute(name)));
     return { x, end: x + width, width, height, classes: bar.classList };
