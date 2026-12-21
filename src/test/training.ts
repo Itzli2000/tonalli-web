@@ -32,6 +32,11 @@ export function makeTraining({
     months: makeMonths(counts),
     muscles: groups && { weeks, groups: groups.map(([group, setsPerWeek]) => ({ group, setsPerWeek })) },
     hevy: { connected: true, lastRunAt: '2026-01-15T16:00:00.000Z', failing: false, ...hevy },
+    // The 13 whole weeks up to asOf.
+    period: { key: '90d', range: { from: '2025-10-13', to: '2026-01-11' }, firstDay: '2025-06-02' },
+    comparison: null,
+    workoutsComparison: null,
+    setsComparison: null,
   };
 }
 
