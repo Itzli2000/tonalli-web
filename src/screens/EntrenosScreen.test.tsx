@@ -2,14 +2,16 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Training } from '@/api/training';
-import { mockFetch } from '../test/mock-fetch';
+import { mockRoutes } from '../test/mock-fetch';
 import { emptyTraining, makeTraining, noMonths } from '../test/training';
 import { mockWideScreen } from '../test/wide-screen';
+import { hevyRow, makePage } from '../test/workouts';
 import { EntrenosScreen } from './EntrenosScreen';
 
 const open = () => render(<MemoryRouter><EntrenosScreen /></MemoryRouter>);
-async function show(training: Training) {
-  const fetchMock = mockFetch({ status: 200, body: training });
+const ok = (body: unknown) => ({ status: 200, body });
+async function show(training: Training, page = makePage([hevyRow('A')])) {
+  const fetchMock = mockRoutes({ '/training': ok(training), '/workouts': ok(page) });
   const view = open();
   await screen.findByRole('heading', { level: 2, name: 'Entrenos por mes' });
   return { fetchMock, ...view };
@@ -24,7 +26,9 @@ describe('EntrenosScreen', () => {
 
   it('asks the API with the session cookie', async () => {
     const { fetchMock } = await show(makeTraining());
-    expect(fetchMock).toHaveBeenCalledWith('/training', expect.objectContaining({ credentials: 'include' }));
+    for (const url of ['/training', '/workouts']) {
+      expect(fetchMock).toHaveBeenCalledWith(url, expect.objectContaining({ credentials: 'include' }));
+    }
     expect(screen.getByRole('heading', { level: 1, name: 'Entrenos' })).toBeInTheDocument();
   });
 
@@ -44,11 +48,33 @@ describe('EntrenosScreen', () => {
   });
 
   it('without any data shows one message, with a link to Ajustes', async () => {
-    mockFetch({ status: 200, body: emptyTraining });
+    mockRoutes({ '/training': ok(emptyTraining), '/workouts': ok(makePage([])) });
     open();
     expect(await screen.findByText('Aún no hay datos')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ir a Ajustes' })).toHaveAttribute('href', '/ajustes');
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+  });
+
+  it('with only a session of today shows it, because months and muscles end yesterday', async () => {
+    await show(emptyTraining);
+    expect(within(card('Sesiones')).getByText('Sesión A')).toBeInTheDocument();
+    expect(screen.queryByText('Aún no hay datos')).not.toBeInTheDocument();
+  });
+
+  it('"Ver más" adds the next page after the first one', async () => {
+    const training = ok(makeTraining());
+    mockRoutes({
+      '/training': training,
+      '/workouts': ok(makePage([hevyRow('A')], 'A')),
+      '/workouts?after=A': ok(makePage([hevyRow('B')], 'B')),
+      '/workouts?after=B': ok(makePage([hevyRow('C')])),
+    });
+    open();
+    for (const name of ['Sesión B', 'Sesión C']) {
+      await userEvent.click(await screen.findByRole('button', { name: 'Ver más' }));
+      expect(await screen.findByText(name)).toBeInTheDocument();
+    }
+    expect(within(card('Sesiones')).getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('while it loads says so, under the title', () => {
@@ -58,8 +84,9 @@ describe('EntrenosScreen', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Cargando tus entrenos…');
   });
 
-  it('if it fails offers to try again', async () => {
-    mockFetch({ status: 500, body: { error: 'INTERNAL' } }, { status: 200, body: makeTraining() });
+  it.each(['/training', '/workouts'])('if %s fails offers to try again', async (url) => {
+    const answers = { '/training': ok(makeTraining()), '/workouts': ok(makePage([])) };
+    mockRoutes({ ...answers, [url]: [{ status: 500, body: { error: 'INTERNAL' } }, answers[url as keyof typeof answers]] });
     open();
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron cargar tus entrenos');
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));

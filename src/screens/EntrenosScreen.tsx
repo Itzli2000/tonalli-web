@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { getTraining, type Training } from '@/api/training';
+import { getWorkouts, type WorkoutPage } from '@/api/workouts';
 import { useFirstTime } from '@/charts/first-time';
 import { MonthlyCounts } from '@/charts/MonthlyCounts';
 import { MuscleSetsCard } from '@/components/MuscleSetsCard';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { SessionsCard } from '@/components/SessionsCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
@@ -12,22 +14,30 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { formatMonth } from '@/dates';
 import { useWideScreen } from '@/hooks/use-wide-screen';
 
-type State = { kind: 'loading' } | { kind: 'unavailable' } | { kind: 'ready'; training: Training };
+interface Data {
+  training: Training;
+  /** Every page loaded so far, as one. */
+  sessions: WorkoutPage;
+}
+type State = { kind: 'loading' } | { kind: 'unavailable' } | ({ kind: 'ready' } & Data);
 
 /** One column, or two from lg. min-w-0 lets a long name wrap instead of widening its card. */
 const cardsClass = 'grid gap-4 *:min-w-0 lg:grid-cols-2 lg:gap-5 lg:px-2';
 
 const hasMonths = ({ months }: Training) => months.some(({ total }) => total !== null);
 
-/** Entrenos: workouts of the last 6 months and sets per muscle group. */
+/** Months and muscles end yesterday, so a first session of today is only in the list. */
+const hasAnyData = ({ training, sessions }: Data) => hasMonths(training) || training.muscles !== null || sessions.items.length > 0;
+
+/** Entrenos: workouts of the last 6 months, sets per muscle group and every session. */
 export function EntrenosScreen() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
-    getTraining()
-      .then((training) => active && setState({ kind: 'ready', training }))
+    Promise.all([getTraining(), getWorkouts()])
+      .then(([training, sessions]) => active && setState({ kind: 'ready', training, sessions }))
       .catch(() => active && setState({ kind: 'unavailable' }));
     return () => {
       active = false;
@@ -37,6 +47,10 @@ export function EntrenosScreen() {
   function retry() {
     setState({ kind: 'loading' });
     setAttempt((n) => n + 1);
+  }
+
+  function addSessions({ items, nextAfter }: WorkoutPage) {
+    setState((now) => (now.kind === 'ready' ? { ...now, sessions: { items: [...now.sessions.items, ...items], nextAfter } } : now));
   }
 
   return (
@@ -56,8 +70,7 @@ export function EntrenosScreen() {
           </EmptyContent>
         </Empty>
       )}
-      {state.kind === 'ready' &&
-        (hasMonths(state.training) || state.training.muscles ? <Report training={state.training} /> : <NoData />)}
+      {state.kind === 'ready' && (hasAnyData(state) ? <Report {...state} onMore={addSessions} /> : <NoData />)}
     </>
   );
 }
@@ -78,15 +91,18 @@ function NoData() {
   );
 }
 
-function Report({ training }: { training: Training }) {
+function Report({ training, sessions, onMore }: Data & { onMore: (next: WorkoutPage) => void }) {
   const animate = useFirstTime('entrenos');
-  // In one column only the first card is on the screen on arrival; the other is already drawn.
+  // In one column only the first card is on the screen on arrival; the others are already drawn.
   const wide = useWideScreen();
   const [inOneRow] = useState(wide);
   return (
     <div className={cardsClass}>
       <MonthsCard training={training} animate={animate} />
       <MuscleSetsCard muscles={training.muscles} animate={animate && inOneRow} />
+      <div className="lg:col-span-2">
+        <SessionsCard sessions={sessions} onMore={onMore} />
+      </div>
     </div>
   );
 }
@@ -135,6 +151,10 @@ function Loading() {
             </CardContent>
           </Card>
         ))}
+        <Card className="lg:col-span-2">
+          <Skeleton className="h-5 w-24" />
+          <Skeleton className="h-80" />
+        </Card>
       </div>
     </div>
   );
