@@ -18,7 +18,7 @@ interface Section {
 const SECTIONS: Section[] = [
   { label: 'Inicio', to: '/', icon: <><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></> },
   { label: 'Cuerpo', icon: <><path d="M4 18c2-6 14-6 16 0" /><circle cx="12" cy="8" r="3" /></> },
-  { label: 'Actividad', icon: <path d="M3 12h4l3-7 4 14 3-7h4" /> },
+  { label: 'Actividad', to: '/actividad', icon: <path d="M3 12h4l3-7 4 14 3-7h4" /> },
   { label: 'Entrenos', icon: <path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12" /> },
   {
     label: 'Ajustes',

@@ -5,6 +5,9 @@ import { hoursSteps } from '@/charts/bars-geometry';
 import { BarsWithAverage } from '@/charts/BarsWithAverage';
 import { useFirstTime } from '@/charts/first-time';
 import { HatchPattern } from '@/charts/HatchPattern';
+import { FitnessCard } from '@/components/FitnessCard';
+import { hasDayData } from '@/last-days';
+import { LastDaysCard } from '@/components/LastDaysCard';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,10 +22,21 @@ type Bars = Activity['stepsBars'];
 
 const hasData = (bars: Bars) => bars.some(({ value }) => value !== null);
 
+/** Whether there is anything to show, in any card. The monthly sleep is in no card. */
+function hasAnyData({ activeKcalBars, stepsBars, sleepBars, fitnessMonthly, last14 }: Activity): boolean {
+  return (
+    [activeKcalBars, stepsBars, sleepBars].some(hasData) ||
+    fitnessMonthly.some(({ vo2max, restingHr, hrvSdnn }) => (vo2max ?? restingHr ?? hrvSdnn) !== null) ||
+    last14.some(hasDayData)
+  );
+}
+
 /** One column, or three from xl: with less, the figure and the title of a card do not fit in a line. */
 const cardsClass = 'grid gap-4 lg:px-2 xl:grid-cols-3 xl:gap-5';
+/** A card that takes the whole row. Without min-w-0 the table would widen the page instead of scrolling. */
+const rowClass = 'min-w-0 xl:col-span-3';
 
-/** Actividad: energy, steps and sleep of the last 90 days. */
+/** Actividad: energy, steps and sleep of the last 90 days, fitness by month and the last 14 days. */
 export function ActividadScreen() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -58,8 +72,7 @@ export function ActividadScreen() {
       </>
     );
   }
-  const { activeKcalBars, stepsBars, sleepBars } = state.activity;
-  return [activeKcalBars, stepsBars, sleepBars].some(hasData) ? <Report activity={state.activity} /> : <NoData />;
+  return hasAnyData(state.activity) ? <Report activity={state.activity} /> : <NoData />;
 }
 
 /** The title and the lines that are about every card. */
@@ -175,6 +188,8 @@ function Report({ activity }: { activity: Activity }) {
             ownGaps(sleep.gaps, 'Sin datos de sueño', 'noches'),
           ]}
         />
+        <FitnessCard months={activity.fitnessMonthly} className={rowClass} />
+        <LastDaysCard days={activity.last14} className={rowClass} />
       </div>
     </>
   );
@@ -260,6 +275,14 @@ function Loading() {
               </CardContent>
             </Card>
           ))}
+          <Card className={rowClass}>
+            <Skeleton className="h-5 w-48" />
+            <Skeleton className="h-117 xl:h-38" />
+          </Card>
+          <Card className={rowClass}>
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-140" />
+          </Card>
         </div>
       </div>
     </>

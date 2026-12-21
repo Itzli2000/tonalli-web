@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Activity } from '@/api/activity';
-import { days, emptyActivity, makeActivity, without } from '../test/activity';
+import { days, emptyActivity, makeActivity, noMonths, without } from '../test/activity';
 import { mockFetch } from '../test/mock-fetch';
 import { mockWideScreen } from '../test/wide-screen';
 import { ActividadScreen } from './ActividadScreen';
@@ -65,7 +65,7 @@ describe('ActividadScreen', () => {
       activeKcal: without(days(600), ...watch), steps: without(steps, ...watch), sleep: without(days(420), ...watch, [84, 84]),
     }));
     expect(screen.getByText('Sin datos del reloj: 8 al 14 nov y 5 ene')).toBeInTheDocument();
-    expect(screen.getAllByText(/Sin datos del reloj/)).toHaveLength(1);
+    expect(screen.getAllByText(/Sin datos del reloj:/)).toHaveLength(1);
     expect(card('Sueño')).toHaveTextContent('Sin datos de sueño: 10 ene.');
     expect(card('Pasos')).not.toHaveTextContent('Sin datos');
   });
@@ -73,7 +73,7 @@ describe('ActividadScreen', () => {
   // Steps can come from the phone on a day without the watch.
   it('a day with steps and without calories is a gap of its card only', async () => {
     await show(makeActivity({ activeKcal: without(days(600), [79, 79]), steps }));
-    expect(screen.queryByText(/Sin datos del reloj/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sin datos del reloj:/)).not.toBeInTheDocument();
     expect(card('Gasto diario')).toHaveTextContent('Sin datos de calorías activas: 5 ene.');
   });
 
@@ -107,10 +107,38 @@ describe('ActividadScreen', () => {
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
   });
 
-  it('while it loads says so', () => {
+  // The watch can send only its monthly figures, and the phone only its steps.
+  it.each<[string, Activity]>([
+    ['a month of fitness', { ...emptyActivity, fitnessMonthly: makeActivity({ restingHr: noMonths, hrvSdnn: noMonths }).fitnessMonthly }],
+    ['a value of the last 14 days', {
+      ...emptyActivity, last14: emptyActivity.last14.map((row, i) => (i === 3 ? { ...row, exerciseMin: 0 } : row)),
+    }],
+  ])('with only %s shows the report', async (_, activity) => {
+    await show(activity);
+    expect(screen.queryByText('Aún no hay datos')).not.toBeInTheDocument();
+  });
+
+  it('the months of sleep, which are not shown, do not count as data', async () => {
+    mockFetch({
+      status: 200,
+      body: { ...emptyActivity, fitnessMonthly: emptyActivity.fitnessMonthly.map((month) => ({ ...month, sleepMin: 400 })) },
+    });
+    open();
+    expect(await screen.findByText('Aún no hay datos')).toBeInTheDocument();
+  });
+
+  it('shows the fitness and the last days after the daily cards', async () => {
+    await show(makeActivity());
+    expect(screen.getAllByRole('heading', { level: 2 }).map((title) => title.textContent)).toEqual([
+      'Gasto diario', 'Pasos', 'Sueño', 'Condición física por mes', 'Últimos 14 días',
+    ]);
+  });
+
+  it('while it loads says so, with the place of every card', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
     open();
     expect(screen.getByRole('status')).toHaveTextContent('Cargando tu actividad…');
+    expect(screen.getByRole('status').querySelectorAll('[data-slot=card]')).toHaveLength(5);
   });
 
   it('if it fails offers to try again', async () => {
@@ -134,6 +162,7 @@ describe('ActividadScreen', () => {
     const { unmount } = open();
     await screen.findByRole('heading', { level: 2, name: 'Pasos' });
     expect(['Gasto diario', 'Pasos', 'Sueño'].map(moving)).toEqual([true, true, true]);
+    expect(['Condición física por mes', 'Últimos 14 días'].map(moving)).toEqual([false, false]);
     unmount();
     open();
     await screen.findByRole('heading', { level: 2, name: 'Pasos' });

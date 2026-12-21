@@ -6,6 +6,9 @@ const DAY_MS = 86_400_000;
 const dayMonth = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const shortDayMonth = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
+const monthName = new Intl.DateTimeFormat('es-MX', { month: 'long', timeZone: 'UTC' });
+const shortMonthName = new Intl.DateTimeFormat('es-MX', { month: 'short', timeZone: 'UTC' });
+
 export function addDays(day: string, count: number): string {
   return new Date(Date.parse(day) + count * DAY_MS).toISOString().slice(0, 10);
 }
@@ -23,6 +26,17 @@ export function formatDay(day: string): string {
 /** "12 ene", for the charts and their notes. */
 export function formatShortDay(day: string): string {
   return shortDayMonth.format(new Date(day)).replace('.', '');
+}
+
+/** "enero" for "2026-01", or "enero de 2026" with its year. */
+export function formatMonth(month: string, withYear = false): string {
+  const name = monthName.format(new Date(month));
+  return withYear ? `${name} de ${month.slice(0, 4)}` : name;
+}
+
+/** "ene", for the charts. */
+export function formatShortMonth(month: string): string {
+  return shortMonthName.format(new Date(month)).replace('.', '');
 }
 
 /** "8 al 14 de diciembre", or "29 de diciembre al 4 de enero" when the month changes. */

@@ -30,14 +30,15 @@ describe.each([
 
   it.each([
     ['/', 'Inicio', 'Ajustes'],
-    ['/ajustes', 'Ajustes', 'Inicio'],
+    ['/actividad', 'Actividad', 'Inicio'],
+    ['/ajustes', 'Ajustes', 'Actividad'],
   ])('at %s marks only %s as the current page', (path, current, other) => {
     const nav = openAt(path);
     expect(nav.getByRole('link', { name: current })).toHaveAttribute('aria-current', 'page');
     expect(nav.getByRole('link', { name: other })).not.toHaveAttribute('aria-current');
   });
 
-  it.each(['Cuerpo', 'Actividad', 'Entrenos'])('says %s is unavailable and does not link to it', (name) => {
+  it.each(['Cuerpo', 'Entrenos'])('says %s is unavailable and does not link to it', (name) => {
     const nav = openAt('/');
     expect(nav.getByRole('button', { name })).toBeDisabled();
     expect(nav.queryByRole('link', { name })).not.toBeInTheDocument();
@@ -46,10 +47,10 @@ describe.each([
   it('only the available sections take the keyboard focus', async () => {
     const nav = openAt('/');
     await userEvent.tab();
-    expect(nav.getByRole('link', { name: 'Inicio' })).toHaveFocus();
-    await userEvent.tab();
-    expect(nav.getByRole('link', { name: 'Ajustes' })).toHaveFocus();
-    await userEvent.tab();
+    for (const name of ['Inicio', 'Actividad', 'Ajustes']) {
+      expect(nav.getByRole('link', { name })).toHaveFocus();
+      await userEvent.tab();
+    }
     expect(document.body).toHaveFocus();
   });
 
@@ -60,9 +61,9 @@ describe.each([
     });
     Object.assign(document, { startViewTransition });
     const nav = openAt('/');
-    await userEvent.click(nav.getByRole('link', { name: 'Ajustes' }));
+    await userEvent.click(nav.getByRole('link', { name: 'Actividad' }));
     expect(startViewTransition).toHaveBeenCalledTimes(1);
-    expect(await nav.findByRole('link', { name: 'Ajustes', current: 'page' })).toBeInTheDocument();
+    expect(await nav.findByRole('link', { name: 'Actividad', current: 'page' })).toBeInTheDocument();
   });
 
   it('changes section where view transitions do not exist', async () => {
