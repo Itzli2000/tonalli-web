@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 import { getHome, type Home } from '@/api/home';
-import { HorizonBand } from '@/charts/HorizonBand';
+import { Horizon } from '@/charts/Horizon';
 import { WeeklyWeightChart } from '@/charts/WeeklyWeightChart';
 import { IndicatorCard } from '@/components/IndicatorCard';
 import { StaleSourceBanner } from '@/components/StaleSourceBanner';
@@ -98,8 +98,9 @@ function Summary({ home }: { home: Home }) {
       {home.staleSources.map((source) => (
         <StaleSourceBanner key={source.source} source={source} />
       ))}
-      <div className="grid gap-4.5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8">
-        <div className="flex min-w-0 flex-col px-2 pt-3">
+      {/* On desktop the sentence goes next to the figure, and the horizon under both. */}
+      <div className="grid gap-x-8 px-2 pt-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="flex min-w-0 flex-col">
           <p
             data-testid="headline"
             className={cn(
@@ -122,20 +123,20 @@ function Summary({ home }: { home: Home }) {
               Pon tu límite de peso
             </Link>
           )}
-          {home.weightLimitKg !== null && home.marginToLimitKg !== null && (
-            <div className="-mx-6 mt-3.5 lg:mx-0">
-              <HorizonBand marginKg={home.marginToLimitKg} limitKg={home.weightLimitKg} />
-            </div>
-          )}
-          <p className="mt-3.5 leading-normal lg:text-[17px]">{home.summary}</p>
         </div>
-        <section aria-labelledby="weight-12w" className="flex min-w-0 flex-col gap-2.5 rounded-box bg-card p-3.5 lg:p-5.5">
-          <h2 id="weight-12w" className="text-[13px] text-muted-foreground lg:text-sm">
-            Peso, últimas 12 semanas
-          </h2>
-          <WeeklyWeightChart series={home.weightSeries} usualRange={home.usualRange} limitKg={home.weightLimitKg} />
-        </section>
+        {home.weightLimitKg !== null && home.marginToLimitKg !== null && (
+          <div className="mt-6 min-w-0 lg:col-span-2 lg:row-start-2">
+            <Horizon series={home.weightSeries} marginKg={home.marginToLimitKg} limitKg={home.weightLimitKg} />
+          </div>
+        )}
+        <p className="mt-2.5 leading-normal text-pretty lg:col-start-2 lg:row-start-1 lg:mt-0 lg:self-end lg:text-[17px]">{home.summary}</p>
       </div>
+      <section aria-labelledby="weight-12w" className="flex min-w-0 flex-col gap-2.5 rounded-box bg-card p-3.5 lg:p-5.5">
+        <h2 id="weight-12w" className="text-[13px] text-muted-foreground lg:text-sm">
+          Peso, últimas 12 semanas
+        </h2>
+        <WeeklyWeightChart series={home.weightSeries} usualRange={home.usualRange} limitKg={home.weightLimitKg} />
+      </section>
       <div className="grid auto-rows-fr grid-cols-2 gap-2 lg:mt-3 lg:gap-4 xl:grid-cols-5">
         <IndicatorCard
           label="Grasa"
@@ -184,7 +185,7 @@ function Loading() {
       <div aria-hidden="true" className="flex flex-col gap-3 px-2 pt-3">
         <div className="h-18 w-48 rounded-field bg-muted lg:h-22" />
         <div className="h-5 w-full max-w-sm rounded-field bg-muted" />
-        <div className="h-30 lg:max-w-sm" />
+        <div className="h-49 lg:h-60.5" />
         <div className="h-12 w-full max-w-md rounded-field bg-muted" />
       </div>
       <div aria-hidden="true" className="h-[202px] rounded-box bg-card lg:hidden" />
