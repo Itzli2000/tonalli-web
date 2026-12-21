@@ -38,6 +38,7 @@ export function makeBody({
     comparison: null,
     weight: { latest: latestOf(weightSeries), average: 80.9, limitKg, usualRange, series: weightSeries, context: null, comparison: null },
     bodyFat: { latest: latestOf(bodyFatSeries), average: 20.5, change, series: bodyFatSeries, context: null, comparison: null },
+    stages: [],
   };
 }
 
