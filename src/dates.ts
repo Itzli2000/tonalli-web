@@ -1,0 +1,35 @@
+/*
+ * The API sends days as 'YYYY-MM-DD', already in Mexico City. They are read and written as UTC
+ * so the browser's time zone can never move them to another day.
+ */
+const DAY_MS = 86_400_000;
+const dayMonth = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+export function addDays(day: string, count: number): string {
+  return new Date(Date.parse(day) + count * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** The Monday of that day's week. */
+export function weekStart(day: string): string {
+  return addDays(day, -((new Date(day).getUTCDay() + 6) % 7));
+}
+
+/** "12 de enero" */
+export function formatDay(day: string): string {
+  return dayMonth.format(new Date(day));
+}
+
+/** "8 al 14 de diciembre", or "29 de diciembre al 4 de enero" when the month changes. */
+export function formatWeek(monday: string): string {
+  const sunday = addDays(monday, 6);
+  const sameMonth = monday.slice(0, 7) === sunday.slice(0, 7);
+  return `${sameMonth ? Number(monday.slice(8)) : formatDay(monday)} al ${formatDay(sunday)}`;
+}
+
+/** The calendar day of an instant in Mexico City, and its time there as "4:10". */
+export function inMexicoCity(instant: Date): { day: string; time: string } {
+  const timeZone = 'America/Mexico_City';
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instant);
+  const time = new Intl.DateTimeFormat('es-MX', { timeZone, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).format(instant);
+  return { day, time: time.replace(/^0(?=\d)/, '') };
+}
