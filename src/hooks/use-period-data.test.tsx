@@ -79,4 +79,16 @@ describe('usePeriodData', () => {
     await act(async () => next.resolve('después'));
     expect(result.current.state).toEqual({ kind: 'ready', data: 'después' });
   });
+
+  it('show puts an answer of the period shown, and drops one of a period left behind', async () => {
+    const { result, rerender } = renderHook(({ key }) => usePeriodData(async () => `datos ${key}`, key), { initialProps: { key: '30d' } });
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'ready', data: 'datos 30d' }));
+    act(() => result.current.show('nuevos', '30d'));
+    expect(result.current.state).toEqual({ kind: 'ready', data: 'nuevos' });
+    rerender({ key: '7d' });
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'ready', data: 'datos 7d' }));
+    act(() => result.current.show('viejos', '30d'));
+    expect(result.current.state).toEqual({ kind: 'ready', data: 'datos 7d' });
+  });
 });
+

@@ -1,9 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
-import { makeMonths } from '@/test/training';
-import { MonthlyCounts } from './MonthlyCounts';
+import { makeMonths, type Counts } from '@/test/training';
+import { MonthlyCounts, monthName, namesAbove } from './MonthlyCounts';
 
-const draw = (counts: Parameters<typeof makeMonths>[0], animate = false) =>
-  render(<MonthlyCounts months={makeMonths(counts)} animate={animate} />);
+const draw = (counts: Parameters<typeof makeMonths>[0], animate = false, last?: string) =>
+  render(<MonthlyCounts months={makeMonths(counts, last)} animate={animate} />);
 const bars = () => screen.queryAllByTestId('bar');
 /** The bars of a row, from its first month to its last one. */
 const barsOf = (row: string) => bars().filter((bar) => bar.dataset.row === row);
@@ -82,5 +82,62 @@ describe('MonthlyCounts', () => {
     unmount();
     draw(Array(6).fill([3, 2, 1]));
     expect(bars().some((bar) => bar.classList.contains('motion-safe:animate-grow'))).toBe(false);
+  });
+});
+
+describe('MonthlyCounts, by number of months', () => {
+  const xOf = (element: Element) => Number(element.getAttribute('x'));
+  const yOf = (element: Element) => Number(element.getAttribute('y'));
+  const name = (text: string) => [...document.querySelectorAll('svg text')].find((element) => element.textContent === text)!;
+
+  it('with one month draws one bar per row, no wider than the others', () => {
+    const { container } = draw([[4, 2, 1]]);
+    expect(barsOf('strength')).toHaveLength(1);
+    expect(Number(barsOf('strength')[0].getAttribute('width'))).toBeLessThanOrEqual(36);
+    expect(texts()).toContain('ene');
+    expect(container.innerHTML).not.toContain('NaN');
+  });
+
+  it('with six months on a phone keeps the names on the left of their rows', () => {
+    draw(Array(6).fill([3, 2, 1]));
+    expect(xOf(barsOf('strength')[0])).toBeGreaterThan(64);
+    expect(yOf(name('Fuerza'))).toBeGreaterThan(yOf(barsOf('strength')[0]));
+  });
+
+  it('with twelve months on a phone puts each name above its row, so the months fit', () => {
+    draw(Array(12).fill([3, 2, 1]));
+    expect(barsOf('strength')).toHaveLength(12);
+    expect(xOf(barsOf('strength')[0])).toBeLessThan(20);
+    for (const [row, text] of [['strength', 'Fuerza'], ['cardio', 'Cardio'], ['other', 'Otro']] as const) {
+      expect(yOf(name(text))).toBeLessThan(yOf(barsOf(row)[0]) - 14);
+    }
+    expect(yOf(name('Cardio'))).toBeGreaterThan(yOf(barsOf('strength')[0]));
+  });
+
+  it('puts the names above only when a month on their right would be narrower than 28 px', () => {
+    expect(namesAbove(326, 6)).toBe(false);
+    expect(namesAbove(326, 12)).toBe(true);
+    // A card of two columns at 1280 px, as B5.
+    expect(namesAbove(440, 12)).toBe(false);
+    expect(namesAbove(390, 12)).toBe(true);
+  });
+
+  it('months of two years have the year over the first month and over January', () => {
+    draw(Array(12).fill([3, 2, 1]), false, '2026-06');
+    expect(texts()).toEqual(expect.arrayContaining(['2025', '2026']));
+    expect(xOf(name('2026'))).toBeGreaterThan(xOf(name('2025')));
+    expect(texts().filter((text) => /^\d{4}$/.test(text!))).toHaveLength(2);
+  });
+
+  it('months of one year have no year over them', () => {
+    draw(Array(12).fill([3, 2, 1]), false, '2026-12');
+    expect(texts().filter((text) => /^\d{4}$/.test(text!))).toHaveLength(0);
+  });
+
+  it('on a phone of 320 px, twelve months name one in two, always the last one', () => {
+    const months = makeMonths(Array<Counts>(12).fill([3, 2, 1]), '2026-12').map(({ month }) => month);
+    const names = (step: number) => months.map((month, i) => monthName(month, i, 11, step)).filter(Boolean);
+    expect(names(21)).toEqual(['feb', 'abr', 'jun', 'ago', 'oct', 'dic']);
+    expect(names(26)).toHaveLength(12);
   });
 });

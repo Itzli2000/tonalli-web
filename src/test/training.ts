@@ -1,13 +1,20 @@
 import type { Training } from '@/api/training';
 
-type Counts = [strength: number, cardio: number, other: number] | null;
+export type Counts = [strength: number, cardio: number, other: number] | null;
 type Muscles = NonNullable<Training['muscles']>;
 
-const MONTHS = ['2025-08', '2025-09', '2025-10', '2025-11', '2025-12', '2026-01'];
+/** `count` months that end in `last`, oldest first. */
+export function monthsUpTo(last: string, count: number): string[] {
+  const [year, month] = last.split('-').map(Number);
+  return Array.from({ length: count }, (_, i) => {
+    const date = new Date(Date.UTC(year, month - 1 - (count - 1 - i), 1));
+    return date.toISOString().slice(0, 7);
+  });
+}
 
-/** Six made-up months, from August 2025 to January 2026. */
-export function makeMonths(counts: Counts[]): Training['months'] {
-  return MONTHS.map((month, i) => {
+/** Made-up months, one per count, that end in January 2026 unless `last` says otherwise. */
+export function makeMonths(counts: Counts[], last = '2026-01'): Training['months'] {
+  return monthsUpTo(last, counts.length).map((month, i) => {
     const [strength, cardio, other] = counts[i] ?? [null, null, null];
     return { month, strength, cardio, other, total: counts[i]?.reduce((sum, count) => sum + count, 0) ?? null };
   });
@@ -42,8 +49,7 @@ export function makeTraining({
 
 export const noMonths: Counts[] = Array<null>(6).fill(null);
 /** What GET /training answers to a user who has not sent anything yet. */
-export const emptyTraining = makeTraining({
-  counts: noMonths,
-  groups: null,
-  hevy: { connected: false, lastRunAt: null },
-});
+export const emptyTraining: Training = {
+  ...makeTraining({ counts: noMonths, groups: null, hevy: { connected: false, lastRunAt: null } }),
+  period: { key: '90d', range: { from: '2025-10-13', to: '2026-01-11' }, firstDay: null },
+};

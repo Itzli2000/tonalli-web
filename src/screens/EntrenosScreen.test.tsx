@@ -264,4 +264,125 @@ describe('EntrenosScreen', () => {
     expect(screen.queryByText('Sesión C')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ver más' })).toBeInTheDocument();
   });
+
+  describe('by period', () => {
+    const choose = (name: string) => userEvent.click(screen.getByRole('radio', { name }));
+    const calls = (fetchMock: ReturnType<typeof vi.fn>, url: string) => fetchMock.mock.calls.filter(([asked]) => asked === url).length;
+    const withTotal = (total: number) => {
+      const training = makeTraining();
+      training.months[5].total = total;
+      return training;
+    };
+
+    it('asks for the period of the address', async () => {
+      const fetchMock = mockRoutes({ '/training?period=30d': ok(makeTraining()), '/workouts': ok(page), ...DETAILS });
+      open('?periodo=30d');
+      await screen.findByRole('heading', { level: 2, name: 'Entrenos por mes' });
+      expect(calls(fetchMock, '/training?period=30d')).toBe(1);
+      expect(screen.getByRole('radio', { name: '30 días' })).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('a new period loads the cards again, but not the sessions, which keep their place and the open one', async () => {
+      mockWideScreen(true);
+      const fetchMock = mockRoutes({
+        '/training': ok(withTotal(11)),
+        '/training?period=ytd': ok(withTotal(22)),
+        '/workouts': ok(page),
+        ...DETAILS,
+      });
+      open('?sesion=B');
+      await screen.findByText('11 en enero');
+      await screen.findByRole('heading', { level: 2, name: 'Sesión B' });
+      await choose('Año');
+      expect(await screen.findByText('22 en enero')).toBeInTheDocument();
+      expect(calls(fetchMock, '/workouts')).toBe(1);
+      expect(calls(fetchMock, '/workouts/B')).toBe(1);
+      expect(screen.getByRole('link', { current: true })).toHaveTextContent('Sesión B');
+      expect(screen.getByRole('heading', { level: 2, name: 'Sesión B' })).toBeInTheDocument();
+      expect(address()).toBe('?sesion=B&periodo=anio');
+    });
+
+    it('while the new period loads, the sessions stay on the screen', async () => {
+      const fetchMock = mockRoutes({ '/training': ok(makeTraining()), '/workouts': ok(page), ...DETAILS });
+      open();
+      await screen.findByRole('heading', { level: 2, name: 'Entrenos por mes' });
+      fetchMock.mockImplementation(() => new Promise(() => {}));
+      await choose('7 días');
+      const loading = screen.getByText('Cargando tus entrenos…').closest('[role=status]')!;
+      // Only the two cards of the period: the sessions are not drawn again as blocks.
+      expect(loading.querySelectorAll('[data-slot=card]')).toHaveLength(2);
+      expect(screen.queryByRole('heading', { level: 2, name: 'Entrenos por mes' })).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: 'Sesiones' })).toBeInTheDocument();
+    });
+
+    // Review Focus 2.
+    it('"Sincronizar ahora" with 30 d loads 30 d again', async () => {
+      const after = withTotal(43);
+      const fetchMock = mockRoutes({
+        '/training?period=30d': [ok(makeTraining()), ok(after)],
+        '/workouts': ok(page),
+        '/sync/hevy': ok({}),
+        ...DETAILS,
+      });
+      open('?periodo=30d');
+      await screen.findByRole('heading', { level: 2, name: 'Entrenos por mes' });
+      await sync();
+      expect(await screen.findByText('43 en enero')).toBeInTheDocument();
+      expect(calls(fetchMock, '/training?period=30d')).toBe(2);
+      expect(calls(fetchMock, '/training')).toBe(0);
+    });
+
+    it('the answer of the last period chosen wins, although it arrives first', async () => {
+      const answers: Record<string, (response: Response) => void> = {};
+      const respond = (url: string, body: unknown) => act(async () => answers[url](new Response(JSON.stringify(body))));
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string) => {
+          if (url === '/training') return Promise.resolve(new Response(JSON.stringify(withTotal(11))));
+          if (url === '/workouts') return Promise.resolve(new Response(JSON.stringify(page)));
+          if (url.startsWith('/workouts/')) return Promise.resolve(new Response(JSON.stringify(makeWorkout('A'))));
+          return new Promise<Response>((resolve) => (answers[url] = resolve));
+        }),
+      );
+      open();
+      await screen.findByText('11 en enero');
+      await choose('30 días');
+      await choose('Año');
+      await respond('/training?period=ytd', withTotal(22));
+      await respond('/training?period=30d', withTotal(33));
+      expect(await screen.findByText('22 en enero')).toBeInTheDocument();
+      expect(screen.queryByText('33 en enero')).not.toBeInTheDocument();
+    });
+
+    it('a period without training shows 0 in each group, not an empty card', async () => {
+      await show(makeTraining({ weeks: 1, groups: [['back', 0], ['legs', 0], ['chest', 0], ['shoulders', 0], ['arms', 0], ['core', 0]] }));
+      const sets = card('Series por semana');
+      expect(within(sets).getAllByRole('progressbar')).toHaveLength(6);
+      expect(within(sets).getAllByText('0')).toHaveLength(6);
+      expect(within(sets).queryByText(/^Sin series/)).not.toBeInTheDocument();
+    });
+
+    it('without any data has no period to choose', async () => {
+      mockRoutes({ '/training': ok(emptyTraining), '/workouts': ok(makePage([])) });
+      open();
+      await screen.findByText('Aún no hay datos');
+      expect(screen.queryByRole('group', { name: 'Periodo' })).not.toBeInTheDocument();
+    });
+
+    it('if a new period fails, "Reintentar" asks for it again and the sessions stay', async () => {
+      const fetchMock = mockRoutes({
+        '/training': ok(makeTraining()),
+        '/training?period=7d': [{ status: 500, body: { error: 'INTERNAL' } }, ok(withTotal(7))],
+        '/workouts': ok(page),
+        ...DETAILS,
+      });
+      open();
+      await screen.findByRole('heading', { level: 2, name: 'Entrenos por mes' });
+      await choose('7 días');
+      await userEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
+      expect(await screen.findByText('7 en enero')).toBeInTheDocument();
+      expect(calls(fetchMock, '/workouts')).toBe(1);
+      expect(screen.getByRole('heading', { level: 2, name: 'Sesiones' })).toBeInTheDocument();
+    });
+  });
 });
