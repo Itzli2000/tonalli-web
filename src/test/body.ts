@@ -16,6 +16,8 @@ interface Options {
   usualRange?: Body['weight']['usualRange'];
   bodyFat?: Weeks;
   change?: Body['bodyFat']['change'];
+  /** The first day with data of the screen, whatever the period: null without any. */
+  firstDay?: string | null;
 }
 
 /** A made-up answer of GET /body: the 13 weeks from Monday 2025-10-20 to 2026-01-18. */
@@ -26,12 +28,13 @@ export function makeBody({
   usualRange = { low: 80.6, high: 81.3 },
   bodyFat = [21, 20.9, 20.9, 20.7, 20.6, 20.6, 20.5, 20.4, 20.4, 20.3, 20.2, 20.2, 20.1],
   change = { delta: -0.9, weeks: 12 },
+  firstDay = '2025-06-02',
 }: Options = {}): Body {
   const weightSeries = makeSeries(weight, lowConfidence);
   const bodyFatSeries = makeSeries(bodyFat);
   return {
     asOf: '2026-01-18',
-    period: { key: '90d', range: weightSeries.range, firstDay: '2025-06-02' },
+    period: { key: '90d', range: weightSeries.range, firstDay },
     comparison: null,
     weight: { latest: latestOf(weightSeries), average: 80.9, limitKg, usualRange, series: weightSeries, context: null, comparison: null },
     bodyFat: { latest: latestOf(bodyFatSeries), average: 20.5, change, series: bodyFatSeries, context: null, comparison: null },
@@ -40,4 +43,27 @@ export function makeBody({
 
 export const noWeeks: Weeks = Array<null>(13).fill(null);
 /** What GET /body answers to a user who has not sent anything yet. */
-export const emptyBody = makeBody({ weight: noWeeks, limitKg: null, usualRange: null, bodyFat: noWeeks, change: null });
+export const emptyBody = makeBody({ weight: noWeeks, limitKg: null, usualRange: null, bodyFat: noWeeks, change: null, firstDay: null });
+
+/** The same answer with "Comparar": weight and body fat compared with the period before, as the API does. */
+export function withComparison(
+  body: Body,
+  { weight = compared(82.7, 80.9), bodyFat = compared(21.8, 20.5) }: { weight?: Compared; bodyFat?: Compared } = {},
+): Body {
+  return {
+    ...body,
+    comparison: { kind: 'average', beforeRange: null, nowRange: null },
+    weight: { ...body.weight, comparison: weight },
+    bodyFat: { ...body.bodyFat, comparison: bodyFat },
+  };
+}
+
+type Compared = NonNullable<Body['weight']['comparison']>;
+
+/** A metric compared between two periods; the change rounded as the API does. */
+export function compared(before: number, now: number): Compared {
+  return { status: 'ok', beforeRange: null, nowRange: null, before, now, change: Math.round((now - before) * 10) / 10 };
+}
+
+/** A metric without enough data in one of the two periods. */
+export const notCompared: Compared = { status: 'no_data_to_compare', beforeRange: null, nowRange: null, before: null, now: null, change: null };
