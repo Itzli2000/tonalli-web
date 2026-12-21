@@ -1,0 +1,27 @@
+import { formatChange } from './change';
+import { duration, oneDecimal, upToOne, whole } from './numbers';
+
+describe('formatChange', () => {
+  it.each([
+    ['up', 0.5, upToOne.format, undefined, '+0.5'],
+    ['down, with its unit', -1.4, oneDecimal.format, 'kg', '−1.4 kg'],
+    ['one point is also "puntos"', -1, oneDecimal.format, 'puntos', '−1.0 puntos'],
+    ['thousands', 1200, whole.format, 'kcal', '+1,200 kcal'],
+    ['more than an hour of sleep', -72, duration, undefined, '−1 h 12 min'],
+    ['an exact hour of sleep', 60, duration, undefined, '+1 h'],
+    ['less than an hour of sleep', 13, duration, undefined, '+13 min'],
+  ])('%s', (_, change, format, unit, text) => {
+    expect(formatChange(change, format, unit)).toBe(text);
+  });
+
+  it('uses the real minus sign, and not a hyphen', () => {
+    expect(formatChange(-2, whole.format).codePointAt(0)).toBe(0x2212);
+  });
+
+  it.each([
+    ['kg', oneDecimal.format],
+    [undefined, duration],
+  ])('without a change is only "Igual" (%s)', (unit, format) => {
+    expect(formatChange(0, format, unit)).toBe('Igual');
+  });
+});
