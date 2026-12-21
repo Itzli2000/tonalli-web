@@ -13,7 +13,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatMonth } from '@/dates';
+import { ComparisonTable } from '@/components/ComparisonTable';
 import { PeriodBar } from '@/components/PeriodBar';
+import { upToOne } from '@/numbers';
 import { useKeepPeriod, usePeriod } from '@/hooks/use-period';
 import { usePeriodData, type PeriodData } from '@/hooks/use-period-data';
 import { useWideScreen } from '@/hooks/use-wide-screen';
@@ -171,7 +173,11 @@ function Report({ training, sessions: { page, synced }, hevy, onRetry, onMore, o
       {training.kind === 'ready' && (
         <>
           <MonthsCard training={training.data} animate={animate} />
-          <MuscleSetsCard muscles={training.data.muscles} animate={animate && inOneRow} />
+          <MuscleSetsCard
+            muscles={training.data.muscles}
+            comparison={setsComparisonOf(training.data)}
+            animate={animate && inOneRow}
+          />
         </>
       )}
       {ownCard && !wide && <SessionCard key={openId} id={openId} synced={synced} />}
@@ -208,6 +214,16 @@ function MonthsCard({ training, animate }: { training: Training; animate: boolea
       {hasMonths(training) ? (
         <CardContent>
           <MonthlyCounts months={months} animate={animate} />
+          {training.comparison && training.workoutsComparison && (
+            <ComparisonTable
+              caption="Entrenos por semana, antes y ahora"
+              kind={training.comparison.kind}
+              asOf={training.asOf}
+              {...training.workoutsComparison}
+              rows={training.workoutsComparison.rows.map(({ key, ...row }) => ({ name: KINDS[key] ?? key, ...row }))}
+              format={(value) => upToOne.format(value)}
+            />
+          )}
           <p className="text-xs leading-normal text-muted-foreground">Las tres filas usan la misma escala.</p>
         </CardContent>
       ) : (
@@ -217,6 +233,13 @@ function MonthsCard({ training, animate }: { training: Training; animate: boolea
       )}
     </Card>
   );
+}
+
+/** The rows of the workouts table, as the rows of the chart. */
+const KINDS: Record<string, string> = { strength: 'Fuerza', cardio: 'Cardio', other: 'Otro' };
+
+function setsComparisonOf({ comparison, setsComparison, asOf }: Training) {
+  return comparison && setsComparison ? { kind: comparison.kind, asOf, sets: setsComparison } : undefined;
 }
 
 const CARD_NAMES = ['Entrenos por mes', 'Series por semana'];
