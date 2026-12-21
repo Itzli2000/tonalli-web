@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { useKeepPeriod } from '@/hooks/use-period';
 import { useWideScreen } from '@/hooks/use-wide-screen';
 
 interface Section {
@@ -34,6 +35,7 @@ export function Navigation() {
 /** The wordmark above the sections is the one of AppShell's header. */
 function DesktopSidebar() {
   const { pathname } = useLocation();
+  const keep = useKeepPeriod();
   return (
     <Sidebar className="fixed inset-y-0 left-0 z-10 w-58 border-r border-sidebar-border pt-21">
       <SidebarContent>
@@ -43,7 +45,7 @@ function DesktopSidebar() {
               {SECTIONS.map((section) => (
                 <SidebarMenuItem key={section.label}>
                   <SidebarMenuButton
-                    {...linkTo(section)}
+                    {...linkTo(section, keep)}
                     // A screen inside a section, as an exercise in Entrenos, also marks it.
                     isActive={matchPath({ path: section.to, end: section.to === '/' }, pathname) !== null}
                     className="h-11 gap-3 px-3 text-[15px] data-[active=true]:font-semibold [&>svg]:size-5"
@@ -60,6 +62,7 @@ function DesktopSidebar() {
 
 /** shadcn has no bottom bar, so this one is ours, made of its buttons. */
 function BottomBar() {
+  const keep = useKeepPeriod();
   return (
     <nav
       aria-label="Secciones"
@@ -75,7 +78,7 @@ function BottomBar() {
         {SECTIONS.map((section) => (
           <li key={section.label} className="min-w-11 flex-1">
             <Button
-              {...linkTo(section)}
+              {...linkTo(section, keep)}
               variant="ghost"
               className={cn(
                 'w-full flex-col gap-1 px-0 text-[11px] leading-3.5 font-normal text-muted-foreground',
@@ -90,11 +93,11 @@ function BottomBar() {
 }
 
 /** What both layouts give their button: a link around the icon and the name of the section. */
-function linkTo({ label, icon, to }: Section) {
+function linkTo({ label, icon, to }: Section, keep: ReturnType<typeof useKeepPeriod>) {
   return {
     asChild: true,
     children: (
-      <NavLink to={to} viewTransition>
+      <NavLink to={keep(to)} viewTransition>
         {/* The size of the bar; the sidebar sets its own. */}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" className="size-5.5">
           {icon}

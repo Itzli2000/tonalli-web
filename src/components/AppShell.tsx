@@ -1,5 +1,6 @@
 import { Link, Outlet, ScrollRestoration } from 'react-router';
 import { cn } from 'cn';
+import { useKeepPeriod } from '@/hooks/use-period';
 import { AuthGate } from './AuthGate';
 import { Logo } from './Logo';
 import { Main } from './Main';
@@ -27,6 +28,7 @@ function formatToday(date: Date, weekday: 'long' | 'short'): string {
  */
 export function AppShell() {
   const now = new Date();
+  const keep = useKeepPeriod();
   return (
     <div
       className={cn(
@@ -39,7 +41,7 @@ export function AppShell() {
     >
       <header className="flex items-center justify-between gap-4 px-2 pt-11 pb-5 lg:group-has-[nav]/shell:pt-10">
         <Link
-          to="/"
+          to={keep('/')}
           viewTransition
           className={cn(
             'flex min-h-11 items-center gap-2 font-display text-[22px]',

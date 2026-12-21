@@ -15,6 +15,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatShortDay } from '@/dates';
 import { daysOf, describeDays } from '@/gap-days';
+import { useKeepPeriod } from '@/hooks/use-period';
 import { duration, whole } from '@/numbers';
 
 type State = { kind: 'loading' } | { kind: 'unavailable' } | { kind: 'ready'; activity: Activity };
@@ -88,6 +89,7 @@ function Heading({ children }: { children?: ReactNode }) {
 }
 
 function NoData() {
+  const keep = useKeepPeriod();
   return (
     <>
       <Heading />
@@ -98,7 +100,7 @@ function NoData() {
         </EmptyHeader>
         <EmptyContent>
           <Button asChild variant="outline">
-            <Link to="/ajustes">Ir a Ajustes</Link>
+            <Link to={keep('/ajustes')}>Ir a Ajustes</Link>
           </Button>
         </EmptyContent>
       </Empty>
