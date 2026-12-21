@@ -2,8 +2,8 @@ import type { Home } from '@/api/home';
 import { addDays } from '@/dates';
 
 /** Twelve weeks from Monday 2025-10-20 with these values, and the gaps the API would name. */
-export function makeSeries(values: (number | null)[], lowConfidence: number[] = []): Home['weightSeries'] {
-  const monday = (week: number) => addDays('2025-10-20', week * 7);
+export function makeSeries(values: (number | null)[], lowConfidence: number[] = [], start = '2025-10-20'): Home['weightSeries'] {
+  const monday = (week: number) => addDays(start, week * 7);
   const gaps: Home['weightSeries']['gaps'] = [];
   for (let from = 0; from < values.length; from++) {
     if (values[from] !== null) continue;

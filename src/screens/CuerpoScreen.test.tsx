@@ -2,7 +2,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Body } from '@/api/body';
-import { compared, emptyBody, makeBody, noWeeks, notCompared, withComparison } from '../test/body';
+import { compared, emptyBody, makeBody, makeSevenDays, noWeeks, notCompared, withComparison } from '../test/body';
 import { mockFetch } from '../test/mock-fetch';
 import { mockWideScreen } from '../test/wide-screen';
 import { CuerpoScreen } from './CuerpoScreen';
@@ -207,6 +207,39 @@ describe('CuerpoScreen', () => {
     await show(makeBody({ weight: [80.1], bodyFat: [20.1], usualRange: null, change: null }), '/cuerpo?periodo=7d');
     expect(card('Peso')).toHaveTextContent('80.1 kg');
     expect(screen.queryByText(/Promedio de las/)).not.toBeInTheDocument();
+  });
+
+  describe('in 7 d', () => {
+    const NOTE = 'Una semana es un solo punto. Las cuatro anteriores van en gris para dar contexto.';
+    const grey = (name: string) => card(name).querySelectorAll('[data-testid=before]');
+
+    it('draws the week next to the four before, and explains the grey dots once', async () => {
+      await show(makeSevenDays(), '/cuerpo?periodo=7d');
+      expect(grey('Peso')).toHaveLength(4);
+      expect(grey('Grasa')).toHaveLength(4);
+      expect(within(card('Peso')).getByText(NOTE)).toBeInTheDocument();
+      expect(screen.getAllByText(NOTE)).toHaveLength(1);
+      expect(screen.queryByText(/Promedio de las|franja/)).not.toBeInTheDocument();
+    });
+
+    it('without weigh-ins in the week has the empty card, although the weeks before have data', async () => {
+      const body = makeSevenDays({ weight: [null] });
+      // The last week with data is before the period.
+      body.weight.latest = { value: 80.2, weekStart: '2025-10-13', lowConfidence: false };
+      await show(body, '/cuerpo?periodo=7d');
+      expect(within(card('Peso')).getByText('Sin pesajes en este periodo')).toBeInTheDocument();
+      expect(within(card('Peso')).queryByRole('img')).not.toBeInTheDocument();
+      expect(within(card('Grasa')).getByText(NOTE)).toBeInTheDocument();
+    });
+
+    it('without the weeks before draws the week alone, without the note', async () => {
+      const body = makeSevenDays();
+      body.weight.context = null;
+      body.bodyFat.context = null;
+      await show(body, '/cuerpo?periodo=7d');
+      expect(grey('Peso')).toHaveLength(0);
+      expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+    });
   });
 
   const moving = () => ['Peso', 'Grasa'].map((name) => card(name).querySelectorAll('[class*="motion-safe:"]').length > 0);
