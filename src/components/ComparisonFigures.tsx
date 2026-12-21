@@ -4,6 +4,8 @@ import { comparedWeeks, formatChange, NOTHING_TO_COMPARE, withUnit, type Compare
 interface ComparisonFiguresProps {
   comparison: ComparedMetric;
   kind: ComparisonKind;
+  /** The last complete day, as the API sends it. A week of another year says its year. */
+  asOf: string;
   format: (value: number) => string;
   unit?: string;
   /** Only when it is not the one of the figures: body fat is in %, and its change in points. */
@@ -11,12 +13,12 @@ interface ComparisonFiguresProps {
 }
 
 /** Before, now and change of one metric, under its chart. The rows are shared, so the figures stay in one line. */
-export function ComparisonFigures({ comparison, kind, format, unit, changeUnit = unit }: ComparisonFiguresProps) {
+export function ComparisonFigures({ comparison, kind, asOf, format, unit, changeUnit = unit }: ComparisonFiguresProps) {
   const { before, now, change } = comparison;
   if (comparison.status !== 'ok' || before === null || now === null || change === null) {
     return <p className="border-t border-border pt-3 text-sm text-muted-foreground">{NOTHING_TO_COMPARE}</p>;
   }
-  const weeks = comparedWeeks(kind, comparison);
+  const weeks = comparedWeeks(kind, comparison, asOf);
   const items = [
     { name: 'Antes', week: weeks.before, figure: withUnit(format(before), unit) },
     { name: 'Ahora', week: weeks.now, figure: withUnit(format(now), unit) },

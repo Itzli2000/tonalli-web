@@ -35,9 +35,12 @@ export function formatChange(change: number, format: (value: number) => string, 
 /** "80.9 kg", or only the figure without a unit. */
 export const withUnit = (figure: string, unit?: string) => (unit ? `${figure} ${unit}` : figure);
 
-/** The dates of the two weeks, or nothing between two periods, whose dates are above the cards. */
-export function comparedWeeks(kind: ComparisonKind, { beforeRange, nowRange }: ComparisonBase): { before?: string; now?: string } {
+/**
+ * The dates of the two weeks, or nothing between two periods, whose dates are above the cards.
+ * `asOf` is the last complete day: a week of another year says its year.
+ */
+export function comparedWeeks(kind: ComparisonKind, { beforeRange, nowRange }: ComparisonBase, asOf: string): { before?: string; now?: string } {
   if (kind === 'average' || !beforeRange || !nowRange) return {};
-  const write = (range: WeekRange) => formatShortPastRange(range, nowRange.to);
+  const write = (range: WeekRange) => formatShortPastRange(range, asOf);
   return { before: write(beforeRange), now: write(nowRange) };
 }

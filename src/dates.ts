@@ -90,8 +90,13 @@ export function formatSessionDay(day: string, today: string): string {
   return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${date}`;
 }
 
-/** "5 al 11 ene", or "6 al 12 oct 2025" when it ends in another year. */
+/**
+ * "5 al 11 ene", "6 al 12 oct 2025", or "28 dic 2026 al 3 ene" read in 2027: a week has the year of
+ * each side that is not the one of today, so last winter is never read as this one.
+ */
 export function formatShortPastRange({ from, to }: { from: string; to: string }, today: string): string {
-  const range = formatRange(from, to, formatShortDay);
-  return sameYear(to, today) ? range : `${range} ${to.slice(0, 4)}`;
+  const end = sameYear(to, today) ? formatShortDay(to) : `${formatShortDay(to)} ${to.slice(0, 4)}`;
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8))} al ${end}`;
+  const start = sameYear(from, to) ? formatShortDay(from) : `${formatShortDay(from)} ${from.slice(0, 4)}`;
+  return `${start} al ${end}`;
 }

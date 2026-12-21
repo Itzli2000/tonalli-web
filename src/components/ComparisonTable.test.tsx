@@ -8,6 +8,7 @@ const sets: Props = {
   caption: 'Series por semana, antes y ahora',
   status: 'ok',
   kind: 'average',
+  asOf: '2026-01-12',
   beforeRange: { from: '2025-10-06', to: '2025-10-12' },
   nowRange: { from: '2026-01-05', to: '2026-01-11' },
   rows: [
@@ -52,6 +53,11 @@ describe('ComparisonTable', () => {
     expect(screen.queryByText(/ene/)).not.toBeInTheDocument();
     rerender(<ComparisonTable {...sets} kind="first_last" />);
     expect(headers()).toEqual(['Por semana', 'Antes 6 al 12 oct 2025', 'Ahora 5 al 11 ene', 'Cambio']);
+  });
+
+  it('says the year of a week that is not of this year, also the latest one', () => {
+    show({ kind: 'first_last', asOf: '2027-01-10', nowRange: { from: '2026-12-21', to: '2026-12-27' } });
+    expect(headers()).toEqual(['Por semana', 'Antes 6 al 12 oct 2025', 'Ahora 21 al 27 dic 2026', 'Cambio']);
   });
 
   it('without enough data says so in place of the table', () => {
