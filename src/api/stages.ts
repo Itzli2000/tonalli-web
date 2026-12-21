@@ -23,9 +23,12 @@ export async function getStages(baseUrl = apiUrl): Promise<Stage[]> {
   return ((await res.json()) as components['schemas']['StagesDto']).stages;
 }
 
-/** With `closeStageId`, the API ends that open stage the day before this one starts, in the same step. */
+/**
+ * With `closeStageId`, the API ends that open stage the day before this one starts, in the same step.
+ * Without it, JSON leaves the field out.
+ */
 export async function createStage(input: NewStage, closeStageId?: string, baseUrl = apiUrl): Promise<Stage> {
-  const res = await fetch(`${baseUrl}/stages`, asJson('POST', closeStageId === undefined ? input : { ...input, closeStageId }));
+  const res = await fetch(`${baseUrl}/stages`, asJson('POST', { ...input, closeStageId }));
   if (!res.ok) throw await errorFrom(res);
   return (await res.json()) as Stage;
 }
