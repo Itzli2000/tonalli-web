@@ -45,8 +45,32 @@
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
+/*
+ * Motion (tonalli-api docs/specs/2026-12-21-horizonte-2-design.md, section 7): one curve for
+ * everything. "backwards" hides the mark until its turn and leaves nothing applied at the end.
+ */
+@theme {
+  --ease-tonalli: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-draw: draw 800ms var(--ease-tonalli) backwards;
+  --animate-appear: appear 200ms var(--ease-tonalli) 700ms backwards;
+
+  /* For the rectangle of an SVG clipPath: it opens from left to right. */
+  @keyframes draw {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
 @layer base {
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    /* 100vw, which the horizon uses to reach both edges, includes the scrollbar where it takes room. */
+    @apply overflow-x-clip;
   }
 }
