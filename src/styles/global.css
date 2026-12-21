@@ -60,6 +60,8 @@
   --ease-tonalli: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-draw: draw 800ms var(--ease-tonalli) backwards;
   --animate-draw-average: draw 600ms var(--ease-tonalli) 300ms backwards;
+  --animate-draw-line: draw 700ms var(--ease-tonalli) 150ms backwards;
+  --animate-appear-point: appear 150ms var(--ease-tonalli) 800ms backwards;
   /* The delay of each bar (up to 200 ms) makes the sweep. */
   --animate-grow: grow 200ms var(--ease-tonalli) backwards;
   --animate-appear: appear 200ms var(--ease-tonalli) 700ms backwards;

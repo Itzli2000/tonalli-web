@@ -177,6 +177,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/body": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BodyController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -396,10 +412,6 @@ export interface components {
             points: components["schemas"]["PointDto"][];
             gaps: components["schemas"]["GapDto"][];
         };
-        UsualRangeDto: {
-            low: number;
-            high: number;
-        };
         WeightAlertDto: {
             weeksAbove: number;
             limitKg: number;
@@ -424,8 +436,6 @@ export interface components {
             weightLimitKg: number | null;
             /** @description The last 12 complete weeks. */
             weightSeries: components["schemas"]["SeriesDto"];
-            /** @description Lowest and highest week of the series. */
-            usualRange: components["schemas"]["UsualRangeDto"] | null;
             /** @description Text for the user, in Spanish. */
             summary: string;
             /** @description Always null until the alert exists (M8). */
@@ -499,6 +509,56 @@ export interface components {
             fitnessMonthly: components["schemas"]["FitnessMonthDto"][];
             /** @description Oldest first; a day without data is there with nulls. */
             last14: components["schemas"]["ActivityDayDto"][];
+        };
+        LatestWeekDto: {
+            value: number;
+            /**
+             * Format: date
+             * @description Its Monday.
+             */
+            weekStart: string;
+            /** @description Fewer than 3 days with data. */
+            lowConfidence: boolean;
+        };
+        UsualRangeDto: {
+            low: number;
+            high: number;
+        };
+        BodyWeightDto: {
+            /** @description The last complete week with data. */
+            latest: components["schemas"]["LatestWeekDto"] | null;
+            /** @description Average of the days with data in the series. */
+            average: number | null;
+            /** @description The last 13 complete weeks. */
+            series: components["schemas"]["SeriesDto"];
+            limitKg: number | null;
+            /** @description Middle half of the weeks; null with fewer than 4 with data. */
+            usualRange: components["schemas"]["UsualRangeDto"] | null;
+        };
+        BodyFatChangeDto: {
+            /** @description Last week with data minus the first one, as both are shown. */
+            delta: number;
+            /** @description Weeks between the two. */
+            weeks: number;
+        };
+        BodyFatDto: {
+            /** @description The last complete week with data. */
+            latest: components["schemas"]["LatestWeekDto"] | null;
+            /** @description Average of the days with data in the series. */
+            average: number | null;
+            /** @description The last 13 complete weeks. */
+            series: components["schemas"]["SeriesDto"];
+            /** @description null with fewer than 2 weeks with data. */
+            change: components["schemas"]["BodyFatChangeDto"] | null;
+        };
+        BodyDto: {
+            /**
+             * Format: date
+             * @description The last complete day in Mexico City; nothing after it counts.
+             */
+            asOf: string;
+            weight: components["schemas"]["BodyWeightDto"];
+            bodyFat: components["schemas"]["BodyFatDto"];
         };
     };
     responses: never;
@@ -1010,6 +1070,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityDto"];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    BodyController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What Cuerpo shows. Without data, 200 with nulls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BodyDto"];
                 };
             };
             /** @description No session (UNAUTHENTICATED). */
