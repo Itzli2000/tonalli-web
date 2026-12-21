@@ -23,6 +23,7 @@ function openAt(path: string, signedIn = true) {
       '/home': emptyHome,
       '/body': makeBody(),
       '/training': makeTraining(),
+      '/training?period=30d&compare=previous': makeTraining(),
       '/workouts': makePage([hevyRow('A'), hevyRow('B')], 'B'),
       '/workouts/A': makeWorkout('A'),
       '/workouts/B': makeWorkout('B'),
