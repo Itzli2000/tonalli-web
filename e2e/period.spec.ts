@@ -5,6 +5,15 @@ const sections = (page: Page) => page.locator('nav[aria-label="Secciones"]:visib
 const back = (page: Page, name: string) => page.getByRole('main').getByRole('link', { name });
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
 
+/** Signs in as the made-up user of .env.e2e and waits for Inicio. */
+async function signIn(page: Page) {
+  await page.goto('/');
+  await page.getByLabel('Correo').fill(process.env.E2E_EMAIL!);
+  await page.getByLabel('Contraseña').fill(process.env.E2E_PASSWORD!);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(title(page, 'Inicio')).toBeVisible();
+}
+
 /** The period of the address shows in the selector and in "Comparar". */
 async function expectThirtyDaysCompared(page: Page) {
   await expect(page).toHaveURL(/[?&]periodo=30d(&|$)/);
@@ -14,11 +23,7 @@ async function expectThirtyDaysCompared(page: Page) {
 }
 
 test('the period follows from screen to screen, to the report and back, and after a reload', async ({ page }) => {
-  await page.goto('/');
-  await page.getByLabel('Correo').fill(process.env.E2E_EMAIL!);
-  await page.getByLabel('Contraseña').fill(process.env.E2E_PASSWORD!);
-  await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(title(page, 'Inicio')).toBeVisible();
+  await signIn(page);
 
   await sections(page).getByRole('link', { name: 'Cuerpo' }).click();
   await expect(title(page, 'Cuerpo')).toBeVisible();
@@ -30,8 +35,7 @@ test('the period follows from screen to screen, to the report and back, and afte
   await expect(title(page, 'Actividad')).toBeVisible();
   await expectThirtyDaysCompared(page);
 
-  // Until "Ver informe" exists (Task 28), the report opens by its address. See the test below.
-  await page.goto('/informe?periodo=30d&comparar=si&de=actividad');
+  await page.getByRole('link', { name: 'Ver informe' }).click();
   await expect(title(page, 'Informe')).toBeVisible();
   await back(page, 'Actividad').click();
   await expect(title(page, 'Actividad')).toBeVisible();
@@ -42,12 +46,17 @@ test('the period follows from screen to screen, to the report and back, and afte
   await expectThirtyDaysCompared(page);
 });
 
-// Switch it on when Task 28 adds "Ver informe" to the screens.
-test.fixme('"Ver informe" opens the report of the period, and the way back keeps it', async ({ page }) => {
-  await page.goto('/actividad?periodo=30d&comparar=si');
-  await page.getByRole('link', { name: 'Ver informe' }).click();
-  await expect(title(page, 'Informe')).toBeVisible();
-  await expect(page).toHaveURL(/[?&]periodo=30d(&|$)/);
-  await back(page, 'Actividad').click();
-  await expectThirtyDaysCompared(page);
+test('"Ver informe" opens the report of the period of each screen, and the way back keeps it', async ({ page }) => {
+  await signIn(page);
+
+  for (const [screen, path] of [['Cuerpo', '/cuerpo'], ['Entrenos', '/entrenos']]) {
+    await page.goto(`${path}?periodo=anio`);
+    await expect(title(page, screen)).toBeVisible();
+    await page.getByRole('link', { name: 'Ver informe' }).click();
+    await expect(title(page, 'Informe')).toBeVisible();
+    await expect(page).toHaveURL(/[?&]periodo=anio(&|$)/);
+    await back(page, screen).click();
+    await expect(title(page, screen)).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${path}\\?periodo=anio$`));
+  }
 });
