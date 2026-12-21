@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Empty, EmptyDescription } from '@/components/ui/empty';
 import { Item, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item';
+import { useKeepPeriod } from '@/hooks/use-period';
 import { useWideScreen } from '@/hooks/use-wide-screen';
 import { describeSession } from '@/session-text';
 
@@ -136,6 +137,7 @@ function SessionLine({ row, open = false }: { row: WorkoutRow; open?: boolean })
 
 /** A row that opens next to the list, or one of the watch, which has nothing to open. */
 function SessionItem({ row, open }: { row: WorkoutRow; open: boolean }) {
+  const keep = useKeepPeriod();
   if (row.source === 'watch') {
     return (
       <Item size="sm" className="flex-nowrap gap-3 border-0 px-0">
@@ -152,7 +154,7 @@ function SessionItem({ row, open }: { row: WorkoutRow; open: boolean }) {
       // Wider than its text, as the current section of the sidebar, whose color it has.
       className="-mx-2 flex-nowrap gap-3 border-0 px-2 aria-[current=true]:bg-sidebar-accent"
     >
-      <Link to={{ search: `?${new URLSearchParams({ sesion: row.id })}` }} replace preventScrollReset aria-current={open || undefined}>
+      <Link to={keep('/entrenos', { sesion: row.id })} replace preventScrollReset aria-current={open || undefined}>
         <SessionLine row={row} open={open} />
         <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
       </Link>

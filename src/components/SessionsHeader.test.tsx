@@ -14,7 +14,9 @@ const button = () => screen.getByRole('button');
 
 function show(hevy: Partial<Training['hevy']> = {}, sessions = makePage([hevyRow('A')])) {
   const { hevy: all } = makeTraining({ hevy });
-  render(<SessionsHeader titleId="t" hevy={all} sessions={sessions} onSynced={onSynced} />, { wrapper: MemoryRouter });
+  render(<SessionsHeader titleId="t" hevy={all} sessions={sessions} onSynced={onSynced} />, {
+    wrapper: ({ children }) => <MemoryRouter initialEntries={['/entrenos?sesion=A&periodo=30d']}>{children}</MemoryRouter>,
+  });
 }
 
 describe('SessionsHeader', () => {
@@ -40,7 +42,7 @@ describe('SessionsHeader', () => {
 
   it('without a key links to Ajustes, also when the last sync failed', () => {
     show({ connected: false, failing: true }, makePage([watchRow('w')]));
-    expect(screen.getByRole('link', { name: 'Conectar Hevy' })).toHaveAttribute('href', '/ajustes');
+    expect(screen.getByRole('link', { name: 'Conectar Hevy' })).toHaveAttribute('href', '/ajustes?periodo=30d');
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByText('Solo entrenos del reloj')).toBeInTheDocument();
   });
@@ -89,11 +91,11 @@ describe('SessionsHeader', () => {
     expect(button()).toHaveFocus();
   });
 
-  it.each(['INVALID_HEVY_KEY', 'HEVY_NOT_CONFIGURED'])('%s links to Ajustes', async (code) => {
+  it.each(['INVALID_HEVY_KEY', 'HEVY_NOT_CONFIGURED'])('%s links to Ajustes, with the period', async (code) => {
     mockFetch(failed(409, code));
     show();
     await userEvent.click(button());
-    expect(await screen.findByRole('link', { name: /en Ajustes$/ })).toHaveAttribute('href', '/ajustes');
+    expect(await screen.findByRole('link', { name: /en Ajustes$/ })).toHaveAttribute('href', '/ajustes?periodo=30d');
   });
 
   it('if it syncs but the screen cannot be updated, says only that', async () => {
