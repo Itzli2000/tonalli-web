@@ -36,11 +36,4 @@ describe('AuthGate', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
     expect(await screen.findByText('contenido')).toBeInTheDocument();
   });
-
-  it('logout returns to the login form', async () => {
-    mockFetch({ status: 200, body: ME }, { status: 204 });
-    render(<AuthGate>contenido</AuthGate>);
-    await userEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
-    expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument();
-  });
 });

@@ -81,6 +81,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ingest/health-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["IngestController_receiveHistory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SettingsController_get"];
+        put: operations["SettingsController_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/hevy": {
         parameters: {
             query?: never;
@@ -92,6 +124,38 @@ export interface paths {
         put: operations["SettingsController_saveHevyKey"];
         post?: never;
         delete: operations["SettingsController_removeHevyKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sync/hevy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["HevySyncController_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HomeController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -129,16 +193,87 @@ export interface components {
         };
         ApiErrorDto: {
             /** @enum {string} */
-            error: "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "INVALID_INGEST_TOKEN" | "FORBIDDEN_ORIGIN" | "RATE_LIMITED" | "PAYLOAD_TOO_LARGE" | "INVALID_PAYLOAD" | "INVALID_HEVY_KEY" | "HEVY_UNAVAILABLE" | "INTERNAL";
+            error: "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "INVALID_INGEST_TOKEN" | "FORBIDDEN_ORIGIN" | "RATE_LIMITED" | "PAYLOAD_TOO_LARGE" | "INVALID_PAYLOAD" | "INVALID_HEVY_KEY" | "HEVY_UNAVAILABLE" | "HEVY_NOT_CONFIGURED" | "SYNC_IN_PROGRESS" | "INGEST_USER_UNRESOLVED" | "INTERNAL";
             message: string;
         };
         IngestReceiptDto: {
-            /** @enum {boolean} */
-            received: true;
-            /** @description Entries in data.metrics. */
-            metrics: number;
-            /** @description Entries in data.workouts. */
-            workouts: number;
+            /** @description True when this body was cleaned into the Health tables now. */
+            stored: boolean;
+            /** @description True when the same body had already been received and cleaned: nothing changed. */
+            duplicate: boolean;
+        };
+        HistoryDailyValueDto: {
+            /** @example 2025-09-03 */
+            day: string;
+            /** @enum {string} */
+            metric: "steps" | "active_kcal" | "basal_kcal" | "exercise_min" | "resting_hr" | "hrv_sdnn" | "vo2max";
+            value: number;
+        };
+        HistoryBodyMeasurementDto: {
+            /** @enum {string} */
+            metric: "weight_kg" | "body_fat_pct" | "lean_mass_kg";
+            /** Format: date-time */
+            measuredAt: string;
+            value: number;
+            sourceName: string;
+        };
+        HistorySleepNightDto: {
+            /** @example 2025-09-04 */
+            wakeDay: string;
+            /** Format: date-time */
+            sleepStart: string;
+            /** Format: date-time */
+            sleepEnd: string;
+            asleepMin: number;
+            coreMin: number | null;
+            deepMin: number | null;
+            remMin: number | null;
+            awakeMin: number | null;
+        };
+        HistoryWorkoutDto: {
+            /** @example xml:3f2a… */
+            externalId: string;
+            /** @example strength */
+            activityType: string;
+            sourceName: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string;
+            activeKcal: number | null;
+            avgHr: number | null;
+            maxHr: number | null;
+        };
+        HistoryBatchDto: {
+            /**
+             * @description Every day in the batch must fall in this month.
+             * @example 2025-09
+             */
+            month: string;
+            dailyValues: components["schemas"]["HistoryDailyValueDto"][];
+            bodyMeasurements: components["schemas"]["HistoryBodyMeasurementDto"][];
+            sleepNights: components["schemas"]["HistorySleepNightDto"][];
+            workouts: components["schemas"]["HistoryWorkoutDto"][];
+        };
+        UserSettingsDto: {
+            /** @description Minutes of sleep per night. */
+            sleepGoalMin: number;
+            /** @description Steps per day. */
+            stepsGoal: number;
+            /** @description null when no limit is set. */
+            weightLimitKg: number | null;
+            /** @enum {string} */
+            theme: "system" | "light" | "dark";
+        };
+        PutUserSettingsDto: {
+            /** @description Minutes of sleep per night. */
+            sleepGoalMin?: number;
+            /** @description Steps per day. */
+            stepsGoal?: number;
+            /** @description null when no limit is set. */
+            weightLimitKg?: number | null;
+            /** @enum {string} */
+            theme?: "system" | "light" | "dark";
         };
         HevySettingsDto: {
             configured: boolean;
@@ -150,6 +285,136 @@ export interface components {
         PutHevyKeyDto: {
             /** @description The personal API key from Hevy's developer site. Write-only. */
             apiKey: string;
+        };
+        HevySyncResultDto: {
+            /**
+             * @description backfill the first time, events afterwards.
+             * @enum {string}
+             */
+            mode: "backfill" | "events";
+            workoutsUpserted: number;
+            workoutsDeleted: number;
+            /** @description Hevy pages read. */
+            pages: number;
+        };
+        ComparisonDto: {
+            /** @enum {string} */
+            status: "ok" | "no_data_to_compare";
+            previous: number | null;
+            /** @description Current minus previous, as both are shown. */
+            delta: number | null;
+            /** @enum {string} */
+            window: "4w" | "30d" | "month";
+        };
+        WeeklyIndicatorDto: {
+            /** @description null means no data; 0 is a value. */
+            value: number | null;
+            /** @enum {string} */
+            unit: "kg" | "%" | "kcal" | "min" | "steps" | "sessions";
+            comparison: components["schemas"]["ComparisonDto"];
+            /**
+             * Format: date
+             * @description Last day with data in the week shown.
+             */
+            asOf: string | null;
+            /** @description The week shown ended more than 7 days ago. */
+            stale: boolean;
+        };
+        ComparedIndicatorDto: {
+            /** @description null means no data; 0 is a value. */
+            value: number | null;
+            /** @enum {string} */
+            unit: "kg" | "%" | "kcal" | "min" | "steps" | "sessions";
+            comparison: components["schemas"]["ComparisonDto"];
+        };
+        GoalIndicatorDto: {
+            /** @description null means no data; 0 is a value. */
+            value: number | null;
+            /** @enum {string} */
+            unit: "kg" | "%" | "kcal" | "min" | "steps" | "sessions";
+            goal: number;
+        };
+        HomeIndicatorsDto: {
+            /** @description Average of the latest week with weigh-ins, against 4 weeks earlier. */
+            weight: components["schemas"]["WeeklyIndicatorDto"];
+            /** @description The same, for body fat. */
+            bodyFat: components["schemas"]["WeeklyIndicatorDto"];
+            /** @description Average total energy of 30 days, against the 30 before. */
+            energy: components["schemas"]["ComparedIndicatorDto"];
+            /** @description Average of 14 nights. */
+            sleep: components["schemas"]["GoalIndicatorDto"];
+            /** @description Average of 30 days. */
+            steps: components["schemas"]["GoalIndicatorDto"];
+            /** @description This calendar month up to asOf, against all of last month. */
+            strength: components["schemas"]["ComparedIndicatorDto"];
+        };
+        RangeDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+        };
+        PointDto: {
+            /**
+             * Format: date
+             * @description The day, or the Monday of the week.
+             */
+            date: string;
+            /** @description null means no data: never draw a line through it. */
+            value: number | null;
+            /** @description Few days with data behind this value. */
+            lowConfidence?: boolean;
+        };
+        GapDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @enum {string} */
+            kind: "no_weigh_ins";
+            /** @description Text for the user, in Spanish. */
+            label: string;
+        };
+        SeriesDto: {
+            range: components["schemas"]["RangeDto"];
+            points: components["schemas"]["PointDto"][];
+            gaps: components["schemas"]["GapDto"][];
+        };
+        UsualRangeDto: {
+            low: number;
+            high: number;
+        };
+        WeightAlertDto: {
+            weeksAbove: number;
+            limitKg: number;
+            /** Format: date */
+            since: string;
+        };
+        StaleSourceDto: {
+            /** @enum {string} */
+            source: "health" | "hevy";
+            /** Format: date-time */
+            lastDataAt: string | null;
+        };
+        HomeDto: {
+            /**
+             * Format: date
+             * @description The last complete day in Mexico City; nothing after it counts.
+             */
+            asOf: string;
+            indicators: components["schemas"]["HomeIndicatorsDto"];
+            /** @description Negative above the limit; null without a limit or a weight. */
+            marginToLimitKg: number | null;
+            weightLimitKg: number | null;
+            /** @description The last 12 complete weeks. */
+            weightSeries: components["schemas"]["SeriesDto"];
+            /** @description Lowest and highest week of the series. */
+            usualRange: components["schemas"]["UsualRangeDto"] | null;
+            /** @description Text for the user, in Spanish. */
+            summary: string;
+            /** @description Always null until the alert exists (M8). */
+            weightAlert: components["schemas"]["WeightAlertDto"] | null;
+            staleSources: components["schemas"]["StaleSourceDto"][];
         };
     };
     responses: never;
@@ -296,8 +561,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Received and counted; nothing is stored yet. */
-            202: {
+            /** @description Stored, or already had it. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -307,6 +572,145 @@ export interface operations {
             };
             /** @description INVALID_INGEST_TOKEN. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description INVALID_PAYLOAD: kept raw with its error. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description INGEST_USER_UNRESOLVED: not exactly one user. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    IngestController_receiveHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HistoryBatchDto"];
+            };
+        };
+        responses: {
+            /** @description Stored, or already had it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestReceiptDto"];
+                };
+            };
+            /** @description INVALID_INGEST_TOKEN. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description INVALID_PAYLOAD: kept raw with its error. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description INGEST_USER_UNRESOLVED: not exactly one user. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SettingsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The defaults when nothing has been saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSettingsDto"];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SettingsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutUserSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSettingsDto"];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description INVALID_PAYLOAD; nothing is saved. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -410,6 +814,90 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    HevySyncController_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HevySyncResultDto"];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SYNC_IN_PROGRESS or HEVY_NOT_CONFIGURED. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description INVALID_HEVY_KEY. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description HEVY_UNAVAILABLE (also when Hevy rate-limits). */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    HomeController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What Inicio shows. Without data, 200 with nulls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeDto"];
+                };
             };
             /** @description No session (UNAUTHENTICATED). */
             401: {
