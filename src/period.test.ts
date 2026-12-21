@@ -1,4 +1,6 @@
-import { apiQuery, keepPeriod, readPeriod, reportLink, reportOrigin, writePeriod, type Period } from './period';
+import {
+  apiQuery, defaultStages, keepPeriod, readPeriod, readStages, readView, reportLink, reportOrigin, writePeriod, writeStages, type Period,
+} from './period';
 
 const read = (search: string) => readPeriod(new URLSearchParams(search));
 const write = (search: string, period: Period) => writePeriod(new URLSearchParams(search), period).toString();
@@ -82,5 +84,48 @@ describe('the report link', () => {
     const back = reportOrigin(search);
     expect(`${back.to.pathname}${back.to.search}`).toBe(to);
     expect(back.name).toBe(name);
+  });
+});
+
+describe('the stages of the report', () => {
+  const stage = (id: string, startsOn: string, endsOn: string | null = null) => ({ id, startsOn, endsOn });
+  const TODAY = '2026-12-20';
+
+  it.each<[string, ReturnType<typeof stage>[], { now: string; before: string }]>([
+    ['one stage: its own first week', [stage('a', '2026-11-02')], { now: 'a', before: 'inicio' }],
+    ['two: the latest against the one before', [stage('b', '2026-11-02'), stage('a', '2026-05-11', '2026-10-25')], { now: 'b', before: 'a' }],
+    ['three: the latest two', [stage('c', '2026-11-02'), stage('b', '2026-05-11', '2026-10-25'), stage('a', '2026-02-02', '2026-05-03')], { now: 'c', before: 'b' }],
+    ['a future one is never the default', [stage('f', '2027-02-01'), stage('b', '2026-11-02', '2026-12-31'), stage('a', '2026-05-11', '2026-10-25')], { now: 'b', before: 'a' }],
+    ['only future ones: the latest of them', [stage('g', '2027-06-01'), stage('f', '2027-02-01', '2027-05-01')], { now: 'g', before: 'inicio' }],
+  ])('%s', (_, stages, expected) => {
+    expect(defaultStages(stages, TODAY)).toEqual(expected);
+  });
+
+  const stages = [stage('c', '2026-11-02'), stage('b', '2026-05-11', '2026-10-25'), stage('a', '2026-02-02', '2026-05-03')];
+  it.each<[string, { now: string; before: string }]>([
+    ['vista=etapas', { now: 'c', before: 'b' }],
+    ['vista=etapas&ahora=b&antes=a', { now: 'b', before: 'a' }],
+    ['vista=etapas&ahora=b', { now: 'b', before: 'a' }],
+    ['vista=etapas&ahora=a&antes=inicio', { now: 'a', before: 'inicio' }],
+    ['vista=etapas&ahora=borrada&antes=a', { now: 'c', before: 'a' }],
+    ['vista=etapas&ahora=b&antes=b', { now: 'b', before: 'a' }],
+    ['vista=etapas&ahora=b&antes=borrada', { now: 'b', before: 'a' }],
+  ])('"%s" is read as %j', (search, choice) => {
+    expect(readStages(new URLSearchParams(search), stages, TODAY)).toEqual(choice);
+  });
+
+  it.each<[{ now: string; before: string }, string]>([
+    [{ now: 'c', before: 'b' }, 'periodo=7d&vista=etapas'],
+    [{ now: 'b', before: 'a' }, 'periodo=7d&vista=etapas&ahora=b'],
+    [{ now: 'c', before: 'inicio' }, 'periodo=7d&vista=etapas&antes=inicio'],
+    [{ now: 'a', before: 'inicio' }, 'periodo=7d&vista=etapas&ahora=a'],
+  ])('%j is written without its defaults', (choice, search) => {
+    expect(writeStages(new URLSearchParams('periodo=7d&vista=etapas&ahora=x&antes=y'), choice, stages, TODAY).toString()).toBe(search);
+  });
+
+  it('the view is read from the address', () => {
+    expect(readView(new URLSearchParams('vista=etapas'))).toBe('etapas');
+    expect(readView(new URLSearchParams('vista=otra'))).toBe('periodos');
+    expect(readView(new URLSearchParams(''))).toBe('periodos');
   });
 });
