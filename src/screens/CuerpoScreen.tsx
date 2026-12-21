@@ -10,6 +10,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatWeek } from '@/dates';
+import { fitsTwoCharts } from '@/hooks/use-wide-screen';
 import { oneDecimal } from '@/numbers';
 
 type State = { kind: 'loading' } | { kind: 'unavailable' } | { kind: 'ready'; body: Body };
@@ -78,7 +79,7 @@ function NoData() {
 function Report({ body: { weight, bodyFat } }: { body: Body }) {
   const animate = useFirstTime('cuerpo');
   // In one column only the first chart is on the screen on arrival; the other is already drawn.
-  const [inOneRow] = useState(() => window.matchMedia?.('(min-width: 80rem)').matches ?? false);
+  const [inOneRow] = useState(fitsTwoCharts);
   return (
     <div className={cardsClass}>
       <WeeklyCard name="Peso" unit="kg" readings="pesajes" metric={weight} limit={weight.limitKg} band={weight.usualRange} animate={animate}>

@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import type { Exercise } from '@/api/exercise';
 import { makeProgress } from '@/test/exercise';
 import { mockFetch, type FakeAnswer } from '@/test/mock-fetch';
+import { mockWideScreen } from '@/test/wide-screen';
 import { EjercicioScreen } from './EjercicioScreen';
 
 function open(answers: FakeAnswer[], address = '/entrenos/ejercicios/T-1?sesion=A') {
@@ -62,12 +63,14 @@ describe('EjercicioScreen', () => {
   it('without any 1RM in 90 days has no figure', async () => {
     await show(makeProgress({ oneRepMax: [null, null], heaviest: [40, 41], recordsAt: [] }));
     expect(within(card('Progresión')).getByText('Sin datos')).toBeInTheDocument();
-    expect(screen.getByRole('img')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /^Progresión/ })).toBeInTheDocument();
   });
 
   it('without records in 90 days says how many sessions there are', async () => {
     await show(makeProgress({ oneRepMax: [50, 49], recordsAt: [] }));
     expect(within(card('Progresión')).getByText('2 sesiones en 90 días')).toBeInTheDocument();
+    // Said once.
+    expect(screen.getAllByText(/en 90 días/)).toHaveLength(1);
     expect(screen.queryByText(/círculos huecos/)).not.toBeInTheDocument();
     expect(screen.queryByText(/siguiente sesión/)).not.toBeInTheDocument();
   });
@@ -76,6 +79,29 @@ describe('EjercicioScreen', () => {
     await show(makeProgress({ oneRepMax: [50], recordsAt: [] }));
     expect(within(card('Progresión')).getByText('1 sesión en 90 días')).toBeInTheDocument();
     expect(screen.getByText(/^Con la siguiente sesión verás la línea\. 1RM estimado con Epley/)).toBeInTheDocument();
+  });
+
+  it('the tonnage of the last session is the figure of its card', async () => {
+    await show(makeProgress({ volume: [1500, 2000, 1900, 1800, 1700, 1650.5] }));
+    expect(card('Tonelaje por sesión')).toHaveTextContent('1,650.5 kg');
+    expect(within(card('Tonelaje por sesión')).getByText('6 sesiones en 90 días.')).toBeInTheDocument();
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+  });
+
+  it('one session that is a record is counted in the singular', async () => {
+    await show(makeProgress({ oneRepMax: [50], recordsAt: [0] }));
+    expect(within(card('Tonelaje por sesión')).getByText('1 sesión en 90 días.')).toBeInTheDocument();
+  });
+
+  it('when the last session has no tonnage, says the day of the figure', async () => {
+    await show(makeProgress({ oneRepMax: [50, 51, 52], volume: [900, 950, null], recordsAt: [] }));
+    expect(card('Tonelaje por sesión')).toHaveTextContent('950 kg27 oct');
+  });
+
+  it.each([[false, 0], [true, 3]])('with room for two cards: %s, %d bars grow', async (wide, growing) => {
+    mockWideScreen(wide);
+    await show(makeProgress({ oneRepMax: [50, 51, 52], recordsAt: [] }));
+    expect(document.querySelectorAll('[data-testid=bar][class*="animate-"]')).toHaveLength(growing);
   });
 
   it('without sessions in 90 days has one empty card, with the last day, and the records above', async () => {
@@ -89,7 +115,7 @@ describe('EjercicioScreen', () => {
 
   it('sessions without any weight have no chart', async () => {
     await show(makeProgress({ oneRepMax: [null], heaviest: [null], volume: [null], recordsAt: [] }));
-    expect(within(card('Progresión')).getByText('Sin pesos en estas sesiones')).toBeInTheDocument();
+    expect(screen.getAllByText('Sin pesos en estas sesiones')).toHaveLength(2);
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
