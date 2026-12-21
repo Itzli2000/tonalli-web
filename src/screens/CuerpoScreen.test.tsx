@@ -38,10 +38,26 @@ describe('CuerpoScreen', () => {
     expect(within(card('Peso')).getByText('Semana del 29 de diciembre al 4 de enero')).toBeInTheDocument();
   });
 
-  it('explains the usual range, and not the stages, which are not there yet', async () => {
+  it('explains the usual range, and without stages does not name them', async () => {
     await show(makeBody());
     expect(within(card('Peso')).getByText('La franja es donde estuviste la mitad de las semanas.')).toBeInTheDocument();
     expect(screen.queryByText(/etapa/)).not.toBeInTheDocument();
+  });
+
+  it('draws the stages under the weight only, and says where they are', async () => {
+    const stages: Body['stages'] = [
+      { id: 'a', name: 'Etapa A', kind: 'deficit', startsOn: '2025-09-01', endsOn: '2025-11-30' },
+      { id: 'b', name: 'Etapa B', kind: 'maintenance', startsOn: '2025-12-08', endsOn: null },
+    ];
+    await show(makeBody({ stages }));
+    expect(card('Peso').querySelectorAll('[data-testid=stage]')).toHaveLength(2);
+    expect(card('Grasa').querySelectorAll('[data-testid=stage]')).toHaveLength(0);
+    expect(within(card('Peso')).getByText('La franja es donde estuviste la mitad de las semanas. Abajo, tus etapas.')).toBeInTheDocument();
+  });
+
+  it('with stages and without a usual range still says where they are', async () => {
+    await show(makeBody({ usualRange: null, stages: [{ id: 'a', name: 'Etapa A', kind: 'other', startsOn: '2025-09-01', endsOn: null }] }));
+    expect(within(card('Peso')).getByText('Abajo, tus etapas.')).toBeInTheDocument();
   });
 
   it('without a usual range does not explain it', async () => {
