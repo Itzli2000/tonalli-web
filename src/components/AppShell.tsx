@@ -1,13 +1,14 @@
 import { Link, Outlet, ScrollRestoration } from 'react-router';
 import { cn } from 'cn';
 import { AuthGate } from './AuthGate';
+import { Logo } from './Logo';
 import { Main } from './Main';
 import { Navigation } from './Navigation';
 
-/** "Jueves 17 de diciembre", as in the mockups (Intl adds a comma after the weekday). */
-function formatToday(date: Date): string {
+/** "Jueves 17 de diciembre", or "Jue 17 de diciembre" (Intl adds a comma after the weekday). */
+function formatToday(date: Date, weekday: 'long' | 'short'): string {
   const text = new Intl.DateTimeFormat('es-MX', {
-    weekday: 'long',
+    weekday,
     day: 'numeric',
     month: 'long',
     timeZone: 'America/Mexico_City',
@@ -25,6 +26,7 @@ function formatToday(date: Date): string {
  * (has-[nav]) and leaves room for it: under the content on mobile, at the left on desktop.
  */
 export function AppShell() {
+  const now = new Date();
   return (
     <div
       className={cn(
@@ -40,15 +42,20 @@ export function AppShell() {
           to="/"
           viewTransition
           className={cn(
-            'flex min-h-11 items-center font-display text-[22px]',
-            // On desktop the wordmark is the top of the sidebar.
+            'flex min-h-11 items-center gap-2 font-display text-[22px]',
+            // On desktop the wordmark is the top of the sidebar, with the columns of its icons and labels.
             'lg:group-has-[nav]/shell:fixed lg:group-has-[nav]/shell:top-6.5 lg:group-has-[nav]/shell:left-7',
-            'lg:group-has-[nav]/shell:z-20 lg:group-has-[nav]/shell:text-[26px]',
+            'lg:group-has-[nav]/shell:z-20 lg:group-has-[nav]/shell:gap-3 lg:group-has-[nav]/shell:text-[26px]',
           )}
         >
+          <Logo className="h-5 lg:group-has-[nav]/shell:h-6 lg:group-has-[nav]/shell:w-5" />
           Tonalli
         </Link>
-        <p className="text-[13px] text-muted-foreground lg:group-has-[nav]/shell:text-[15px]">{formatToday(new Date())}</p>
+        <p className="text-[13px] text-muted-foreground lg:group-has-[nav]/shell:text-[15px]">
+          {/* The longest full date fits in one line from 360 px. A screen reader always gets the full one. */}
+          <span aria-hidden="true" className="min-[360px]:hidden">{formatToday(now, 'short')}</span>
+          <span className="max-[360px]:sr-only">{formatToday(now, 'long')}</span>
+        </p>
       </header>
       <AuthGate>
         <Navigation />
