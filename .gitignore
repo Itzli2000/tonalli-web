@@ -4,6 +4,9 @@ coverage/
 .env
 .env.*
 !.env.example
+# Playwright
+test-results/
+playwright-report/
 *.log
 *.tsbuildinfo
 .DS_Store

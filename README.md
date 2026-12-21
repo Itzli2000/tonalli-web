@@ -34,6 +34,16 @@ Requirements: Node 24 (`nvm use` reads `.nvmrc`) and pnpm.
    pnpm build
    ```
 
+## End to end (local only)
+
+`pnpm test:e2e` runs Playwright against the real API and its Postgres, on this machine. It never runs in CI.
+
+1. Start `tonalli-api` on port 3000 with the Postgres of its `docker-compose.yml` (port 5433), as its README says.
+2. Create a made-up local user there: `pnpm user:create --email e2e@example.com`, with a password you invent. Never a real account.
+3. Copy `e2e/example.env` to `.env.e2e` (git ignores it) and write that password in it.
+4. Install a browser once with `pnpm exec playwright install chromium`, or set `E2E_CHROMIUM` to one you already have.
+5. Run `pnpm test:e2e`. Before each run `e2e/seed.sql` loads three made-up years of days, Hevy workouts and three stages for that user. It refuses any database that is not that local one. It runs again on every run because a rebuild of the API replaces the rows of `daily_summary`.
+
 ## API contract
 
 The web app never writes API types by hand. They come from the API's OpenAPI contract:
