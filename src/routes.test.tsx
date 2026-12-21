@@ -16,11 +16,11 @@ const ANSWERS: Record<string, unknown> = {
   '/settings/hevy': { configured: false, last4: null, hevyUsername: null },
 };
 
-function openAt(path: string, signedIn = true) {
+function openAt(path: string, { signedIn = true, answers = ANSWERS } = {}) {
   const fetchMock = vi.fn(async (url: string) => {
     if (url === '/auth/logout') return new Response(null, { status: 204 });
     if (url === '/auth/me' && !signedIn) return new Response('{}', { status: 401 });
-    return new Response(JSON.stringify(ANSWERS[url]), { status: 200 });
+    return new Response(JSON.stringify(answers[url]), { status: 200 });
   });
   vi.stubGlobal('fetch', fetchMock);
   render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
@@ -33,7 +33,10 @@ describe('routes', () => {
     vi.stubGlobal('scrollTo', vi.fn());
     mockWideScreen(false);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it('goes from Inicio to Ajustes and back without checking the session again', async () => {
     const fetchMock = openAt('/');
@@ -65,6 +68,24 @@ describe('routes', () => {
     expect(await heading('Actividad')).toBeInTheDocument();
   });
 
+  it('goes from Inicio to Actividad', async () => {
+    openAt('/');
+    await heading('Inicio');
+    await userEvent.click(screen.getByRole('link', { name: 'Actividad' }));
+    expect(await heading('Actividad')).toBeInTheDocument();
+  });
+
+  it('a screen that breaks says so in Spanish, and the others still open', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    openAt('/actividad', { answers: { ...ANSWERS, '/activity': {} } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Algo salió mal');
+    expect(screen.getByRole('button', { name: 'Recargar' })).toBeInTheDocument();
+    expect(screen.queryByText(/Unexpected Application Error/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'Inicio' }));
+    expect(await heading('Inicio')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('sends an unknown address to Inicio', async () => {
     openAt('/no-existe');
     expect(await heading('Inicio')).toBeInTheDocument();
@@ -78,7 +99,7 @@ describe('routes', () => {
   });
 
   it('without a session shows only the login, on any address', async () => {
-    openAt('/ajustes', false);
+    openAt('/ajustes', { signedIn: false });
     expect(await heading('Inicia sesión')).toBeInTheDocument();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });

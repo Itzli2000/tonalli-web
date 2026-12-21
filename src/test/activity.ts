@@ -2,6 +2,7 @@ import type { Activity } from '@/api/activity';
 import { addDays } from '@/dates';
 
 type Days = (number | null)[];
+type Months = (number | null)[];
 const DAYS = 90;
 const WEEKLY_DAYS = 63;
 
@@ -19,6 +20,12 @@ function average(values: Days): number | null {
   return known.length < 4 ? null : Math.round(known.reduce((sum, value) => sum + value, 0) / known.length);
 }
 
+/** "2025-12" is one month before 2026-01-15. */
+function monthBefore(day: string, count: number): string {
+  const [year, month] = day.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1 - count)).toISOString().slice(0, 7);
+}
+
 interface Options {
   asOf?: string;
   activeKcal?: Days;
@@ -27,9 +34,15 @@ interface Options {
   sleep?: Days;
   stepsGoal?: number;
   sleepGoalMin?: number;
+  vo2max?: Months;
+  restingHr?: Months;
+  hrvSdnn?: Months;
 }
 
-/** A made-up answer of GET /activity: the 90 days from 2025-10-18 to 2026-01-15. */
+/**
+ * A made-up answer of GET /activity: the 90 days from 2025-10-18 to 2026-01-15, and the 12 months
+ * from February 2025 to January 2026.
+ */
 export function makeActivity({
   asOf = '2026-01-15',
   activeKcal = days(600, 100),
@@ -38,6 +51,9 @@ export function makeActivity({
   sleep = days(420, 60),
   stepsGoal = 10000,
   sleepGoalMin = 420,
+  vo2max = [40.1, 40, 40.4, 40.6, 41, 40.9, 41.3, 41.5, 41.4, 41.8, 42, 42.3],
+  restingHr = [63, 64, 63, 62, 62, 61, 62, 60, 60, 59, 60, 59],
+  hrvSdnn = [41, 40, 42, 43, 42, 44, 44, 45, 45, 46, 46, 48],
 }: Options = {}): Activity {
   const day = (index: number) => addDays(asOf, index - (DAYS - 1));
   const range = { from: day(0), to: asOf };
@@ -80,11 +96,35 @@ export function makeActivity({
     sleepAvg7: average7(sleep),
     sleepGoalMin,
     sleepGoalNights: count(sleep, sleepGoalMin),
-    fitnessMonthly: [],
-    last14: [],
+    fitnessMonthly: vo2max.map((value, index) => ({
+      month: monthBefore(asOf, vo2max.length - 1 - index),
+      vo2max: value,
+      restingHr: restingHr[index],
+      hrvSdnn: hrvSdnn[index],
+      sleepMin: null,
+    })),
+    last14: Array.from({ length: 14 }, (_, position) => {
+      const index = DAYS - 14 + position;
+      const active = activeKcal[index];
+      // The watch sends the calories and the exercise together.
+      const total = active === null ? null : totalKcal[index];
+      return {
+        day: day(index),
+        activeKcal: active,
+        basalKcal: active === null || total === null ? null : total - active,
+        totalKcal: total,
+        steps: steps[index],
+        exerciseMin: active === null ? null : 30 + (position * 7) % 40,
+        sleepMin: sleep[index],
+      };
+    }),
   };
 }
 
 const nothing: Days = Array<null>(DAYS).fill(null);
+export const noMonths: Months = Array<null>(12).fill(null);
 /** What GET /activity answers to a user who has not sent anything yet. */
-export const emptyActivity = makeActivity({ activeKcal: nothing, totalKcal: nothing, steps: nothing, sleep: nothing });
+export const emptyActivity = makeActivity({
+  activeKcal: nothing, totalKcal: nothing, steps: nothing, sleep: nothing,
+  vo2max: noMonths, restingHr: noMonths, hrvSdnn: noMonths,
+});
