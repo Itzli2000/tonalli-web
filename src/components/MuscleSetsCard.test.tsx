@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { makeTraining } from '@/test/training';
+import { compared, makeTraining } from '@/test/training';
 import { MuscleSetsCard } from './MuscleSetsCard';
 
 const show = (options: Parameters<typeof makeTraining>[0], animate = false) =>
@@ -36,9 +36,27 @@ describe('MuscleSetsCard', () => {
     expect(screen.getByText(text)).toBeInTheDocument();
   });
 
-  it('with only zeros leaves the bars empty', () => {
-    show({ groups: [['legs', 0], ['back', 0]] });
-    expect(screen.getAllByRole('progressbar').map((bar) => bar.getAttribute('aria-valuenow'))).toEqual(['0', '0']);
+  it('with one group above zero still draws every bar', () => {
+    show({ groups: [['legs', 0], ['back', 0.2]] });
+    expect(screen.getAllByRole('progressbar').map((bar) => bar.getAttribute('aria-valuenow'))).toEqual(['0', '100']);
+  });
+
+  it('with weeks but no sets in any group says so, in place of the bars', () => {
+    show({ weeks: 3, groups: [['legs', 0], ['back', 0], ['core', 0]] });
+    expect(screen.getByText('Sin series de Hevy en estas semanas')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Promedio|Una serie cuenta/)).not.toBeInTheDocument();
+  });
+
+  it.each(['average', 'first_last'] as const)('with no sets in any group still shows the comparison: %s', (kind) => {
+    const training = compared(makeTraining({ weeks: 3, groups: [['legs', 0], ['back', 0]] }), kind, undefined, [['all', 12, 0], ['legs', 6, 0], ['back', 6, 0]]);
+    const { comparison, setsComparison } = training;
+    render(<MuscleSetsCard muscles={training.muscles} comparison={{ kind: comparison!.kind, asOf: '2026-01-11', sets: setsComparison! }} />);
+    expect(screen.getByText('Sin series de Hevy en estas semanas')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Series por semana, antes y ahora' })).toBeInTheDocument();
+    expect(screen.getByText(/Por eso los grupos suman más que Todas/)).toBeInTheDocument();
+    expect(screen.queryByText(/Las barras/)).not.toBeInTheDocument();
   });
 
   it('without sets of Hevy says so', () => {

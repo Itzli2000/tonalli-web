@@ -1,0 +1,267 @@
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import type { Report } from '@/api/report';
+import { comparedMetric, emptyReport, makeReport, notComparedMetric } from '../test/report';
+import { mockFetch } from '../test/mock-fetch';
+import { allowSelect } from '../test/stages';
+import { InformeScreen } from './InformeScreen';
+
+function open(address = '/informe') {
+  const router = createMemoryRouter([{ path: '/informe', element: <InformeScreen /> }, { path: '*', element: <p>Otra</p> }], { initialEntries: [address] });
+  render(<RouterProvider router={router} />);
+  return router;
+}
+async function show(report: Report, address?: string) {
+  const fetchMock = mockFetch({ status: 200, body: report });
+  const router = open(address);
+  await screen.findByRole('table');
+  return { fetchMock, router };
+}
+const row = (name: string) => screen.getByRole('rowheader', { name: new RegExp(`^${name}`) }).closest('tr')!;
+const figures = (name: string) => within(row(name)).getAllByRole('cell').map((cell) => cell.textContent);
+
+describe('InformeScreen', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('asks the report of the period of the address, without "Comparar"', async () => {
+    const { fetchMock } = await show(makeReport(), '/informe?periodo=30d&comparar=si');
+    expect(fetchMock).toHaveBeenCalledWith('/report?period=30d', expect.objectContaining({ credentials: 'include' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Informe' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '30 días' })).toBeChecked();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it('shows the 10 rows in their four groups, with their units', async () => {
+    await show(makeReport());
+    const groups = screen.getAllByRole('rowheader').filter((cell) => cell.getAttribute('scope') === 'rowgroup');
+    expect(groups.map((group) => group.textContent)).toEqual(['Cuerpo', 'Actividad', 'Condición física', 'Entrenos por semana']);
+    expect(figures('Peso')).toEqual(['82.3 kg', '80.9 kg', '−1.4 kg']);
+    expect(figures('Grasa corporal')).toEqual(['21.9 %', '20.5 %', '−1.4 puntos']);
+    expect(figures('Pasos al día')).toEqual(['9,450', '10,210', '+760']);
+    expect(figures('Gasto diario')).toEqual(['2,410 kcal', '2,440 kcal', '+30 kcal']);
+    expect(figures('Sueño')).toEqual(['6 h 39 min', '6 h 52 min', '+13 min']);
+    expect(figures('VO2max')).toEqual(['41.2', '42.3', '+1.1']);
+    expect(figures('FC en reposo')).toEqual(['59 lpm', '57 lpm', '−2 lpm']);
+    expect(figures('HRV \\(SDNN\\)')).toEqual(['47 ms', '49 ms', '+2 ms']);
+    expect(figures('Sesiones de fuerza')).toEqual(['2.4', '3.2', '+0.8']);
+    expect(figures('Series')).toEqual(['38', '41', '+3']);
+    expect(screen.getByText('Promedios de cada periodo. El cambio de la grasa va en puntos porcentuales.')).toBeInTheDocument();
+  });
+
+  it('a row without enough data says so, and the others compare', async () => {
+    await show(makeReport({ metrics: { vo2max: notComparedMetric('vo2max') } }));
+    expect(figures('VO2max')).toEqual(['Sin datos para comparar']);
+    expect(figures('FC en reposo')).toHaveLength(3);
+  });
+
+  it('says the two ranges in one line', async () => {
+    await show(makeReport());
+    expect(screen.getByText(/^Antes: 22 jun al 20 sep\./).closest('p')!.textContent).toBe('Antes: 22 jun al 20 sep. Ahora: 21 sep al 20 dic.');
+  });
+
+  it('in Año a row with other weeks says them under its name', async () => {
+    await show(
+      makeReport({
+        kind: 'first_last',
+        metrics: { bodyFat: { ...comparedMetric('bodyFat', 26, 23.8), beforeRange: { from: '2026-02-02', to: '2026-02-08' }, nowRange: { from: '2026-12-14', to: '2026-12-20' } } },
+      }),
+      '/informe?periodo=anio',
+    );
+    expect(within(row('Grasa corporal')).getByRole('rowheader')).toHaveTextContent('Grasa corporal2 al 8 feb contra 14 al 20 dic');
+    expect(within(row('Peso')).getByRole('rowheader')).toHaveTextContent(/^Peso$/);
+    expect(screen.getByText(/^Cada cifra es de una sola semana\./)).toBeInTheDocument();
+  });
+
+  it('between two periods a row never says its weeks: they are those of the line above', async () => {
+    await show(makeReport({ metrics: { weight: { ...comparedMetric('weight', 82, 81), beforeRange: { from: '2026-06-29', to: '2026-09-20' }, nowRange: { from: '2026-09-21', to: '2026-12-20' } } } }));
+    expect(within(row('Peso')).getByRole('rowheader')).toHaveTextContent(/^Peso$/);
+  });
+
+  it('under 375 px the name goes on its own line and is still the header of its three figures', async () => {
+    await show(makeReport());
+    const weight = row('Peso');
+    expect(weight).toHaveClass('max-[374px]:grid');
+    expect(within(weight).getByRole('rowheader')).toHaveClass('max-[374px]:col-span-3');
+    expect(within(weight).getAllByRole('cell')).toHaveLength(3);
+  });
+
+  it('a report without any data says that nothing can be compared, in every row', async () => {
+    await show(emptyReport);
+    expect(screen.getAllByText('Sin datos para comparar')).toHaveLength(10);
+    expect(screen.getByText('Aún no hay una semana completa en este periodo.')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/NaN|null/);
+  });
+
+  it.each([
+    ['/informe', '/cuerpo', 'Cuerpo'],
+    ['/informe?de=actividad&periodo=7d', '/actividad?periodo=7d', 'Actividad'],
+    ['/informe?de=nada', '/cuerpo', 'Cuerpo'],
+  ])('at %s the link at the top goes back to %s', async (address, to, name) => {
+    await show(makeReport(), address);
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', to);
+  });
+
+  it('an unknown origin is taken out of the address', async () => {
+    const { router } = await show(makeReport(), '/informe?de=nada&periodo=7d');
+    expect(router.state.location.search).toBe('?periodo=7d');
+  });
+
+  it('changing the period keeps where it came from', async () => {
+    mockFetch({ status: 200, body: makeReport() }, { status: 200, body: makeReport() });
+    const router = open('/informe?de=entrenos');
+    await screen.findByRole('table');
+    await userEvent.click(screen.getByRole('radio', { name: 'Año' }));
+    expect(router.state.location.search).toBe('?de=entrenos&periodo=anio');
+  });
+
+  it('after two quick changes shows the last one, although its answer arrives first', async () => {
+    const answers = new Map<string, (report: Report) => void>();
+    const fetchMock = mockFetch({ status: 200, body: makeReport() });
+    open();
+    await screen.findByRole('table');
+    fetchMock.mockImplementation(
+      (url?: unknown) =>
+        new Promise((resolve) => answers.set(String(url), (body) => resolve(new Response(JSON.stringify(body), { status: 200 })))),
+    );
+    await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando el informe…');
+    await userEvent.click(screen.getByRole('radio', { name: 'Año' }));
+    await act(async () => answers.get('/report?period=ytd')!(makeReport({ kind: 'first_last' })));
+    await act(async () => answers.get('/report?period=30d')!(makeReport()));
+    expect(screen.getByText(/^Antes: 5 al 11 ene\./)).toBeInTheDocument();
+  });
+
+  it('if it fails offers to try again, with the selector in place', async () => {
+    mockFetch(new Error('offline'), { status: 200, body: makeReport() });
+    open();
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar el informe');
+    expect(screen.getByRole('radiogroup', { name: 'Periodo' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+  });
+
+  describe('by stages', () => {
+    // Made-up stages, newest first. The first one is open; dates far in the past, so they have all started.
+    const stages = [
+      { id: 'c', name: 'Etapa C', kind: 'other', startsOn: '2024-11-04', endsOn: null, note: null },
+      { id: 'b', name: 'Etapa B', kind: 'deficit', startsOn: '2024-05-13', endsOn: '2024-10-27', note: null },
+      { id: 'a', name: 'Etapa A', kind: 'transition', startsOn: '2024-02-05', endsOn: '2024-05-05', note: null },
+    ];
+    const stageReport = (before: string | null, now: string) =>
+      ({
+        ...makeReport(),
+        before: { range: { from: '2024-05-13', to: '2024-10-27' }, weeks: 24, stage: before ? { ...stages.find(({ id }) => id === before)!, note: undefined } : null },
+        now: { range: { from: '2024-11-04', to: '2026-12-20' }, weeks: 110, stage: { ...stages.find(({ id }) => id === now)! } },
+      }) as Report;
+
+    /** Answers by address: the stages, and a report for any query. */
+    function answer(list = stages, report: (url: string) => Report = () => stageReport('b', 'c')) {
+      const fetchMock = vi.fn(async (url: string) =>
+        new Response(JSON.stringify(url === '/stages' ? { stages: list } : report(url)), { status: 200 }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      return fetchMock;
+    }
+    const reportCalls = (fetchMock: ReturnType<typeof answer>) => fetchMock.mock.calls.map(([url]) => url).filter((url) => url.startsWith('/report'));
+    beforeEach(allowSelect);
+
+    it('compares the latest stage with the one before, and says their dates and weeks', async () => {
+      const fetchMock = answer();
+      open('/informe?vista=etapas&periodo=7d');
+      await screen.findByRole('table');
+      expect(reportCalls(fetchMock)).toEqual(['/report?stage=c&against=b']);
+      expect(screen.getByRole('combobox', { name: 'Antes' })).toHaveTextContent('Etapa B');
+      expect(screen.getByRole('combobox', { name: 'Ahora' })).toHaveTextContent('Etapa C');
+      expect(screen.getByText('13 may al 27 oct 2024, 24 semanas')).toBeInTheDocument();
+      expect(screen.getByText('4 nov 2024 a hoy, 110 semanas')).toBeInTheDocument();
+      expect(screen.queryByRole('radiogroup', { name: 'Periodo' })).not.toBeInTheDocument();
+      expect(screen.getByText('Promedios de cada etapa. El cambio de la grasa va en puntos porcentuales.')).toBeInTheDocument();
+    });
+
+    it('the first option of Antes compares a stage with its own first week, and the stage of Ahora is disabled there', async () => {
+      const fetchMock = answer();
+      const router = open('/informe?vista=etapas');
+      await screen.findByRole('table');
+      await userEvent.click(screen.getByRole('combobox', { name: 'Antes' }));
+      const options = await screen.findAllByRole('option');
+      expect(options.map((option) => option.textContent)).toEqual(['Primera semana de la misma etapa', 'Etapa C', 'Etapa B', 'Etapa A']);
+      expect(screen.getByRole('option', { name: 'Etapa C' })).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.click(screen.getByRole('option', { name: 'Primera semana de la misma etapa' }));
+      await screen.findByRole('table');
+      expect(reportCalls(fetchMock).at(-1)).toBe('/report?stage=c&against=first_week');
+      expect(router.state.location.search).toBe('?vista=etapas&antes=inicio');
+    });
+
+    it('choosing in Ahora the stage of Antes moves Antes to the first option', async () => {
+      const fetchMock = answer();
+      const router = open('/informe?vista=etapas');
+      await screen.findByRole('table');
+      await userEvent.click(screen.getByRole('combobox', { name: 'Ahora' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Etapa B' }));
+      await screen.findByRole('table');
+      expect(screen.getByRole('combobox', { name: 'Antes' })).toHaveTextContent('Primera semana de la misma etapa');
+      expect(reportCalls(fetchMock).at(-1)).toBe('/report?stage=b&against=first_week');
+      expect(router.state.location.search).toBe('?vista=etapas&ahora=b&antes=inicio');
+    });
+
+    it('a stage that no longer exists is the default, and the address is corrected', async () => {
+      const fetchMock = answer();
+      const router = open('/informe?vista=etapas&ahora=borrada&antes=a');
+      await screen.findByRole('table');
+      expect(reportCalls(fetchMock)).toEqual(['/report?stage=c&against=a']);
+      expect(router.state.location.search).toBe('?vista=etapas&antes=a');
+    });
+
+    it('without stages says how to make one, with a link to Ajustes', async () => {
+      answer([]);
+      open('/informe?vista=etapas&periodo=30d');
+      expect(await screen.findByText('Aún no tienes etapas')).toBeInTheDocument();
+      expect(screen.getByText('Ponle nombre y fechas a un periodo, como un déficit, para compararlo con otro.')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Ir a Ajustes' })).toHaveAttribute('href', '/ajustes?periodo=30d');
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    });
+
+    it('a stage that has not started has 0 weeks', async () => {
+      answer([{ id: 'f', name: 'Etapa F', kind: 'other', startsOn: '2099-01-05', endsOn: null, note: null }], () => ({
+        ...emptyReport,
+        now: { range: null, weeks: 0, stage: { id: 'f', name: 'Etapa F', kind: 'other', startsOn: '2099-01-05', endsOn: null } },
+      }));
+      open('/informe?vista=etapas');
+      await screen.findByRole('table');
+      expect(screen.getByText('Empieza el 5 ene 2099, 0 semanas')).toBeInTheDocument();
+      expect(screen.getAllByText('Sin datos para comparar')).toHaveLength(10);
+    });
+
+    it('"Periodos" keeps its period on coming back', async () => {
+      answer();
+      const router = open('/informe?periodo=anio&de=actividad');
+      await screen.findByRole('table');
+      await userEvent.click(screen.getByRole('radio', { name: 'Etapas' }));
+      await screen.findByRole('combobox', { name: 'Ahora' });
+      expect(router.state.location.search).toBe('?periodo=anio&de=actividad&vista=etapas');
+      await userEvent.click(screen.getByRole('radio', { name: 'Periodos' }));
+      expect(screen.getByRole('radio', { name: 'Año' })).toBeChecked();
+      expect(router.state.location.search).toBe('?periodo=anio&de=actividad');
+    });
+
+    it('going to "Periodos" leaves the stages out of the address', async () => {
+      answer();
+      const router = open('/informe?vista=etapas&ahora=b&antes=inicio');
+      await screen.findByRole('table');
+      await userEvent.click(screen.getByRole('radio', { name: 'Periodos' }));
+      expect(router.state.location.search).toBe('');
+    });
+
+    it('a name of 60 characters fits in its list: it is cut, and the list keeps the width of the screen', async () => {
+      const long = 'X'.repeat(60);
+      answer([{ ...stages[0], name: long }, stages[1]], () => stageReport('b', 'c'));
+      open('/informe?vista=etapas');
+      await screen.findByRole('table');
+      const now = screen.getByRole('combobox', { name: 'Ahora' });
+      expect(now).toHaveTextContent(long);
+      // As wide as its column, and not wider: the name is cut by the list, not by the screen.
+      expect(now).toHaveClass('w-full', 'min-w-0');
+    });
+  });
+});

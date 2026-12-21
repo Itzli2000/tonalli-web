@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import type { Home } from '@/api/home';
 import { Alert, AlertTitle } from '@/components/ui/alert';
 import { addDays, formatDay, inMexicoCity } from '@/dates';
+import { useKeepPeriod } from '@/hooks/use-period';
 
 type StaleSource = Home['staleSources'][number];
 
@@ -18,6 +19,7 @@ function message({ source, lastDataAt }: StaleSource, now: Date): string {
 
 /** Says that a source is behind and leads to Ajustes, where the sources are. */
 export function StaleSourceAlert({ source, now = new Date() }: { source: StaleSource; now?: Date }) {
+  const keep = useKeepPeriod();
   return (
     // It is there from the start and nothing is urgent, so it does not interrupt a screen reader.
     <Alert role="status" className="border-transparent bg-warning-surface text-foreground lg:max-w-lg [&>svg]:text-warning-foreground">
@@ -27,7 +29,7 @@ export function StaleSourceAlert({ source, now = new Date() }: { source: StaleSo
       </svg>
       <AlertTitle className="line-clamp-none">
         {/* The link covers the whole alert. */}
-        <Link to="/ajustes" className="after:absolute after:inset-0">
+        <Link to={keep('/ajustes')} className="after:absolute after:inset-0">
           {message(source, now)}
         </Link>
       </AlertTitle>

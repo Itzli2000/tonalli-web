@@ -1,16 +1,15 @@
 import { useId } from 'react';
 import { cn } from 'cn';
 import { DefaultZIndexes, Line, LineChart, ReferenceLine, XAxis, YAxis, ZIndexLayer, type ActiveDotProps } from 'recharts';
-import type { Exercise } from '@/api/exercise';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
-import { formatDay } from '@/dates';
+import { countOf, fromTo, pointDates, pointLabel, slotsOf, type ExercisePoint } from './exercise-points';
 import { upToOne, upToTwo } from '@/numbers';
 import { chartClass, haloClass, lineShape, lineStyle, Reading } from './line-parts';
-import { lastWith, sessionDates } from './session-axis';
+import { lastWith } from './session-axis';
 import { useSize } from './use-size';
 import { CHARACTER, lineScale, placeLabel, type Label } from './weekly-line-geometry';
 
-type Session = Exercise['sessions'][number] & { index: number };
+type Session = ExercisePoint & { index: number };
 
 const LINES = [
   { key: 'oneRepMaxKg', name: '1RM estimado', id: 'one-rep-max', dot: 'fill-series stroke-card', label: 'fill-link' },
@@ -37,18 +36,22 @@ const dotClass = ({ key, dot }: SessionLine, { isRecord }: Session) =>
   key === 'oneRepMaxKg' && isRecord ? 'fill-card stroke-series' : dot;
 
 interface SessionLinesProps {
-  /** Oldest first. At least one has a weight. */
-  sessions: Exercise['sessions'];
+  /** Oldest first: sessions, or the best of each week or month. At least one has a weight. */
+  points: ExercisePoint[];
+  /** The last day of the period. A date of another year says its year. */
+  today: string;
   /** Whether the lines are drawn from left to right. */
   animate?: boolean;
 }
 
-/** The estimated 1RM and the heaviest weight of each session, evenly spaced, with hollow circles on the records. */
-export function SessionLines({ sessions, animate = false }: SessionLinesProps) {
+/** The estimated 1RM and the heaviest weight of each point, evenly spaced, with hollow circles on the records. */
+export function SessionLines({ points, today, animate = false }: SessionLinesProps) {
   const id = useId();
   const { ref, width, height } = useSize<HTMLDivElement>({ width: 326, height: 222 });
 
-  const data: Session[] = sessions.map((session, index) => ({ ...session, index }));
+  // A week or a month without sessions is a gap in the lines.
+  const data: Session[] = slotsOf(points).map((point, index) => ({ ...point, index }));
+  const unit = points[0].unit;
   const end = data.length - 1;
   const lines = LINES.map((line) => {
     const values = data.map((session) => session[line.key]);
@@ -68,12 +71,12 @@ export function SessionLines({ sessions, animate = false }: SessionLinesProps) {
   const records = data.filter(({ isRecord }) => isRecord);
   const description = [
     end === 0
-      ? `Progresión en 1 sesión, el ${formatDay(data[0].day)}`
-      : `Progresión en ${data.length} sesiones, del ${formatDay(data[0].day)} al ${formatDay(data[end].day)}`,
+      ? `Progresión en ${countOf(unit, 1)}, ${unit === 'session' ? 'el ' : ''}${pointLabel(data[0], today)}`
+      : `Progresión en ${countOf(unit, points.length)}, ${fromTo(data[0], data[end], today)}`,
     ...lines.map(({ name, known }) =>
       known.length === 1 ? `${name}: ${kilos(known[0])}` : `${name}: de ${kilos(known[0])} a ${kilos(known[known.length - 1])}`,
     ),
-    records.length > 0 && `Récords: ${records.map(({ day }) => formatDay(day)).join(', ')}`,
+    records.length > 0 && `Récords: ${records.map((point) => pointLabel(point, today)).join(', ')}`,
   ];
 
   /** The last session of a line, the records and a session between two without the figure, which has no line. */
@@ -160,7 +163,7 @@ export function SessionLines({ sessions, animate = false }: SessionLinesProps) {
             isAnimationActive={false}
             content={
               <ChartTooltipContent
-                labelFormatter={(_, [item]) => formatDay((item.payload as Session).day)}
+                labelFormatter={(_, [item]) => pointLabel(item.payload as Session, today)}
                 formatter={(_value, _name, item) => {
                   const session = item.payload as Session;
                   return (
@@ -209,7 +212,7 @@ export function SessionLines({ sessions, animate = false }: SessionLinesProps) {
                 {scaleTexts[i]}
               </text>
             ))}
-            {sessionDates(data.map(({ day }) => day), x, plotLeft, width).map((date) => (
+            {pointDates(data, x, plotLeft, width, today).map((date) => (
               <text key={date.x} x={date.x} y={height - 6} textAnchor="middle" className="fill-muted-foreground">
                 {date.text}
               </text>

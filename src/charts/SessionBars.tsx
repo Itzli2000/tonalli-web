@@ -1,16 +1,15 @@
 import { cn } from 'cn';
 import { Bar, ComposedChart, DefaultZIndexes, ReferenceLine, XAxis, YAxis, ZIndexLayer } from 'recharts';
-import type { Exercise } from '@/api/exercise';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
-import { formatDay } from '@/dates';
+import { countOf, fromTo, pointDates, pointLabel, slotsOf, type ExercisePoint } from './exercise-points';
 import { upToOne, whole } from '@/numbers';
 import { countScale } from './bars-geometry';
 import { chartClass, Reading } from './line-parts';
-import { lastWith, sessionDates } from './session-axis';
+import { lastWith } from './session-axis';
 import { useSize } from './use-size';
 import { CHARACTER } from './weekly-line-geometry';
 
-type Session = Exercise['sessions'][number] & { x: number };
+type Session = ExercisePoint & { x: number };
 
 const config = { volumeKg: { color: 'var(--series)' } } satisfies ChartConfig;
 /** Above the plot and under it, for the dates. As in SessionLines, which is next to it. */
@@ -24,15 +23,20 @@ const SPACE = 4;
 const kilos = (value: number) => `${upToOne.format(value)} kg`;
 
 interface SessionBarsProps {
-  /** Oldest first. At least one has a tonnage. */
-  sessions: Exercise['sessions'];
+  /** Oldest first: sessions, or the average session of each week or month. At least one has a tonnage. */
+  points: ExercisePoint[];
+  /** The last day of the period. A date of another year says its year. */
+  today: string;
   /** Whether the bars grow. */
   animate?: boolean;
 }
 
 /** The tonnage of each session, evenly spaced. The last one, which is the figure of the card, has the full color. */
-export function SessionBars({ sessions, animate = false }: SessionBarsProps) {
+export function SessionBars({ points, today, animate = false }: SessionBarsProps) {
   const { ref, width, height } = useSize<HTMLDivElement>({ width: 326, height: 222 });
+  // A week or a month without sessions leaves its space.
+  const sessions = slotsOf(points);
+  const unit = points[0].unit;
 
   const values = sessions.map(({ volumeKg }) => volumeKg);
   const known = values.filter((value) => value !== null);
@@ -51,8 +55,8 @@ export function SessionBars({ sessions, animate = false }: SessionBarsProps) {
 
   const description = [
     end === 0
-      ? `Tonelaje de 1 sesión, el ${formatDay(sessions[0].day)}`
-      : `Tonelaje de ${sessions.length} sesiones, del ${formatDay(sessions[0].day)} al ${formatDay(sessions[end].day)}`,
+      ? `Tonelaje de ${countOf(unit, 1)}, ${unit === 'session' ? 'el ' : ''}${pointLabel(sessions[0], today)}`
+      : `Tonelaje de ${countOf(unit, points.length)}, ${fromTo(sessions[0], sessions[end], today)}`,
     known.length === 1
       ? kilos(known[0])
       : `De ${kilos(Math.min(...known))} a ${kilos(Math.max(...known))}, el último ${kilos(known[known.length - 1])}`,
@@ -95,7 +99,7 @@ export function SessionBars({ sessions, animate = false }: SessionBarsProps) {
             isAnimationActive={false}
             content={
               <ChartTooltipContent
-                labelFormatter={(_, [item]) => formatDay((item.payload as Session).day)}
+                labelFormatter={(_, [item]) => pointLabel(item.payload as Session, today)}
                 formatter={(_value, _name, item) => {
                   const { volumeKg } = item.payload as Session;
                   return (
@@ -121,7 +125,7 @@ export function SessionBars({ sessions, animate = false }: SessionBarsProps) {
                 {scaleTexts[i]}
               </text>
             ))}
-            {sessionDates(sessions.map(({ day }) => day), x, plotLeft, width).map((date) => (
+            {pointDates(sessions, x, plotLeft, width, today).map((date) => (
               <text key={date.x} x={date.x} y={height - 6} textAnchor="middle" className="fill-muted-foreground">
                 {date.text}
               </text>

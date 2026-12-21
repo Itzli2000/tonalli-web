@@ -23,7 +23,7 @@ Requirements: Node 24 (`nvm use` reads `.nvmrc`) and pnpm.
    pnpm dev
    ```
 
-   To see the API status, start `tonalli-api` on port 3000 (see its README). In development Vite forwards `/health` to it, so `VITE_API_URL` can stay empty.
+   Start `tonalli-api` on port 3000 (see its README). In development Vite forwards the API routes (`/health`, `/auth`, `/body`, `/report`, `/stages` and the rest, listed in `vite.config.ts`) to it, so `VITE_API_URL` can stay empty.
 
 3. Tests, lint, types and build:
 
@@ -33,6 +33,50 @@ Requirements: Node 24 (`nvm use` reads `.nvmrc`) and pnpm.
    pnpm typecheck
    pnpm build
    ```
+
+   `pnpm test:e2e` runs the end-to-end test; see "End to end" below.
+
+## Screens
+
+| Address | Screen |
+|---|---|
+| `/` | Inicio |
+| `/cuerpo` | Weight and body fat by period, with the stages in a row under the weight chart |
+| `/actividad` | Energy, steps, sleep and fitness by period |
+| `/entrenos` | Workouts per month, sets per muscle group and the sessions |
+| `/entrenos/ejercicios/:templateId` | One exercise by period, with its records |
+| `/informe` | The report: the 10 indicators, before and now, by periods or by two stages |
+| `/ajustes` | Sources, goals, theme and the stages: add, edit, delete, and solve an overlap |
+
+Cuerpo, Actividad and Entrenos have the period selector, the calendar button for two dates, the "Comparar" switch and "Ver informe". Ejercicio and Informe have the selector and the calendar, without the switch.
+
+## The address
+
+The period lives in the address, so a link or a reload keeps it. Nothing is saved on the server or in the browser.
+
+| Parameter | Values | Without it |
+|---|---|---|
+| `periodo` | `7d`, `30d`, `90d`, `anio`, `todo`, `fechas` | `90d` |
+| `desde`, `hasta` | `YYYY-MM-DD`, only with `periodo=fechas` | — |
+| `comparar` | `si` | Off |
+| `vista` (Informe) | `etapas` | By periods |
+| `ahora`, `antes` (Informe, `vista=etapas`) | The id of a stage; `antes` also takes `inicio`, the stage's own first week | The default stages |
+| `de` (Informe) | `actividad`, `entrenos` | Cuerpo: where the link at the top goes back to |
+| `sesion` (Entrenos) | The id of the open workout; Ejercicio keeps it for its way back | The newest one |
+
+- A default is never written: `/cuerpo` alone is 90 days without comparison.
+- An unknown value, or dates that are missing, impossible or out of order, are read as if the parameter were not there, and the address is corrected. The API, by contrast, refuses them.
+- Every internal link keeps `periodo`, `desde`, `hasta` and `comparar` (`src/period.ts`).
+
+## End to end (local only)
+
+`pnpm test:e2e` runs Playwright against the real API and its Postgres, on this machine. It never runs in CI.
+
+1. Start `tonalli-api` on port 3000 with the Postgres of its `docker-compose.yml` (port 5433), as its README says.
+2. Create a made-up local user there: `pnpm user:create --email e2e@example.com`, with a password you invent. Never a real account.
+3. Copy `e2e/example.env` to `.env.e2e` (git ignores it) and write that password in it.
+4. Install a browser once with `pnpm exec playwright install chromium`, or set `E2E_CHROMIUM` to one you already have.
+5. Run `pnpm test:e2e`. Before each run `e2e/seed.sql` loads three made-up years of days, Hevy workouts and three stages for that user. It refuses any database that is not that local one. It runs again on every run because a rebuild of the API replaces the rows of `daily_summary`.
 
 ## API contract
 

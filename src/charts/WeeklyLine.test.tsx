@@ -29,6 +29,18 @@ describe('WeeklyLine', () => {
     expect(description).toBe('Peso por semana, del 20 de octubre al 18 de enero. De 81.7 kg a 80.1 kg.');
   });
 
+  it.each([
+    ['4 weeks, every one', 4, ['20 oct', '27 oct', '3 nov', '10 nov']],
+    ['5 weeks, one of every two: only 7 d names five', 5, ['20 oct', '3 nov', '17 nov']],
+    ['a year, four spread to its last week', 50, ['20 oct', '16 feb', '15 jun', '28 sep']],
+    ['more than a year, with the year but the last', 62, ['oct 2025', 'mar 2026', 'ago 2026', '21 dic']],
+    ['a short last stretch, without two dates together', 11, ['20 oct', '17 nov', '29 dic']],
+  ])('names at most four dates: %s', (_, count, dates) => {
+    const { container } = draw(Array.from({ length: count }, (_, week) => 81 - week / 100));
+    const texts = [...container.querySelectorAll('text')].map((text) => text.textContent).filter((text) => /[a-z]/.test(text ?? ''));
+    expect(texts).toEqual(dates);
+  });
+
   it('breaks the line at the weeks without data, hatches them and says their dates', () => {
     const { description, pieces, hatched } = draw(withoutWeeks(5, 6));
     expect(pieces).toBe(2);
@@ -104,6 +116,49 @@ describe('WeeklyLine', () => {
     expect(label()).toHaveTextContent('3 al 9 de noviembre81.5 kgSemana con menos de 3 pesajes');
   });
 
+  describe('with the four weeks before, in 7 d', () => {
+    // The week of 2025-11-17, and the four before it from 2025-10-20.
+    const week = (values: (number | null)[] = [80.1]) => makeSeries(values, [], '2025-11-17');
+    const before = (values: (number | null)[] = [80.6, 80.5, 80.4, 80.2]) => makeSeries(values);
+    const show = (context = before(), series = week(), props: Partial<ComponentProps<typeof WeeklyLine>> = {}) =>
+      draw([], { series, context, ...props });
+    const grey = (container: HTMLElement) => container.querySelectorAll('[data-testid=before]');
+
+    it('draws four small grey dots and one blue, joined by a grey line, with a date each', () => {
+      const { container } = show();
+      expect(grey(container)).toHaveLength(4);
+      for (const dot of grey(container)) expect(dot).toHaveClass('fill-muted-foreground');
+      expect(Number(grey(container)[0].getAttribute('r'))).toBeLessThan(Number(screen.getByTestId('last').getAttribute('r')));
+      expect(screen.getByTestId('last')).toHaveClass('fill-series');
+      expect(container.querySelectorAll('[data-testid=before-line]')).toHaveLength(1);
+      for (const date of ['20 oct', '27 oct', '3 nov', '10 nov', '17 nov']) expect(screen.getByText(date)).toBeInTheDocument();
+    });
+
+    it('breaks the grey line at a week without data, without hatching it', () => {
+      const { container, hatched } = show(before([80.6, 80.5, null, 80.2]));
+      expect(grey(container)).toHaveLength(3);
+      expect(container.querySelectorAll('[data-testid=before-line]')).toHaveLength(2);
+      expect(hatched).toBe(0);
+    });
+
+    it('puts the grey weeks on the same scale', () => {
+      show(before([84.2, 84, 83.8, 83.5]), week([80.1]));
+      expect(screen.getByText('84')).toBeInTheDocument();
+      expect(screen.getByText('80')).toBeInTheDocument();
+    });
+
+    it('tells the week apart from the ones before', () => {
+      const { description } = show(before([80.6, null, 80.4, 80.2]));
+      expect(description).toBe('Peso de la semana del 17 al 23 de noviembre: 80.1 kg. Las 4 semanas anteriores: 80.6 kg, sin pesajes, 80.4 kg, 80.2 kg.');
+    });
+
+    it('reads a grey week with the keyboard', () => {
+      const { container } = show();
+      act(() => screen.getByRole('img').focus());
+      expect(container.querySelector('.recharts-tooltip-wrapper')).toHaveTextContent('20 al 26 de octubre80.6 kg');
+    });
+  });
+
   it('moves only when asked to, and only if motion is welcome', () => {
     const moving = (animate: boolean) =>
       draw(rising, { limit: 82, animate }).container.querySelectorAll('[class*="motion-safe:animate-"]').length;
@@ -111,5 +166,60 @@ describe('WeeklyLine', () => {
     expect(moving(true)).toBe(3);
     document.body.replaceChildren();
     expect(moving(false)).toBe(0);
+  });
+
+  describe('stages', () => {
+    const stage = (name: string, startsOn: string, endsOn: string | null) => ({ id: name, name, kind: 'other' as const, startsOn, endsOn });
+    const bands = (container: HTMLElement) => [...container.querySelectorAll<SVGElement>('[data-testid=stage]')];
+
+    it('draws a band under the dates for each stage, with its name', () => {
+      const { container, description } = draw(falling, {
+        stages: [stage('Etapa A', '2025-09-01', '2025-11-30'), stage('Etapa B', '2025-12-08', null)],
+      });
+      expect(bands(container)).toHaveLength(2);
+      expect(screen.getByText('Etapa A')).toBeInTheDocument();
+      expect(screen.getByText('Etapa B')).toBeInTheDocument();
+      expect(bands(container).map((band) => band.dataset.continues)).toEqual(['false', 'true']);
+      expect(description).toContain('Etapas: Etapa A, del 1 de septiembre de 2025 al 30 de noviembre de 2025; Etapa B, desde el 8 de diciembre de 2025.');
+    });
+
+    it('the open one has a straight right side, and the cut one a straight left side', () => {
+      const { container } = draw(falling, { stages: [stage('Etapa A', '2025-09-01', '2025-11-30'), stage('Etapa B', '2025-12-08', null)] });
+      const [first, second] = bands(container).map((band) => band.querySelector('path')!.getAttribute('d')!);
+      // A rounded corner is an arc: the cut side has none.
+      expect(first.match(/A/g)).toHaveLength(2);
+      expect(second.match(/A/g)).toHaveLength(2);
+    });
+
+    it('a stage without room gives its name to the card, which says it with its notes', () => {
+      const onStagesNote = vi.fn();
+      draw(falling, { stages: [stage('Etapa A', '2025-10-20', '2026-01-14'), stage('Etapa larga', '2026-01-17', null)], onStagesNote });
+      expect(onStagesNote).toHaveBeenLastCalledWith('La última es Etapa larga.');
+      expect(screen.queryByText('La última es Etapa larga.')).not.toBeInTheDocument();
+    });
+
+    it('when every name fits there is no note', () => {
+      const onStagesNote = vi.fn();
+      draw(falling, { stages: [stage('Etapa A', '2025-09-01', null)], onStagesNote });
+      expect(onStagesNote).toHaveBeenLastCalledWith(null);
+    });
+
+    it('a chart without stages can keep their row when side by side, so its dates line up with the other', () => {
+      const { container } = draw(falling, { stages: [], stageRow: 'side-by-side' });
+      expect(container.firstElementChild).toHaveClass('h-55.5', 'xl:h-63');
+    });
+
+    it('without stages has no room for them and no sentence', () => {
+      const { container, description } = draw(falling, { stages: [] });
+      expect(bands(container)).toHaveLength(0);
+      expect(container.firstElementChild).toHaveClass('h-55.5');
+      expect(description).not.toContain('Etapas');
+      expect(screen.queryByText(/La última es/)).not.toBeInTheDocument();
+    });
+
+    it('with stages the chart is taller, so the bands fit under the dates', () => {
+      const { container } = draw(falling, { stages: [stage('Etapa A', '2025-09-01', null)] });
+      expect(container.firstElementChild).toHaveClass('h-63');
+    });
   });
 });

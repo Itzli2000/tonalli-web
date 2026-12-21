@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { makeActivity, noMonths } from '@/test/activity';
+import { compared, makeActivity, noMonths, notCompared, withComparisons } from '@/test/activity';
+import type { Activity } from '@/api/activity';
 import { FitnessCard } from './FitnessCard';
 
 type Options = Parameters<typeof makeActivity>[0];
@@ -125,5 +126,55 @@ describe('FitnessCard', () => {
     for (let i = 0; i < 10; i++) fireEvent.keyDown(chart, { key: 'ArrowRight' });
     expect(label()).toHaveTextContent('diciembre de 2025');
     expect(label()).toHaveTextContent('Sin datos');
+  });
+
+  describe('with "Comparar"', () => {
+    function drawCompared(metrics: Parameters<typeof withComparisons>[1] = {}, key: Activity['period']['key'] = '90d', kind?: 'average' | 'first_last') {
+      const activity = withComparisons(makeActivity({ key, asOf: '2026-12-20' }), metrics, kind);
+      render(<FitnessCard months={activity.fitnessMonthly} compared={{ ...activity.comparison!, ...activity.comparisons!, asOf: activity.asOf, key }} />);
+    }
+
+    it('shows before, now and change under each chart, in place of the other month', () => {
+      drawCompared({ restingHr: compared(61, 59) });
+      const resting = within(metric('FC en reposo'));
+      expect(resting.getByText('Antes').nextElementSibling).toHaveTextContent('61 lpm');
+      expect(resting.getByText('Ahora').nextElementSibling).toHaveTextContent('59 lpm');
+      expect(resting.getByText('Cambio').nextElementSibling).toHaveTextContent('−2 lpm');
+      expect(metric('FC en reposo')).not.toHaveTextContent(/ en enero/);
+      expect(within(metric('VO2max')).getByText('Cambio').nextElementSibling).toHaveTextContent('+1.1');
+    });
+
+    it.each([
+      ['7d', 'los 7 días'],
+      ['30d', 'los 30 días'],
+      ['90d', 'los 90 días'],
+      ['ytd', 'lo que va del año'],
+      ['all', 'todo tu historial'],
+      ['custom', 'las fechas que elegiste'],
+    ] as const)('in %s says that the lines are of 12 months and the comparison of %s', (key, text) => {
+      drawCompared({}, key);
+      expect(screen.getByText(`Las líneas son de 12 meses; la comparación, de ${text}.`)).toBeInTheDocument();
+    });
+
+    it('a metric without enough data says so, and the others compare', () => {
+      drawCompared({ vo2max: notCompared });
+      expect(within(metric('VO2max')).getByText('Sin datos para comparar')).toBeInTheDocument();
+      expect(within(metric('HRV (SDNN)')).getByText('Cambio').nextElementSibling).toHaveTextContent('+2 ms');
+    });
+
+    it('first against last week says the dates of each', () => {
+      drawCompared({
+        hrvSdnn: { ...compared(40, 43), beforeRange: { from: '2026-01-05', to: '2026-01-11' }, nowRange: { from: '2026-12-14', to: '2026-12-20' } },
+      }, 'ytd', 'first_last');
+      expect(within(metric('HRV (SDNN)')).getByText('Antes')).toHaveTextContent('5 al 11 ene');
+      expect(within(metric('HRV (SDNN)')).getByText('Ahora')).toHaveTextContent('14 al 20 dic');
+    });
+  });
+
+  it('without "Comparar" has no subtitle and keeps the month to compare with', () => {
+    draw({ asOf: '2026-12-20' });
+    expect(screen.queryByText(/Las líneas son/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Antes')).not.toBeInTheDocument();
+    expect(within(metric('VO2max')).getByText('40.1 en enero')).toBeInTheDocument();
   });
 });

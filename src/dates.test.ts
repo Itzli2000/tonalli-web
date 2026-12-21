@@ -1,4 +1,4 @@
-import { formatAgo, formatPastDay, formatSessionDay, formatShortPastDay } from './dates';
+import { formatAgo, formatPastDay, formatSessionDay, formatShortPastDay, formatShortPastRange } from './dates';
 
 describe('formatSessionDay', () => {
   it.each([
@@ -39,5 +39,21 @@ describe('formatAgo', () => {
     ['2026-01-15T18:05:00Z', 'hace un momento'],
   ])('%s is "%s"', (instant, text) => {
     expect(formatAgo(new Date(instant), now)).toBe(text);
+  });
+});
+
+describe('formatShortPastRange', () => {
+  it.each([
+    ['2026-01-05', '2026-01-11', '2026-01-15', '5 al 11 ene'],
+    ['2025-10-06', '2025-10-12', '2026-01-15', '6 al 12 oct 2025'],
+    ['2025-09-29', '2025-10-05', '2026-01-15', '29 sep al 5 oct 2025'],
+    // A week that crosses New Year has the year of each side that is not this one.
+    ['2025-12-29', '2026-01-04', '2026-01-15', '29 dic 2025 al 4 ene'],
+    ['2026-12-28', '2027-01-03', '2027-01-10', '28 dic 2026 al 3 ene'],
+    ['2025-12-29', '2026-01-04', '2027-01-10', '29 dic 2025 al 4 ene 2026'],
+    // Last year's week is not this winter's, even if it is the latest one.
+    ['2026-12-21', '2026-12-27', '2027-01-10', '21 al 27 dic 2026'],
+  ])('%s to %s, read on %s, is "%s"', (from, to, today, text) => {
+    expect(formatShortPastRange({ from, to }, today)).toBe(text);
   });
 });

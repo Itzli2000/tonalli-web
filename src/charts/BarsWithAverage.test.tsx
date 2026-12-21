@@ -11,7 +11,7 @@ function draw(values = steps, props: Partial<Props> = {}) {
   const { container } = render(
     <BarsWithAverage
       name="Pasos" bars={stepsBars} averages={stepsAvg7} barName="Pasos" averageName="Promedio de 7 días" averageOfBars
-      lineLabel="Promedio" goal={10000} format={whole.format} {...props}
+      lineLabel="Promedio" goal={10000} format={whole.format} asOf="2026-01-15" {...props}
     />,
   );
   return {
@@ -103,6 +103,73 @@ describe('BarsWithAverage', () => {
     const { label } = draw(steps, { averageOfBars: false, barName: 'Activas', lineLabel: 'Total' });
     act(() => screen.getByRole('img').focus());
     expect(label()).toHaveTextContent(/^18 al 24 de octubreActivas[\d,]+Total[\d,]+$/);
+  });
+
+  describe('by period', () => {
+    function drawPeriod(key: '7d' | '30d' | 'ytd' | 'all', asOf = '2026-12-20') {
+      const { stepsBars, stepsAvg7 } = makeActivity({ key, asOf });
+      return draw(steps, { bars: stepsBars, averages: stepsAvg7, asOf });
+    }
+    const rects = (container: HTMLElement) =>
+      [...container.querySelectorAll('[data-testid=bar]')].map((bar) => ({ x: Number(bar.getAttribute('x')), width: Number(bar.getAttribute('width')) }));
+
+    it.each([
+      ['7', () => drawPeriod('7d').container],
+      ['30', () => drawPeriod('30d').container],
+      ['36', () => draw().container],
+      ['37', () => {
+        const { stepsBars, stepsAvg7 } = makeActivity({ steps });
+        const short = { ...stepsBars[0], from: '2025-10-17', to: '2025-10-17' };
+        return draw(steps, { bars: [short, ...stepsBars], averages: stepsAvg7 }).container;
+      }],
+    ])('%s bars fit without touching', (count, open) => {
+      const bars = rects(open());
+      expect(bars).toHaveLength(Number(count));
+      for (let i = 1; i < bars.length; i++) expect(bars[i - 1].x + bars[i - 1].width).toBeLessThan(bars[i].x);
+    });
+
+    it('names the 7 days by their weekday and says it has 7 days', () => {
+      const { description } = drawPeriod('7d');
+      for (const day of ['lun', 'mié', 'dom']) expect(screen.getByText(day)).toBeInTheDocument();
+      expect(description).toContain('Pasos del 14 al 20 de diciembre: 7 días.');
+    });
+
+    it('names fewer months when their years would touch', () => {
+      const { container } = drawPeriod('all');
+      const dates = [...container.querySelectorAll('text')].filter((text) => /^[a-z]{3}( \d{4})?$/.test(text.textContent ?? ''));
+      const spans = dates.map((text) => {
+        const width = text.textContent!.length * 6.8;
+        const x = Number(text.getAttribute('x'));
+        const anchor = text.getAttribute('text-anchor');
+        const left = anchor === 'end' ? x - width : anchor === 'middle' ? x - width / 2 : x;
+        return [left, left + width];
+      });
+      expect(spans.length).toBeGreaterThan(1);
+      // 8 px apart at least.
+      for (let i = 1; i < spans.length; i++) expect(spans[i][0] - spans[i - 1][1]).toBeGreaterThanOrEqual(8);
+    });
+
+    it('says one day in singular', () => {
+      const { stepsBars, stepsAvg7 } = makeActivity({ key: '7d', asOf: '2026-12-20' });
+      const { description } = draw(steps, { bars: stepsBars.slice(-1), averages: stepsAvg7, asOf: '2026-12-20' });
+      expect(description).toContain('Pasos del 20 de diciembre: 1 día.');
+    });
+
+    it('reads a month with its name and year, and says it has 12 months', () => {
+      const { label, description } = drawPeriod('ytd');
+      expect(description).toContain('Pasos del 1 de enero al 20 de diciembre: 12 meses.');
+      const chart = screen.getByRole('img');
+      act(() => chart.focus());
+      fireEvent.keyDown(chart, { key: 'ArrowRight' });
+      fireEvent.keyDown(chart, { key: 'ArrowRight' });
+      expect(label()).toHaveTextContent(/^marzo de 2026Pasos[\d,]+/);
+    });
+
+    it('over months, the line keeps one point per week, counted back from the last day', () => {
+      const { container } = drawPeriod('ytd');
+      const path = container.querySelector('[data-testid=weekly-line] path')!.getAttribute('d')!;
+      expect(path.match(/[ML]/g)).toHaveLength(Math.ceil(354 / 7));
+    });
   });
 
   it('moves only when asked to, and only if motion is welcome', () => {

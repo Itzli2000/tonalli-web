@@ -9,6 +9,7 @@ import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/comp
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from '@/components/ui/empty';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useKeepPeriod } from '@/hooks/use-period';
 import { upToOne } from '@/numbers';
 import { bestSetText, describeSession, setsText } from '@/session-text';
 
@@ -81,6 +82,7 @@ export function SessionCard(props: SessionProps) {
 }
 
 function Exercises({ id, state, retry }: ReturnType<typeof useWorkout> & { id: string }) {
+  const keep = useKeepPeriod();
   if (state.kind === 'loading') {
     return (
       <div role="status">
@@ -119,13 +121,8 @@ function Exercises({ id, state, retry }: ReturnType<typeof useWorkout> & { id: s
           {exercise.hasDetail ? (
             // Wider than its text, as the rows of the sessions.
             <Item asChild size="sm" className="-mx-2 flex-nowrap border-0 px-2 py-2">
-              <Link
-                to={{
-                  pathname: `/entrenos/ejercicios/${encodeURIComponent(exercise.templateId)}`,
-                  // The way back opens the same session.
-                  search: `?${new URLSearchParams({ sesion: id })}`,
-                }}
-              >
+              {/* The way back opens the same session. */}
+              <Link to={keep(`/entrenos/ejercicios/${encodeURIComponent(exercise.templateId)}`, { sesion: id })}>
                 <ExerciseLine exercise={exercise} />
                 <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
               </Link>

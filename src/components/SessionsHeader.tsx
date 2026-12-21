@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { CardAction, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { formatAgo } from '@/dates';
+import { useKeepPeriod } from '@/hooks/use-period';
 
 interface Problem {
   title: string;
@@ -54,6 +55,7 @@ interface SessionsHeaderProps {
 /** The title of the sessions, when Hevy was synced, and the button that syncs it now. */
 export function SessionsHeader({ titleId, hevy, sessions, onSynced }: SessionsHeaderProps) {
   const [state, setState] = useState<State>({ kind: 'idle' });
+  const keep = useKeepPeriod();
   const syncing = state.kind === 'syncing';
 
   async function sync() {
@@ -90,7 +92,7 @@ export function SessionsHeader({ titleId, hevy, sessions, onSynced }: SessionsHe
             </Button>
           ) : (
             <Button asChild variant="link">
-              <Link to="/ajustes">Conectar Hevy</Link>
+              <Link to={keep('/ajustes')}>Conectar Hevy</Link>
             </Button>
           )}
         </CardAction>
@@ -107,7 +109,7 @@ export function SessionsHeader({ titleId, hevy, sessions, onSynced }: SessionsHe
           <AlertDescription className="text-muted-foreground!">
             {state.problem.inSettings ? (
               // The link covers the whole alert.
-              <Link to="/ajustes" className="text-link underline underline-offset-4 after:absolute after:inset-0 hover:no-underline">
+              <Link to={keep('/ajustes')} className="text-link underline underline-offset-4 after:absolute after:inset-0 hover:no-underline">
                 {state.problem.text}
               </Link>
             ) : (

@@ -1,16 +1,17 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Activity } from '@/api/activity';
-import { days, emptyActivity, makeActivity, noMonths, without } from '../test/activity';
+import { compared, days, emptyActivity, emptyPeriod, makeActivity, noMonths, notCompared, withComparisons, without } from '../test/activity';
 import { mockFetch } from '../test/mock-fetch';
+import { paragraph } from '../test/text';
 import { mockWideScreen } from '../test/wide-screen';
 import { ActividadScreen } from './ActividadScreen';
 
-const open = () => render(<MemoryRouter><ActividadScreen /></MemoryRouter>);
-async function show(activity: Activity) {
+const open = (address = '/actividad') => render(<MemoryRouter initialEntries={[address]}><ActividadScreen /></MemoryRouter>);
+async function show(activity: Activity, address?: string) {
   mockFetch({ status: 200, body: activity });
-  open();
+  open(address);
   await screen.findByRole('heading', { level: 2, name: 'Pasos' });
 }
 const card = (name: string) => screen.getByRole('heading', { level: 2, name }).closest<HTMLElement>('[data-slot=card]')!;
@@ -27,9 +28,56 @@ describe('ActividadScreen', () => {
     expect(fetchMock).toHaveBeenCalledWith('/activity', expect.objectContaining({ credentials: 'include' }));
   });
 
-  it('says what the bars are, with the dates of the data', async () => {
-    await show(makeActivity());
-    expect(screen.getByText('Últimos 90 días: por semana hasta el 19 dic, por día después.')).toBeInTheDocument();
+  it('asks for the period of the address', async () => {
+    const fetchMock = mockFetch({ status: 200, body: makeActivity({ key: '7d' }) });
+    open('/actividad?periodo=7d&comparar=si');
+    await screen.findByRole('heading', { level: 2, name: 'Pasos' });
+    expect(fetchMock).toHaveBeenCalledWith('/activity?period=7d&compare=previous', expect.anything());
+    expect(screen.getByRole('radio', { name: '7 días' })).toBeChecked();
+  });
+
+  it.each([
+    ['90d', '2026-01-15', 'Por semana hasta el 19 dic, por día después.'],
+    ['7d', '2026-12-20', 'Una barra por día, del 14 al 20 dic.'],
+    ['30d', '2026-12-20', 'Una barra por día, del 21 nov al 20 dic.'],
+    ['ytd', '2026-05-20', 'Una barra por semana, del 1 ene al 20 may.'],
+    ['ytd', '2026-12-20', 'Una barra por mes, del 1 ene al 20 dic.'],
+    ['all', '2026-12-20', 'Una barra por mes, del 11 mar 2025 al 20 dic.'],
+  ] as const)('in %s up to %s says how the bars are grouped', async (key, asOf, text) => {
+    await show(makeActivity({ key, asOf }));
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('changing the period shows the skeleton under the selector, and the last answer wins', async () => {
+    const answers = new Map<string, (activity: Activity) => void>();
+    const fetchMock = mockFetch({ status: 200, body: makeActivity() });
+    open();
+    await screen.findByRole('heading', { level: 2, name: 'Pasos' });
+    fetchMock.mockImplementation(
+      (url?: unknown) =>
+        new Promise((resolve) => answers.set(String(url), (body) => resolve(new Response(JSON.stringify(body), { status: 200 })))),
+    );
+    await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando tu actividad…');
+    await userEvent.click(screen.getByRole('radio', { name: '7 días' }));
+    await act(async () => answers.get('/activity?period=7d')!(makeActivity({ key: '7d', asOf: '2026-12-20' })));
+    await act(async () => answers.get('/activity?period=30d')!(makeActivity({ key: '30d', asOf: '2026-12-20' })));
+    expect(screen.getByText('Una barra por día, del 14 al 20 dic.')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '7 días' })).toBeChecked();
+  });
+
+  it('in 7 d keeps the fitness by month and the last 14 days', async () => {
+    await show(makeActivity({ key: '7d', asOf: '2026-12-20' }), '/actividad?periodo=7d');
+    for (const name of ['Condición física por mes', 'Últimos 14 días']) {
+      expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument();
+    }
+  });
+
+  it('with data, but none in the period, keeps the selector over empty cards', async () => {
+    await show(emptyPeriod);
+    expect(screen.getByRole('radiogroup', { name: 'Periodo' })).toBeInTheDocument();
+    expect(within(card('Pasos')).getByText('Sin datos de pasos en este periodo')).toBeInTheDocument();
+    expect(screen.queryByText('Aún no hay datos')).not.toBeInTheDocument();
   });
 
   it('each headline is the latest average of 7 days', async () => {
@@ -86,7 +134,7 @@ describe('ActividadScreen', () => {
   it('a card without data says so, without a chart, a count or a list of dates', async () => {
     await show(makeActivity({ sleep: nothing }));
     const sleep = within(card('Sueño'));
-    expect(sleep.getByText('Sin datos de sueño en estos 90 días')).toBeInTheDocument();
+    expect(sleep.getByText('Sin datos de sueño en este periodo')).toBeInTheDocument();
     expect(sleep.queryByRole('img')).not.toBeInTheDocument();
     expect(card('Sueño')).not.toHaveTextContent(/noches bajo|NaN|null/);
     expect(within(card('Pasos')).getByRole('img')).toBeInTheDocument();
@@ -105,6 +153,7 @@ describe('ActividadScreen', () => {
     expect(await screen.findByText('Aún no hay datos')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Actividad' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Periodo' })).not.toBeInTheDocument();
   });
 
   // The watch can send only its monthly figures, and the phone only its steps.
@@ -139,12 +188,14 @@ describe('ActividadScreen', () => {
     open();
     expect(screen.getByRole('status')).toHaveTextContent('Cargando tu actividad…');
     expect(screen.getByRole('status').querySelectorAll('[data-slot=card]')).toHaveLength(5);
+    expect(screen.getByRole('radiogroup', { name: 'Periodo' })).toBeInTheDocument();
   });
 
   it('if it fails offers to try again', async () => {
     mockFetch(new Error('offline'), { status: 200, body: makeActivity() });
     open();
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar tu actividad');
+    expect(screen.getByRole('radiogroup', { name: 'Periodo' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Pasos' })).toBeInTheDocument();
   });
@@ -167,5 +218,95 @@ describe('ActividadScreen', () => {
     open();
     await screen.findByRole('heading', { level: 2, name: 'Pasos' });
     expect(['Gasto diario', 'Pasos', 'Sueño'].map(moving)).toEqual([false, false, false]);
+  });
+
+  it('moves the first chart once: changing the period does not move it again', async () => {
+    mockFetch({ status: 200, body: makeActivity() }, { status: 200, body: makeActivity({ key: '30d' }) });
+    open();
+    await screen.findByRole('heading', { level: 2, name: 'Pasos' });
+    await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
+    await screen.findByRole('heading', { level: 2, name: 'Pasos' });
+    expect(moving('Gasto diario')).toBe(false);
+  });
+
+  describe('with "Comparar"', () => {
+    const figures = (name: string) =>
+      ['Antes', 'Ahora', 'Cambio'].map((column) => within(card(name)).getByText(column).nextElementSibling!.textContent);
+
+    it('shows before, now and change in each daily card, energy by its total', async () => {
+      await show(
+        withComparisons(makeActivity(), { totalKcal: compared(2300, 2350), steps: compared(8800, 9100), sleepMin: compared(400, 412) }),
+        '/actividad?comparar=si',
+      );
+      expect(figures('Gasto diario')).toEqual(['2,300 kcal', '2,350 kcal', '+50 kcal']);
+      expect(figures('Pasos')).toEqual(['8,800', '9,100', '+300']);
+      expect(figures('Sueño')).toEqual(['6 h 40 min', '6 h 52 min', '+12 min']);
+      expect(screen.getByText('Las líneas son de 12 meses; la comparación, de los 90 días.')).toBeInTheDocument();
+    });
+
+    it('one card without enough data says so, and the others compare', async () => {
+      await show(withComparisons(makeActivity(), { steps: notCompared }), '/actividad?comparar=si');
+      expect(within(card('Pasos')).getByText('Sin datos para comparar')).toBeInTheDocument();
+      expect(within(card('Sueño')).getByText('Cambio')).toBeInTheDocument();
+    });
+
+    it('without it shows no figures', async () => {
+      await show(makeActivity());
+      expect(screen.queryByText('Antes')).not.toBeInTheDocument();
+      expect(screen.queryByText('Sin datos para comparar')).not.toBeInTheDocument();
+    });
+  });
+});
+
+describe('ActividadScreen, "Ver informe"', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const reportButton = () => screen.queryByRole('link', { name: 'Ver informe' });
+
+  it('in Año compares the dates of the comparison and opens the report from Actividad', async () => {
+    const activity = withComparisons(makeActivity({ key: 'ytd' }), {}, 'first_last');
+    const ranges = { beforeRange: { from: '2026-01-05', to: '2026-01-11' }, nowRange: { from: '2026-01-12', to: '2026-01-18' } };
+    await show({ ...activity, comparison: { kind: 'first_last', ...ranges } }, '/actividad?periodo=anio&comparar=si');
+    expect(screen.getByText(paragraph('5 al 11 ene contra 12 al 18 ene'))).toBeInTheDocument();
+    expect(reportButton()).toHaveAttribute('href', '/informe?de=actividad&periodo=anio&comparar=si');
+  });
+
+  it('without "Comparar" has only the button', async () => {
+    await show(makeActivity());
+    expect(reportButton()).toHaveAttribute('href', '/informe?de=actividad');
+    expect(screen.queryByText(/contra/)).not.toBeInTheDocument();
+  });
+
+  it('is there while it loads and after an error, and not without any data', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    const loading = open();
+    expect(reportButton()).toBeInTheDocument();
+    loading.unmount();
+    mockFetch(new Error('offline'));
+    const failed = open();
+    await screen.findByRole('alert');
+    expect(reportButton()).toBeInTheDocument();
+    failed.unmount();
+    mockFetch({ status: 200, body: emptyActivity });
+    open();
+    await screen.findByText('Aún no hay datos');
+    expect(reportButton()).not.toBeInTheDocument();
+  });
+
+  it('is there over a period without data', async () => {
+    mockFetch({ status: 200, body: emptyPeriod });
+    open();
+    await screen.findByRole('heading', { level: 2, name: 'Pasos' });
+    expect(reportButton()).toBeInTheDocument();
+  });
+});
+
+describe('ActividadScreen, dates of your choice', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('in Todo they start with the days on the screen', async () => {
+    const activity = makeActivity({ key: 'all' });
+    await show(activity, '/actividad?periodo=todo');
+    await userEvent.click(screen.getByRole('button', { name: 'Elegir fechas' }));
+    expect(screen.getByLabelText('Desde')).toHaveValue(activity.period.range!.from);
   });
 });

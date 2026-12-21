@@ -23,6 +23,7 @@ function openAt(path: string, signedIn = true) {
       '/home': emptyHome,
       '/body': makeBody(),
       '/training': makeTraining(),
+      '/training?period=30d&compare=previous': makeTraining(),
       '/workouts': makePage([hevyRow('A'), hevyRow('B')], 'B'),
       '/workouts/A': makeWorkout('A'),
       '/workouts/B': makeWorkout('B'),
@@ -106,6 +107,17 @@ describe('a session that expires with the app open', () => {
     expect(router.state.location).toMatchObject({ pathname: '/entrenos', search: '?sesion=B' });
   });
 
+  it('comes back to the same period', async () => {
+    const { api, router } = openAt('/entrenos?periodo=30d&comparar=si');
+    await screen.findByRole('button', { name: 'Ver más' });
+    api.signedIn = false;
+    await press('Ver más');
+    await findLogin();
+    await signIn();
+    expect(await screen.findByRole('button', { name: 'Ver más' })).toBeInTheDocument();
+    expect(router.state.location).toMatchObject({ pathname: '/entrenos', search: '?periodo=30d&comparar=si' });
+  });
+
   it('shows the login on "Sincronizar ahora"', async () => {
     const { api } = openAt('/entrenos');
     await screen.findByRole('button', { name: 'Sincronizar ahora' });
@@ -187,11 +199,12 @@ describe('a session that expires with the app open', () => {
 
 describe('signing out', () => {
   it('opens Inicio after signing in again, and not the screen of the button', async () => {
-    const { router } = openAt('/ajustes');
+    const { router } = openAt('/ajustes?periodo=30d&comparar=si');
     await press('Cerrar sesión');
     await findLogin();
     await signIn();
     expect(await screen.findByText('Aún no hay datos')).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/');
+    // Nor its period: the next visit starts with the defaults.
+    expect(router.state.location).toMatchObject({ pathname: '/', search: '' });
   });
 });
