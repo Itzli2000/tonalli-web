@@ -48,7 +48,8 @@ export function AppShell() {
             'lg:group-has-[nav]/shell:z-20 lg:group-has-[nav]/shell:gap-3 lg:group-has-[nav]/shell:text-[26px]',
           )}
         >
-          <Logo className="h-5 lg:group-has-[nav]/shell:h-6 lg:group-has-[nav]/shell:w-5" />
+          {/* The login has its own, large. */}
+          <Logo className="h-5 group-has-[[data-login]]/shell:hidden lg:group-has-[nav]/shell:h-6 lg:group-has-[nav]/shell:w-5" />
           Tonalli
         </Link>
         <p className="text-[13px] text-muted-foreground lg:group-has-[nav]/shell:text-[15px]">

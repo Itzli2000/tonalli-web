@@ -45,7 +45,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (state.kind === 'signedOut') {
     return (
       <Main>
-        <div className="flex flex-col items-center gap-2 px-2 pb-2 text-center">
+        <div data-login className="flex flex-col items-center gap-2 px-2 pb-2 text-center">
           <AnimatedLogo className="mb-4 h-30 lg:h-36" />
           <ScreenTitle ref={takeFocus}>Inicia sesión</ScreenTitle>
           <p className="text-muted-foreground">Tu salud y tus entrenos, en un solo lugar.</p>
