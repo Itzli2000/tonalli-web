@@ -19,6 +19,8 @@ interface Data {
   training: Training;
   /** Every page loaded so far, as one. */
   sessions: WorkoutPage;
+  /** How many times Hevy was synced since the screen loaded. */
+  synced: number;
 }
 type State = { kind: 'loading' } | { kind: 'unavailable' } | ({ kind: 'ready' } & Data);
 
@@ -28,7 +30,13 @@ const cardsClass = 'grid gap-4 *:min-w-0 lg:grid-cols-2 lg:gap-5 lg:px-2';
 const hasMonths = ({ months }: Training) => months.some(({ total }) => total !== null);
 
 /** Months and muscles end yesterday, so a first session of today is only in the list. */
-const hasAnyData = ({ training, sessions }: Data) => hasMonths(training) || training.muscles !== null || sessions.items.length > 0;
+const hasAnyData = ({ training, sessions }: Data) =>
+  hasMonths(training) || training.muscles !== null || sessions.items.length > 0;
+
+async function load() {
+  const [training, sessions] = await Promise.all([getTraining(), getWorkouts()]);
+  return { training, sessions };
+}
 
 /** Entrenos: workouts of the last 6 months, sets per muscle group and every session. */
 export function EntrenosScreen() {
@@ -37,8 +45,8 @@ export function EntrenosScreen() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getTraining(), getWorkouts()])
-      .then(([training, sessions]) => active && setState({ kind: 'ready', training, sessions }))
+    load()
+      .then((data) => active && setState({ kind: 'ready', ...data, synced: 0 }))
       .catch(() => active && setState({ kind: 'unavailable' }));
     return () => {
       active = false;
@@ -50,8 +58,17 @@ export function EntrenosScreen() {
     setAttempt((n) => n + 1);
   }
 
-  function addSessions({ items, nextAfter }: WorkoutPage) {
-    setState((now) => (now.kind === 'ready' ? { ...now, sessions: { items: [...now.sessions.items, ...items], nextAfter } } : now));
+  function addSessions({ items, nextAfter }: WorkoutPage, after: string) {
+    setState((now) => {
+      // A sync can replace the list while a page is on its way. Then that page does not follow it.
+      if (now.kind !== 'ready' || now.sessions.nextAfter !== after) return now;
+      return { ...now, sessions: { items: [...now.sessions.items, ...items], nextAfter } };
+    });
+  }
+
+  async function reload() {
+    const data = await load();
+    setState((now) => ({ kind: 'ready', ...data, synced: now.kind === 'ready' ? now.synced + 1 : 0 }));
   }
 
   return (
@@ -71,7 +88,7 @@ export function EntrenosScreen() {
           </EmptyContent>
         </Empty>
       )}
-      {state.kind === 'ready' && (hasAnyData(state) ? <Report {...state} onMore={addSessions} /> : <NoData />)}
+      {state.kind === 'ready' && (hasAnyData(state) ? <Report {...state} onMore={addSessions} onSynced={reload} /> : <NoData />)}
     </>
   );
 }
@@ -92,7 +109,12 @@ function NoData() {
   );
 }
 
-function Report({ training, sessions, onMore }: Data & { onMore: (next: WorkoutPage) => void }) {
+interface ReportProps extends Data {
+  onMore: (next: WorkoutPage, after: string) => void;
+  onSynced: () => Promise<void>;
+}
+
+function Report({ training, sessions, synced, onMore, onSynced }: ReportProps) {
   const animate = useFirstTime('entrenos');
   // In one column only the first card is on the screen on arrival; the others are already drawn.
   const wide = useWideScreen();
@@ -112,15 +134,18 @@ function Report({ training, sessions, onMore }: Data & { onMore: (next: WorkoutP
     <div className={cardsClass}>
       <MonthsCard training={training} animate={animate} />
       <MuscleSetsCard muscles={training.muscles} animate={animate && inOneRow} />
-      {ownCard && !wide && <SessionCard key={openId} id={openId} />}
+      {ownCard && !wide && <SessionCard key={openId} id={openId} synced={synced} />}
       <SessionsCard
         sessions={sessions}
         onMore={onMore}
+        hevy={training.hevy}
+        onSynced={onSynced}
+        synced={synced}
         openId={openId}
         onOpen={open}
         className={wide && !ownCard ? 'col-span-2' : undefined}
       />
-      {ownCard && wide && <SessionCard key={openId} id={openId} />}
+      {ownCard && wide && <SessionCard key={openId} id={openId} synced={synced} />}
     </div>
   );
 }
@@ -172,7 +197,7 @@ function Loading() {
         {['Sesiones', 'Sesión abierta'].map((name) => (
           <Card key={name} className="last:max-lg:hidden">
             <Skeleton className="h-10.75 w-24" />
-            <Skeleton className="h-80" />
+            <Skeleton className="h-86" />
           </Card>
         ))}
       </div>

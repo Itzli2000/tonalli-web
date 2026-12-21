@@ -3,12 +3,14 @@ import { ChevronRightIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 import { activityName } from '@/activity-names';
+import type { Training } from '@/api/training';
 import { getWorkouts, type WorkoutPage, type WorkoutRow } from '@/api/workouts';
 import { SessionExercises } from '@/components/SessionDetail';
+import { SessionsHeader } from '@/components/SessionsHeader';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Empty, EmptyDescription } from '@/components/ui/empty';
 import { Item, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item';
 import { useWideScreen } from '@/hooks/use-wide-screen';
@@ -21,8 +23,13 @@ const takeFocus = (row: HTMLElement | null) => row?.focus();
 
 interface SessionsCardProps {
   sessions: WorkoutPage;
-  /** Receives the page that follows the sessions. */
-  onMore: (next: WorkoutPage) => void;
+  /** Receives the page that follows the session `after`. */
+  onMore: (next: WorkoutPage, after: string) => void;
+  hevy: Training['hevy'];
+  /** Brings the new data after syncing Hevy. */
+  onSynced: () => Promise<void>;
+  /** How many times it was synced. */
+  synced: number;
   /** The open session, or '' when none is. */
   openId: string;
   onOpen: (id: string) => void;
@@ -30,7 +37,8 @@ interface SessionsCardProps {
 }
 
 /** Every session, newest first, 20 at a time. On a phone a session of Hevy opens in its place; from lg, next to the list. */
-export function SessionsCard({ sessions: { items, nextAfter }, onMore, openId, onOpen, className }: SessionsCardProps) {
+export function SessionsCard({ sessions, onMore, hevy, onSynced, synced, openId, onOpen, className }: SessionsCardProps) {
+  const { items, nextAfter } = sessions;
   const titleId = useId();
   const [more, setMore] = useState<'idle' | 'loading' | 'failed'>('idle');
   const [firstNew, setFirstNew] = useState<string>();
@@ -42,7 +50,7 @@ export function SessionsCard({ sessions: { items, nextAfter }, onMore, openId, o
     setMore('loading');
     try {
       const next = await getWorkouts(after);
-      onMore(next);
+      onMore(next, after);
       setFirstNew(next.items[0]?.id);
       setMore('idle');
     } catch {
@@ -52,11 +60,7 @@ export function SessionsCard({ sessions: { items, nextAfter }, onMore, openId, o
 
   return (
     <Card className={className}>
-      <CardHeader>
-        <CardTitle>
-          <h2 id={titleId}>Sesiones</h2>
-        </CardTitle>
-      </CardHeader>
+      <SessionsHeader titleId={titleId} hevy={hevy} sessions={sessions} onSynced={onSynced} />
       {items.length > 0 ? (
         <CardContent>
           <Accordion type="single" collapsible value={openId} onValueChange={onOpen} role="list" aria-labelledby={titleId}>
@@ -79,7 +83,7 @@ export function SessionsCard({ sessions: { items, nextAfter }, onMore, openId, o
                       <SessionLine row={row} />
                     </AccordionTrigger>
                     <AccordionContent>
-                      <SessionExercises id={row.id} />
+                      <SessionExercises id={row.id} synced={synced} />
                     </AccordionContent>
                   </>
                 )}

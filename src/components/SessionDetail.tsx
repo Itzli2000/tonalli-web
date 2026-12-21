@@ -11,8 +11,14 @@ import { bestSetText, describeSession, setsText } from '@/session-text';
 
 type State = { kind: 'loading' } | { kind: 'unavailable' } | { kind: 'missing' } | { kind: 'ready'; workout: Workout };
 
+interface SessionProps {
+  id: string;
+  /** Another number reads the session again. What it shows stays until the answer, also if it fails. */
+  synced: number;
+}
+
 /** Loads one session. Whoever uses it has the id as key, so a session never shows the data of another one. */
-function useWorkout(id: string) {
+function useWorkout({ id, synced }: SessionProps) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -22,12 +28,14 @@ function useWorkout(id: string) {
       .then((workout) => active && setState({ kind: 'ready', workout }))
       .catch((error) => {
         const missing = error instanceof ApiCallError && error.code === 'NOT_FOUND';
-        if (active) setState({ kind: missing ? 'missing' : 'unavailable' });
+        if (!active) return;
+        if (missing) setState({ kind: 'missing' });
+        else setState((now) => (now.kind === 'ready' ? now : { kind: 'unavailable' }));
       });
     return () => {
       active = false;
     };
-  }, [id, attempt]);
+  }, [id, attempt, synced]);
 
   function retry() {
     setState({ kind: 'loading' });
@@ -38,13 +46,13 @@ function useWorkout(id: string) {
 }
 
 /** The exercises of a session, for the list that opens it in its place. */
-export function SessionExercises({ id }: { id: string }) {
-  return <Exercises {...useWorkout(id)} />;
+export function SessionExercises(props: SessionProps) {
+  return <Exercises {...useWorkout(props)} />;
 }
 
 /** A session in its own card, with its name and its total. */
-export function SessionCard({ id }: { id: string }) {
-  const { state, retry } = useWorkout(id);
+export function SessionCard(props: SessionProps) {
+  const { state, retry } = useWorkout(props);
   return (
     <Card>
       {/* The list next to it can be much longer, and what it opens must be in sight. */}
