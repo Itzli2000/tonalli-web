@@ -67,6 +67,8 @@ describe('routes', () => {
 
   it('opens /actividad directly', async () => {
     openAt('/actividad');
+    // The title of the loading state is another element, which goes away when the data arrives.
+    await screen.findByText('Aún no hay datos');
     expect(await heading('Actividad')).toBeInTheDocument();
   });
 
@@ -79,6 +81,7 @@ describe('routes', () => {
     openAt('/');
     await heading('Inicio');
     await userEvent.click(screen.getByRole('link', { name: 'Actividad' }));
+    await screen.findByText('Aún no hay datos');
     expect(await heading('Actividad')).toBeInTheDocument();
   });
 
