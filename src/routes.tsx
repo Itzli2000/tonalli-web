@@ -3,6 +3,7 @@ import { AppShell } from './components/AppShell';
 import { ErrorScreen } from './components/ErrorScreen';
 import { ActividadScreen } from './screens/ActividadScreen';
 import { AjustesScreen } from './screens/AjustesScreen';
+import { CuerpoScreen } from './screens/CuerpoScreen';
 import { InicioScreen } from './screens/InicioScreen';
 
 /** Every screen is a child of AppShell, so moving between them keeps the header and the session. */
@@ -11,6 +12,7 @@ export const routes = createRoutesFromElements(
     {/* A screen that breaks leaves the navigation in place. The one above is for the shell itself. */}
     <Route errorElement={<ErrorScreen />}>
       <Route index element={<InicioScreen />} />
+      <Route path="cuerpo" element={<CuerpoScreen />} />
       <Route path="actividad" element={<ActividadScreen />} />
       <Route path="ajustes" element={<AjustesScreen />} />
       <Route path="*" element={<Navigate to="/" replace />} />

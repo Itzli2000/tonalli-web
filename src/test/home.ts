@@ -46,7 +46,6 @@ export function makeHome(changes: Partial<Omit<Home, 'indicators'>> & { indicato
     marginToLimitKg: 1.8,
     weightLimitKg: 82,
     weightSeries: makeSeries([81.1, 81, 80.9, 80.8, 80.7, 80.6, 80.6, 80.5, 80.4, 80.3, 80.3, 80.2]),
-    usualRange: { low: 80.2, high: 81.1 },
     summary: 'Bajaste 0.4 kg en cuatro semanas.',
     weightAlert: null,
     staleSources: [],
@@ -70,6 +69,5 @@ export const emptyHome = makeHome({
   marginToLimitKg: null,
   weightLimitKg: null,
   weightSeries: makeSeries(Array<null>(12).fill(null)),
-  usualRange: null,
   summary: 'Aún no hay datos suficientes para un resumen.',
 });

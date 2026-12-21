@@ -1,0 +1,69 @@
+/*
+ * The scale and the texts of the weekly line. The sizes are the ones of the approved images
+ * (tonalli-api docs/specs/2026-12-21-m6b-design.md, section 6).
+ */
+
+/** The parts of the height that stay free: above for the texts, under for the name of the gaps. */
+const ROOM_ABOVE = 0.2;
+const ROOM_UNDER = 0.25;
+/** The data never takes less than this, in kilos or points, so a flat month is not a mountain. */
+const MIN_RANGE = 1;
+/** A line closer than this to the limit would touch its text, and to the axis would look double. */
+const NEAR_LIMIT = 1 / 8;
+const NEAR_AXIS = 1 / 20;
+const STEPS = [0.5, 1, 2, 2.5, 5, 10, 20, 25, 50];
+
+/** The widest a character of the 12 px text gets. */
+export const CHARACTER = 6.8;
+/** Between a text and the line. */
+const MARGIN = 4;
+
+/** A scale around the data and the limit, with 1 to 3 round lines. It does not start at 0. */
+export function lineScale(values: number[], limit: number | null) {
+  const shown = limit === null ? values : [...values, limit];
+  const lowest = Math.min(...shown);
+  const highest = Math.max(...shown);
+  const range = Math.max(highest - lowest, MIN_RANGE);
+  const height = range / (1 - ROOM_ABOVE - ROOM_UNDER);
+  const bottom = (lowest + highest - range) / 2 - height * ROOM_UNDER;
+  const top = bottom + height;
+
+  const linesEvery = (step: number) => {
+    const first = Math.ceil((bottom + height * NEAR_AXIS) / step);
+    const count = Math.max(0, Math.ceil(top / step) - first);
+    return Array.from({ length: count }, (_, i) => (first + i) * step).filter(
+      (line) => limit === null || Math.abs(line - limit) >= height * NEAR_LIMIT,
+    );
+  };
+  const step = STEPS.find((size) => linesEvery(size).length <= 3) ?? height;
+  return { bottom, top, lines: linesEvery(step) };
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** Where a text goes: `y` is its baseline. */
+export interface Label extends Point {
+  textAnchor: 'start' | 'end';
+}
+
+/** The first of these places where no line passes through the text; null breaks a line. */
+export function placeLabel(text: string, places: Label[], lines: (Point | null)[]): Label {
+  const width = text.length * CHARACTER;
+  const isFree = ({ x, y, textAnchor }: Label) => {
+    const left = (textAnchor === 'start' ? x : x - width) - MARGIN;
+    const right = left + width + 2 * MARGIN;
+    return !lines.some((point, i) => {
+      if (!point) return false;
+      const from = lines[i - 1] ?? point;
+      if (point.x < left || from.x > right) return false;
+      // The part of the line that is over the text.
+      const slope = point.x === from.x ? 0 : (point.y - from.y) / (point.x - from.x);
+      const heights = [Math.max(from.x, left), Math.min(point.x, right)].map((at) => from.y + (at - from.x) * slope);
+      return Math.max(...heights) > y - 10 - MARGIN && Math.min(...heights) < y + 3 + MARGIN;
+    });
+  };
+  return places.find(isFree) ?? places[0];
+}

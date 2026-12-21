@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from './routes';
 import { emptyActivity } from './test/activity';
+import { makeBody } from './test/body';
 import { emptyHome } from './test/home';
 import { mockWideScreen } from './test/wide-screen';
 
@@ -11,6 +12,7 @@ const ANSWERS: Record<string, unknown> = {
   '/auth/me': ME,
   '/home': emptyHome,
   '/activity': emptyActivity,
+  '/body': makeBody(),
   '/health': { status: 'ok', db: 'up' },
   '/settings': { sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme: 'system' },
   '/settings/hevy': { configured: false, last4: null, hevyUsername: null },
@@ -65,13 +67,21 @@ describe('routes', () => {
 
   it('opens /actividad directly', async () => {
     openAt('/actividad');
+    // The title of the loading state is another element, which goes away when the data arrives.
+    await screen.findByText('Aún no hay datos');
     expect(await heading('Actividad')).toBeInTheDocument();
+  });
+
+  it('opens /cuerpo directly', async () => {
+    openAt('/cuerpo');
+    expect(await heading('Cuerpo')).toBeInTheDocument();
   });
 
   it('goes from Inicio to Actividad', async () => {
     openAt('/');
     await heading('Inicio');
     await userEvent.click(screen.getByRole('link', { name: 'Actividad' }));
+    await screen.findByText('Aún no hay datos');
     expect(await heading('Actividad')).toBeInTheDocument();
   });
 
