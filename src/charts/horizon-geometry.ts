@@ -23,8 +23,10 @@ const DESKTOP_HEIGHT = 220;
 export interface HorizonInput {
   /** One per week; null is a week without weigh-ins. */
   values: (number | null)[];
-  limitKg: number;
-  marginKg: number;
+  /** null without a limit. */
+  limitKg: number | null;
+  /** null without a limit or without a weight. */
+  marginKg: number | null;
   width: number;
   height: number;
   /** From the edge of the drawing to where text can start. */
@@ -62,9 +64,12 @@ export function monthTicks(mondays: string[]): { week: number; label: string }[]
   return ticks.length > 1 && ticks[1].week < 2 ? ticks.slice(1) : ticks;
 }
 
-export function horizonGeometry({ values, limitKg, marginKg, width, height, inset }: HorizonInput) {
+export function horizonGeometry({ values, limitKg: limit, marginKg: margin, width, height, inset }: HorizonInput) {
   const size = height > DESKTOP_HEIGHT ? DESKTOP : PHONE;
   const known = values.flatMap((value, week) => (value === null ? [] : [{ week, value }]));
+  // Without a limit the highest week takes its place at the top.
+  const limitKg = limit ?? Math.max(...(known.length ? known.map(({ value }) => value) : [0]));
+  const marginKg = margin ?? 0;
   const kilos = [limitKg, ...known.map(({ value }) => value)];
   const highest = Math.max(...kilos);
   const range = highest - Math.min(...kilos);

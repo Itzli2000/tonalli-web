@@ -12,12 +12,14 @@ async function show(home: Home) {
   open();
   await screen.findByText(home.summary);
 }
-/** The card with that heading. */
-const card = (name: string) => within(screen.getByRole('region', { name }));
+const rows = () => within(screen.getByRole('list', { name: 'Indicadores' })).getAllByRole('listitem');
+/** The row of that indicator. */
+const row = (name: string) => rows().find((item) => within(item).queryByText(name));
 const weight = (changes: Partial<Home['indicators']['weight']>) =>
   makeHome({ indicators: { weight: { ...makeHome().indicators.weight, ...changes } } });
 
 describe('InicioScreen', () => {
+  beforeEach(() => sessionStorage.clear());
   afterEach(() => vi.unstubAllGlobals());
 
   it('asks the API with the session cookie', async () => {
@@ -58,37 +60,49 @@ describe('InicioScreen', () => {
     expect(screen.getByTestId('headline')).toHaveClass('text-muted-foreground');
   });
 
-  it('shows the five indicators in words', async () => {
+  it('shows the five indicators in words, sleep and steps first', async () => {
     await show(makeHome());
-    expect(card('Grasa').getByText('20.0 %')).toBeInTheDocument();
-    expect(card('Grasa').getByText('0.3 más en 4 semanas')).toBeInTheDocument();
-    expect(card('Gasto diario').getByText('2,500 kcal')).toBeInTheDocument();
-    expect(card('Gasto diario').getByText('120 más que los 30 días previos')).toBeInTheDocument();
-    expect(card('Sueño').getByText('6 h 48 min')).toBeInTheDocument();
-    expect(card('Sueño').getByText('Promedio de 14 días, meta 8 h')).toBeInTheDocument();
-    expect(card('Sueño').getByRole('meter')).toHaveAttribute('aria-valuenow', '85');
-    expect(card('Pasos').getByText('9,000')).toBeInTheDocument();
-    expect(card('Pasos').getByText('Promedio de 30 días, meta 10,000')).toBeInTheDocument();
-    expect(card('Fuerza este mes').getByText('6 sesiones')).toBeInTheDocument();
-    expect(card('Fuerza este mes').getByText('12 el mes pasado')).toBeInTheDocument();
+    expect(rows().map((item) => item.textContent)).toEqual([
+      'SueñoPromedio de 14 días, meta 8 h6 h 48 min',
+      'PasosPromedio de 30 días, meta 10,0009,000',
+      'Grasa0.3 más en 4 semanas20.0 %',
+      'Gasto diario120 más que los 30 días previos2,500 kcal',
+      'Fuerza este mes12 el mes pasado6 sesiones',
+    ]);
+  });
+
+  it('measures only sleep and steps against their goal', async () => {
+    await show(makeHome());
+    expect(screen.getAllByRole('progressbar')).toHaveLength(2);
+    expect(screen.getByRole('progressbar', { name: 'Sueño contra la meta' })).toHaveAttribute('aria-valuetext', '85 % de la meta');
+    expect(screen.getByRole('progressbar', { name: 'Pasos contra la meta' })).toHaveAttribute('aria-valuetext', '90 % de la meta');
+  });
+
+  it('says when an indicator has no history to compare with', async () => {
+    const { bodyFat, energy, strength } = makeHome().indicators;
+    const { comparison } = emptyHome.indicators.energy;
+    await show(makeHome({ indicators: {
+      bodyFat: { ...bodyFat, comparison }, energy: { ...energy, comparison }, strength: { ...strength, comparison },
+    } }));
+    for (const name of ['Grasa', 'Gasto diario', 'Fuerza este mes']) expect(row(name)).toHaveTextContent('Sin datos para comparar');
   });
 
   it('says from when an old body fat is', async () => {
     const { bodyFat } = makeHome().indicators;
     await show(makeHome({ indicators: { bodyFat: { ...bodyFat, asOf: '2025-12-10', stale: true } } }));
-    expect(card('Grasa').getByText('Semana del 8 al 14 de diciembre')).toBeInTheDocument();
+    expect(row('Grasa')).toHaveTextContent('Semana del 8 al 14 de diciembre');
   });
 
   it('shows zero sessions as a zero', async () => {
     const { strength } = makeHome().indicators;
     await show(makeHome({ indicators: { strength: { ...strength, value: 0 } } }));
-    expect(card('Fuerza este mes').getByText('0 sesiones')).toBeInTheDocument();
+    expect(row('Fuerza este mes')).toHaveTextContent('0 sesiones');
   });
 
   // On the 1st there is no complete day of the month yet: the API still counts the one that ended.
   it('on the 1st names the month that ended', async () => {
     await show(makeHome({ asOf: '2026-01-31' }));
-    expect(card('Fuerza el mes pasado').getByText('12 el mes anterior')).toBeInTheDocument();
+    expect(row('Fuerza el mes pasado')).toHaveTextContent('12 el mes anterior');
   });
 
   it('without a limit links to Ajustes to set one', async () => {
@@ -101,15 +115,32 @@ describe('InicioScreen', () => {
     expect(screen.queryByRole('link', { name: 'Pon tu límite de peso' })).not.toBeInTheDocument();
   });
 
-  it('draws the horizon and the last 12 weeks', async () => {
+  it('draws the horizon', async () => {
     await show(makeHome());
     expect(screen.getByRole('img', { name: /^Horizonte: tu peso está 1.8 kg debajo/ })).toBeInTheDocument();
-    expect(card('Peso, últimas 12 semanas').getByRole('img')).toBeInTheDocument();
   });
 
-  it('without a limit draws no horizon', async () => {
+  it('without a limit still draws the weight of the 12 weeks', async () => {
     await show(makeHome({ weightLimitKg: null, marginToLimitKg: null }));
-    expect(screen.queryByRole('img', { name: /^Horizonte/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /^Horizonte\. Peso semanal/ })).toBeInTheDocument();
+  });
+
+  it('draws nothing about an alert until there is one', async () => {
+    await show(makeHome({ weightAlert: null, marginToLimitKg: -0.4 }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('moves everything once in the session, and only if motion is welcome', async () => {
+    const moving = () => document.querySelectorAll('[class*="motion-safe:"]').length;
+    mockFetch({ status: 200, body: makeHome() }, { status: 200, body: makeHome() });
+    const { unmount } = open();
+    await screen.findByTestId('headline');
+    // The line and its light, its dot, the margin text and two meters.
+    expect(moving()).toBe(5);
+    unmount();
+    open();
+    await screen.findByTestId('headline');
+    expect(moving()).toBe(0);
   });
 
   it('warns about each source that is behind', async () => {
@@ -118,16 +149,32 @@ describe('InicioScreen', () => {
     expect(screen.getByText('Hevy no se está sincronizando')).toBeInTheDocument();
   });
 
-  it('without any data says so everywhere and never NaN or null', async () => {
-    await show(emptyHome);
-    expect(screen.getAllByText('Sin datos')).toHaveLength(6);
-    expect(document.body.textContent).not.toMatch(/NaN|null|undefined/);
+  it('without any data says so once and leads to Ajustes', async () => {
+    mockFetch({ status: 200, body: emptyHome });
+    open();
+    expect(await screen.findByText('Aún no hay datos')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir a Ajustes' })).toHaveAttribute('href', '/ajustes');
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('without any data still warns about a source that is behind', async () => {
+    mockFetch({ status: 200, body: { ...emptyHome, staleSources: [{ source: 'health', lastDataAt: null }] } });
+    open();
+    expect(await screen.findByText('Salud no manda datos')).toBeInTheDocument();
+  });
+
+  it('with only steps says what is missing, and never NaN or null', async () => {
+    await show({ ...emptyHome, weightLimitKg: 82, indicators: { ...emptyHome.indicators, steps: makeHome().indicators.steps } });
+    expect(screen.getAllByText('Sin datos')).toHaveLength(5);
+    expect(row('Pasos')).toHaveTextContent('9,000');
+    expect(document.body.textContent).not.toMatch(/NaN|null|undefined|Infinity/);
   });
 
   it('while loading says so', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
     open();
     expect(screen.getByRole('status')).toHaveTextContent('Cargando tu resumen…');
+    expect(document.querySelector('[class*="animate-"]')).toBeNull();
   });
 
   it('when it fails lets you try again', async () => {

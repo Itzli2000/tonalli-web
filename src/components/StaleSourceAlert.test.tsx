@@ -1,17 +1,17 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import type { Home } from '@/api/home';
-import { StaleSourceBanner } from './StaleSourceBanner';
+import { StaleSourceAlert } from './StaleSourceAlert';
 
 // 23:30 on January 15 in Mexico City, already the 16th in UTC.
 const NOW = new Date('2026-01-16T05:30:00Z');
 
 function show(source: Home['staleSources'][number]) {
-  render(<MemoryRouter><StaleSourceBanner source={source} now={NOW} /></MemoryRouter>);
+  render(<MemoryRouter><StaleSourceAlert source={source} now={NOW} /></MemoryRouter>);
   return screen.getByRole('link');
 }
 
-describe('StaleSourceBanner', () => {
+describe('StaleSourceAlert', () => {
   it.each([
     ['2026-01-14T10:10:00Z', 'ayer a las 4:10'],
     ['2026-01-14T19:05:00Z', 'ayer a las 13:05'],

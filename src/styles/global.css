@@ -60,11 +60,18 @@
   --ease-tonalli: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-draw: draw 800ms var(--ease-tonalli) backwards;
   --animate-appear: appear 200ms var(--ease-tonalli) 700ms backwards;
+  --animate-fill: fill 500ms var(--ease-tonalli) 300ms backwards;
 
   /* For the rectangle of an SVG clipPath: it opens from left to right. */
   @keyframes draw {
     from {
       transform: scaleX(0);
+    }
+  }
+  /* For the indicator of Progress, which sits at its value with a translate. */
+  @keyframes fill {
+    from {
+      transform: translateX(-100%);
     }
   }
   @keyframes appear {

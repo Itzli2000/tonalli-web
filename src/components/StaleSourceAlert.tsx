@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import type { Home } from '@/api/home';
+import { Alert, AlertTitle } from '@/components/ui/alert';
 import { addDays, formatDay, inMexicoCity } from '@/dates';
 
 type StaleSource = Home['staleSources'][number];
@@ -16,25 +17,20 @@ function message({ source, lastDataAt }: StaleSource, now: Date): string {
 }
 
 /** Says that a source is behind and leads to Ajustes, where the sources are. */
-export function StaleSourceBanner({ source, now = new Date() }: { source: StaleSource; now?: Date }) {
+export function StaleSourceAlert({ source, now = new Date() }: { source: StaleSource; now?: Date }) {
   return (
-    <Link
-      to="/ajustes"
-      className="flex min-h-11 items-center gap-2 rounded-xl bg-warning-surface px-3.5 py-2 text-[13px] text-foreground"
-    >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        aria-hidden="true"
-        className="size-4 shrink-0 text-warning-foreground"
-      >
+    // It is there from the start and nothing is urgent, so it does not interrupt a screen reader.
+    <Alert role="status" className="border-transparent bg-warning-surface text-foreground lg:max-w-lg [&>svg]:text-warning-foreground">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
         <path d="M12 8v5M12 16h.01" />
         <circle cx="12" cy="12" r="9" />
       </svg>
-      {message(source, now)}
-    </Link>
+      <AlertTitle className="line-clamp-none">
+        {/* The link covers the whole alert. */}
+        <Link to="/ajustes" className="after:absolute after:inset-0">
+          {message(source, now)}
+        </Link>
+      </AlertTitle>
+    </Alert>
   );
 }

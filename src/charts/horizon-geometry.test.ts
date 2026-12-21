@@ -156,3 +156,16 @@ describe('horizonGeometry: the first value', () => {
     expect(first).toBeNull();
   });
 });
+
+describe('horizonGeometry: without a limit', () => {
+  it('the highest week is the top of the drawing', () => {
+    const { y } = geometry(falling, 0, { limitKg: null, marginKg: null });
+    expect(y(81.6)).toBe(30);
+    expect(y(80.1)).toBeCloseTo(97.5);
+  });
+
+  it('without weigh-ins either, every number is still a number', () => {
+    const { limitY, domain } = geometry(Array<null>(12).fill(null), 0, { limitKg: null, marginKg: null });
+    expect([limitY, ...domain].every(Number.isFinite)).toBe(true);
+  });
+});
