@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import type { Training } from '@/api/training';
 import { mockRoutes } from '../test/mock-fetch';
-import { emptyTraining, makeTraining, noMonths } from '../test/training';
+import { compared, emptyTraining, makeTraining, noMonths } from '../test/training';
 import { mockWideScreen } from '../test/wide-screen';
 import { hevyRow, makeExercise, makePage, makeWorkout, watchRow } from '../test/workouts';
 import { EntrenosScreen } from './EntrenosScreen';
@@ -385,4 +385,69 @@ describe('EntrenosScreen', () => {
       expect(screen.getByRole('heading', { level: 2, name: 'Sesiones' })).toBeInTheDocument();
     });
   });
+
+  describe('comparing', () => {
+    const table = (name: string) => screen.getByRole('table', { name });
+    const rowOf = (name: string, label: string) => within(table(name)).getByRole('row', { name: new RegExp(`^${label} `) });
+
+    it('the workouts table has its three rows under the chart', async () => {
+      await show(compared(makeTraining(), 'average'));
+      const workouts = table('Entrenos por semana, antes y ahora');
+      expect(within(card('Entrenos por mes')).getByRole('table')).toBe(workouts);
+      expect(within(workouts).getAllByRole('row').slice(1).map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['Fuerza', 'Cardio', 'Otro']);
+      expect(rowOf('Entrenos por semana, antes y ahora', 'Fuerza')).toHaveTextContent('Fuerza32−1');
+    });
+
+    it('the sets table has "Todas" first and the groups in the order of the bars', async () => {
+      await show(compared(makeTraining(), 'average'));
+      const names = within(table('Series por semana, antes y ahora')).getAllByRole('rowheader').map((cell) => cell.textContent);
+      expect(names).toEqual(['Todas', 'Espalda', 'Pierna', 'Pecho', 'Hombro', 'Brazo', 'Core']);
+      expect(rowOf('Series por semana, antes y ahora', 'Todas')).toHaveTextContent('Todas4836−12');
+    });
+
+    it('"Otro" shows only when it comes', async () => {
+      const sets: [string, number, number][] = [['all', 10, 12], ['back', 5, 6], ['other', 0, 1]];
+      await show(compared(makeTraining({ groups: [['back', 6], ['other', 1]] }), 'average', undefined, sets));
+      const names = within(table('Series por semana, antes y ahora')).getAllByRole('rowheader').map((cell) => cell.textContent);
+      expect(names).toEqual(['Todas', 'Espalda', 'Otro']);
+    });
+
+    it('in "average" the figures of the groups are "Ahora", and the note says why they add up to more', async () => {
+      await show(compared(makeTraining(), 'average'));
+      const sets = card('Series por semana');
+      for (const [name, now] of [['Espalda', '12'], ['Pierna', '9'], ['Pecho', '7.5'], ['Core', '1.5']]) {
+        expect(within(rowOf('Series por semana, antes y ahora', name)).getAllByRole('cell')[1]).toHaveTextContent(now);
+        expect(within(sets).getByRole('progressbar', { name })).toHaveAttribute('aria-valuetext', `${now} series por semana`);
+      }
+      expect(within(sets).getByText(/Por eso los grupos suman más que Todas\.$/)).toBeInTheDocument();
+      expect(within(sets).queryByText(/dos semanas sueltas/)).not.toBeInTheDocument();
+    });
+
+    it('in "first_last" the note says the bars average the weeks and the table compares two single weeks', async () => {
+      await show(compared(makeTraining(), 'first_last'));
+      expect(
+        within(card('Series por semana')).getByText(
+          'Las barras son el promedio de las 13 semanas; la tabla compara dos semanas sueltas. Una serie cuenta una vez por grupo: 1 si es el músculo principal, 0.5 si es secundario. Por eso los grupos suman más que Todas.',
+        ),
+      ).toBeInTheDocument();
+      // The columns say their weeks.
+      expect(within(table('Entrenos por semana, antes y ahora')).getByRole('columnheader', { name: /Antes/ })).toHaveTextContent('13 al 19 oct');
+    });
+
+    it('without comparison there are no tables and the note does not change', async () => {
+      await show(makeTraining());
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(within(card('Series por semana')).getByText(/^Una serie cuenta una vez por grupo: 1 si es el músculo principal, 0\.5 si es secundario\.$/)).toBeInTheDocument();
+    });
+
+    it('without enough data says so in place of each table', async () => {
+      const training = compared(makeTraining(), 'average');
+      training.workoutsComparison!.status = 'no_data_to_compare';
+      training.setsComparison!.status = 'no_data_to_compare';
+      await show(training);
+      expect(within(card('Entrenos por mes')).getByText('Sin datos para comparar')).toBeInTheDocument();
+      expect(within(card('Series por semana')).getByText('Sin datos para comparar')).toBeInTheDocument();
+    });
+  });
 });
+

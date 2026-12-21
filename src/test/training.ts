@@ -53,3 +53,23 @@ export const emptyTraining: Training = {
   ...makeTraining({ counts: noMonths, groups: null, hevy: { connected: false, lastRunAt: null } }),
   period: { key: '90d', range: { from: '2025-10-13', to: '2026-01-11' }, firstDay: null },
 };
+
+type Rows = [key: string, before: number, now: number][];
+
+/** The same answer with its comparison on. In "average" the groups of the bars are the column "Ahora", as the API sends them. */
+export function compared(
+  training: Training,
+  kind: 'average' | 'first_last',
+  workouts: Rows = [['strength', 3, 2], ['cardio', 1, 2], ['other', 1, 0]],
+  sets: Rows = [['all', 48, 36], ['back', 11, 12], ['legs', 9, 9], ['chest', 11, 7.5], ['shoulders', 9.5, 6], ['arms', 6, 4.5], ['core', 3, 1.5]],
+): Training {
+  const beforeRange = kind === 'average' ? { from: '2025-07-14', to: '2025-10-12' } : { from: '2025-10-13', to: '2025-10-19' };
+  const nowRange = kind === 'average' ? { from: '2025-10-13', to: '2026-01-11' } : { from: '2026-01-05', to: '2026-01-11' };
+  const rows = (list: Rows) => list.map(([key, before, now]) => ({ key, before, now, change: now - before }));
+  return {
+    ...training,
+    comparison: { kind, beforeRange, nowRange },
+    workoutsComparison: { status: 'ok', beforeRange, nowRange, rows: rows(workouts) },
+    setsComparison: { status: 'ok', beforeRange, nowRange, rows: rows(sets) },
+  };
+}
