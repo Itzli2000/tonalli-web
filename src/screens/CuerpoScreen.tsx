@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
+import { comparedDates } from '@/change';
 import { formatWeek } from '@/dates';
 import { useKeepPeriod, usePeriod } from '@/hooks/use-period';
 import { usePeriodData } from '@/hooks/use-period-data';
@@ -34,7 +35,14 @@ export function CuerpoScreen() {
         <ScreenTitle>Cuerpo</ScreenTitle>
         <p className="text-[13px] leading-normal text-muted-foreground">Tu peso y tu grasa, semana a semana</p>
       </div>
-      {!noData && <PeriodBar period={period} onChange={setPeriod} />}
+      {!noData && (
+        <PeriodBar
+          period={period}
+          onChange={setPeriod}
+          report="cuerpo"
+          dates={state.kind === 'ready' ? comparedDates(state.data.comparison, state.data.asOf) : null}
+        />
+      )}
       {state.kind === 'loading' && <Loading />}
       {state.kind === 'error' && (
         <Empty role="alert">

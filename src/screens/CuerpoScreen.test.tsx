@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import type { Body } from '@/api/body';
 import { compared, emptyBody, makeBody, makeSevenDays, noWeeks, notCompared, withComparison } from '../test/body';
 import { mockFetch } from '../test/mock-fetch';
+import { paragraph } from '../test/text';
 import { mockWideScreen } from '../test/wide-screen';
 import { CuerpoScreen } from './CuerpoScreen';
 
@@ -101,7 +102,7 @@ describe('CuerpoScreen', () => {
     expect(screen.getByRole('link', { name: 'Pon tu límite de peso' })).toHaveAttribute('href', '/ajustes');
     document.body.replaceChildren();
     await show(makeBody());
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Pon tu límite de peso' })).not.toBeInTheDocument();
   });
 
   it('a card without data says so, without a chart', async () => {
@@ -305,5 +306,46 @@ describe('CuerpoScreen', () => {
     await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
     await screen.findByRole('heading', { level: 2, name: 'Peso' });
     expect(moving()).toEqual([false, false]);
+  });
+});
+
+describe('CuerpoScreen, "Ver informe"', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const reportButton = () => screen.queryByRole('link', { name: 'Ver informe' });
+
+  it.each(['/cuerpo?periodo=30d', '/cuerpo?periodo=30d&comparar=si'])('in %s opens the report with the same period', async (address) => {
+    await show(address.includes('comparar') ? withComparison(makeBody()) : makeBody(), address);
+    expect(reportButton()).toHaveAttribute('href', address.replace('/cuerpo', '/informe'));
+  });
+
+  it('is there while it loads', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    open();
+    expect(reportButton()).toBeInTheDocument();
+  });
+
+  it('is there after an error', async () => {
+    mockFetch({ status: 500, body: { error: 'INTERNAL' } });
+    open();
+    await screen.findByRole('alert');
+    expect(reportButton()).toBeInTheDocument();
+  });
+
+  it('is there over a period without data, and not without any data', async () => {
+    await show(makeBody({ weight: noWeeks, usualRange: null, bodyFat: noWeeks, change: null }));
+    expect(reportButton()).toBeInTheDocument();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+    mockFetch({ status: 200, body: emptyBody });
+    open();
+    await screen.findByText('Aún no hay datos');
+    expect(reportButton()).not.toBeInTheDocument();
+  });
+
+  it('with "Comparar" says the dates of both periods, as the API sends them', async () => {
+    const body = withComparison(makeBody());
+    const ranges = { beforeRange: { from: '2025-07-21', to: '2025-10-19' }, nowRange: { from: '2025-10-20', to: '2026-01-18' } };
+    await show({ ...body, comparison: { kind: 'average', ...ranges } }, '/cuerpo?comparar=si');
+    expect(screen.getByText(paragraph('21 jul al 19 oct 2025 contra 20 oct 2025 al 18 ene'))).toBeInTheDocument();
   });
 });

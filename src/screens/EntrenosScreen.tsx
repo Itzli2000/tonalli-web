@@ -15,6 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { formatMonth } from '@/dates';
 import { ComparisonTable } from '@/components/ComparisonTable';
 import { PeriodBar } from '@/components/PeriodBar';
+import { comparedDates } from '@/change';
 import { upToOne } from '@/numbers';
 import { useKeepPeriod, usePeriod } from '@/hooks/use-period';
 import { usePeriodData, type PeriodData } from '@/hooks/use-period-data';
@@ -86,6 +87,9 @@ export function EntrenosScreen() {
     training.state.kind === 'ready' && training.state.data.period.firstDay === null && sessions.kind === 'ready' && sessions.page.items.length === 0;
   // Until the cards arrive once, the sessions have no state of Hevy to show.
   const failed = sessions.kind === 'error' || (training.state.kind === 'error' && hevy === null);
+  const dates = training.state.kind === 'ready' ? comparedDates(training.state.data.comparison, training.state.data.asOf) : null;
+  // Until it is known there is no data at all, the period can be changed and the report opened.
+  const bar = !noData && <PeriodBar period={period} onChange={setPeriod} report="entrenos" dates={dates} />;
 
   return (
     <>
@@ -93,6 +97,7 @@ export function EntrenosScreen() {
         <ScreenTitle>Entrenos</ScreenTitle>
         <p className="text-[13px] leading-normal text-muted-foreground">Lo que entrenaste y cuánto</p>
       </div>
+      {bar}
       {failed ? (
         <Failed onRetry={retry} />
       ) : sessions.kind === 'loading' || hevy === null ? (
@@ -101,7 +106,6 @@ export function EntrenosScreen() {
         <NoData />
       ) : (
         <>
-          <PeriodBar period={period} onChange={setPeriod} />
           <Report training={training.state} sessions={sessions} hevy={hevy} onRetry={retry} onMore={addSessions} onSynced={reload} />
         </>
       )}

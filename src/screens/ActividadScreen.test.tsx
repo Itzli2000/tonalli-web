@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import type { Activity } from '@/api/activity';
 import { compared, days, emptyActivity, emptyPeriod, makeActivity, noMonths, notCompared, withComparisons, without } from '../test/activity';
 import { mockFetch } from '../test/mock-fetch';
+import { paragraph } from '../test/text';
 import { mockWideScreen } from '../test/wide-screen';
 import { ActividadScreen } from './ActividadScreen';
 
@@ -254,5 +255,47 @@ describe('ActividadScreen', () => {
       expect(screen.queryByText('Antes')).not.toBeInTheDocument();
       expect(screen.queryByText('Sin datos para comparar')).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('ActividadScreen, "Ver informe"', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const reportButton = () => screen.queryByRole('link', { name: 'Ver informe' });
+
+  it('in Año compares the dates of the comparison and opens the report from Actividad', async () => {
+    const activity = withComparisons(makeActivity({ key: 'ytd' }), {}, 'first_last');
+    const ranges = { beforeRange: { from: '2026-01-05', to: '2026-01-11' }, nowRange: { from: '2026-01-12', to: '2026-01-18' } };
+    await show({ ...activity, comparison: { kind: 'first_last', ...ranges } }, '/actividad?periodo=anio&comparar=si');
+    expect(screen.getByText(paragraph('5 al 11 ene contra 12 al 18 ene'))).toBeInTheDocument();
+    expect(reportButton()).toHaveAttribute('href', '/informe?de=actividad&periodo=anio&comparar=si');
+  });
+
+  it('without "Comparar" has only the button', async () => {
+    await show(makeActivity());
+    expect(reportButton()).toHaveAttribute('href', '/informe?de=actividad');
+    expect(screen.queryByText(/contra/)).not.toBeInTheDocument();
+  });
+
+  it('is there while it loads and after an error, and not without any data', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    const loading = open();
+    expect(reportButton()).toBeInTheDocument();
+    loading.unmount();
+    mockFetch(new Error('offline'));
+    const failed = open();
+    await screen.findByRole('alert');
+    expect(reportButton()).toBeInTheDocument();
+    failed.unmount();
+    mockFetch({ status: 200, body: emptyActivity });
+    open();
+    await screen.findByText('Aún no hay datos');
+    expect(reportButton()).not.toBeInTheDocument();
+  });
+
+  it('is there over a period without data', async () => {
+    mockFetch({ status: 200, body: emptyPeriod });
+    open();
+    await screen.findByRole('heading', { level: 2, name: 'Pasos' });
+    expect(reportButton()).toBeInTheDocument();
   });
 });

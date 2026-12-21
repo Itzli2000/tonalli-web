@@ -44,3 +44,19 @@ export function comparedWeeks(kind: ComparisonKind, { beforeRange, nowRange }: C
   const write = (range: WeekRange) => formatShortPastRange(range, asOf);
   return { before: write(beforeRange), now: write(nowRange) };
 }
+
+/** The two sides of "Comparar", over the cards. `asOf` is the last complete day. */
+export interface ComparedDates {
+  before: WeekRange;
+  now: WeekRange;
+  asOf: string;
+}
+
+/**
+ * The dates of a whole screen, as the API sends them: the two periods, or in first against last the
+ * earliest and the latest week of its cards. None when no card compares.
+ */
+export function comparedDates(comparison: Pick<ComparisonBase, 'beforeRange' | 'nowRange'> | null, asOf: string): ComparedDates | null {
+  if (!comparison?.beforeRange || !comparison.nowRange) return null;
+  return { before: comparison.beforeRange, now: comparison.nowRange, asOf };
+}

@@ -1,4 +1,4 @@
-import { formatChange } from './change';
+import { comparedDates, formatChange } from './change';
 import { duration, oneDecimal, upToOne, whole } from './numbers';
 
 describe('formatChange', () => {
@@ -23,5 +23,22 @@ describe('formatChange', () => {
     [undefined, duration],
   ])('without a change is only "Igual" (%s)', (unit, format) => {
     expect(formatChange(0, format, unit)).toBe('Igual');
+  });
+});
+
+describe('comparedDates', () => {
+  const before = { from: '2025-03-03', to: '2025-03-09' };
+  const now = { from: '2025-06-02', to: '2025-06-08' };
+
+  it('gives both ranges with the last complete day', () => {
+    expect(comparedDates({ beforeRange: before, nowRange: now }, '2025-06-10')).toEqual({ before, now, asOf: '2025-06-10' });
+  });
+
+  it.each([
+    ['without a comparison', null],
+    ['without the range before', { beforeRange: null, nowRange: now }],
+    ['without the range now', { beforeRange: before, nowRange: null }],
+  ])('has none %s', (_, comparison) => {
+    expect(comparedDates(comparison, '2025-06-10')).toBeNull();
   });
 });

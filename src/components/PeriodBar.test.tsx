@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
+import { MemoryRouter } from 'react-router';
 import type { Period } from '@/period';
 import { PeriodBar } from './PeriodBar';
 
@@ -92,3 +93,56 @@ describe('PeriodBar', () => {
     expect(chosen()).toEqual(['Todo']);
   });
 });
+
+type Extra = Pick<ComponentProps<typeof PeriodBar>, 'report' | 'dates'>;
+
+/** A screen that opens the report: the bar in an address with its period. */
+function Screen({ first, ...extra }: { first: Period } & Extra) {
+  const [period, setPeriod] = useState(first);
+  return <PeriodBar period={period} onChange={setPeriod} {...extra} />;
+}
+const showIn = (address: string, first: Period, extra: Extra) =>
+  render(<MemoryRouter initialEntries={[address]}><Screen first={first} {...extra} /></MemoryRouter>);
+const reportButton = () => screen.getByRole('link', { name: 'Ver informe' });
+const DATES = { before: { from: '2025-03-03', to: '2025-05-04' }, now: { from: '2025-05-05', to: '2025-07-06' }, asOf: '2025-07-08' };
+
+describe('PeriodBar, "Ver informe"', () => {
+  it.each([false, true])('is there with "Comparar" %s, and its link keeps the period and says where it comes from', (compare) => {
+    const search = `?periodo=30d${compare ? '&comparar=si' : ''}`;
+    showIn(`/actividad${search}`, { option: '30d', compare }, { report: 'actividad' });
+    expect(reportButton()).toHaveAttribute('href', `/informe?de=actividad${search.replace('?', '&')}`);
+  });
+
+  it('from Cuerpo does not write where it comes from', () => {
+    showIn('/cuerpo?periodo=7d', { option: '7d', compare: false }, { report: 'cuerpo' });
+    expect(reportButton()).toHaveAttribute('href', '/informe?periodo=7d');
+  });
+
+  it('without a screen of the report has no button, as in Ejercicio and in Informe', () => {
+    showIn('/ejercicio/x', { option: '90d', compare: false }, {});
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('says the dates only with "Comparar" on: those of before "contra" those of now', async () => {
+    showIn('/cuerpo', { option: '90d', compare: false }, { report: 'cuerpo', dates: DATES });
+    expect(screen.queryByText(/contra/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('switch'));
+    const line = reportButton().parentElement!;
+    expect(line.children).toHaveLength(2);
+    expect(line.firstElementChild).toHaveTextContent(/^3 mar al 4 may contra 5 may al 6 jul$/);
+  });
+
+  it('with "Comparar" on and no dates has only the button', () => {
+    showIn('/cuerpo?comparar=si', { option: 'todo', compare: true }, { report: 'cuerpo', dates: null });
+    expect(reportButton().parentElement!.children).toHaveLength(1);
+  });
+
+  it('keeps the same line when "Comparar" changes, so the cards do not move', async () => {
+    showIn('/cuerpo', { option: '90d', compare: false }, { report: 'cuerpo', dates: DATES });
+    const line = reportButton().parentElement!;
+    expect(line).toHaveClass('min-h-11');
+    await userEvent.click(screen.getByRole('switch'));
+    expect(reportButton().parentElement).toBe(line);
+  });
+});
+

@@ -1,8 +1,12 @@
 import { useId } from 'react';
+import { Link, useLocation } from 'react-router';
+import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import type { Period, PeriodOption } from '@/period';
+import type { ComparedDates } from '@/change';
+import { formatShortPastRange } from '@/dates';
+import { reportLink, type Period, type PeriodOption, type ReportOrigin } from '@/period';
 
 interface Option {
   value: PeriodOption;
@@ -29,14 +33,21 @@ interface PeriodBarProps {
   onChange: (next: Period) => void;
   /** Without it there is no "Comparar": Ejercicio and Informe. */
   comparable?: boolean;
+  /** The screen that opens the report from here. Without it there is no "Ver informe": Ejercicio and Informe. */
+  report?: ReportOrigin;
+  /** What "Comparar" compares, said only with the switch on. `asOf` is the last complete day. */
+  dates?: ComparedDates | null;
 }
 
-/** The period of a screen and "Comparar": the switch goes under the options on a phone and next to them from lg. */
-export function PeriodBar({ period, onChange, comparable = true }: PeriodBarProps) {
+/**
+ * The period of a screen, "Comparar" and "Ver informe". The switch goes under the options on a phone and
+ * next to them from lg; "Ver informe" always has the next line.
+ */
+export function PeriodBar({ period, onChange, comparable = true, report, dates }: PeriodBarProps) {
   const switchId = useId();
   const { compares } = OPTIONS.find(({ value }) => value === period.option)!;
-  return (
-    <div className="flex flex-col items-start gap-x-6 px-2 lg:flex-row lg:items-center">
+  const choose = (
+    <div className="flex flex-col items-start gap-x-6 lg:flex-row lg:items-center">
       <ToggleGroup
         type="single"
         variant="outline"
@@ -53,14 +64,41 @@ export function PeriodBar({ period, onChange, comparable = true }: PeriodBarProp
         ))}
       </ToggleGroup>
       {comparable && (
-        // 44 px to tap, but on a phone it reaches into the gap below, so it looks as close to the cards as in the images.
-        <div className="flex min-h-11 items-center gap-3 max-lg:-mb-2.5">
+        <div className="flex min-h-11 items-center gap-3">
           <Switch id={switchId} checked={period.compare} onCheckedChange={(compare) => onChange({ ...period, compare })} />
           <Label htmlFor={switchId} className="min-h-11 leading-snug font-normal">
             {compares}
           </Label>
         </div>
       )}
+    </div>
+  );
+  return (
+    <div className="flex flex-col px-2">
+      {choose}
+      {report && <ReportLine from={report} dates={period.compare ? dates : null} />}
+    </div>
+  );
+}
+
+/**
+ * "Ver informe", always in its own line, so turning "Comparar" on does not move the cards.
+ * On a phone it goes at the right edge; from lg after the dates, or at the left edge without them.
+ */
+function ReportLine({ from, dates }: { from: ReportOrigin; dates?: ComparedDates | null }) {
+  const { search } = useLocation();
+  return (
+    <div className="flex min-h-11 w-full items-center gap-4">
+      {dates && (
+        // On a phone each side has its line, and "contra" starts the second one; from lg they are one line.
+        <p className="text-[13px] leading-normal text-muted-foreground">
+          <span className="block lg:inline">{formatShortPastRange(dates.before, dates.asOf)}</span>{' '}
+          <span className="block lg:inline">contra {formatShortPastRange(dates.now, dates.asOf)}</span>
+        </p>
+      )}
+      <Button asChild variant="outline" className="ml-auto h-11 shrink-0 lg:ml-0">
+        <Link to={reportLink(search, from)}>Ver informe</Link>
+      </Button>
     </div>
   );
 }
