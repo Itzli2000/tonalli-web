@@ -37,6 +37,10 @@ function openAt(path: string, signedIn = true) {
       api.signedIn = true;
       return json(200, ME);
     }
+    if (url === '/auth/logout') {
+      api.signedIn = false;
+      return json(200, {});
+    }
     if (url !== '/health' && !api.signedIn) return failed(401, 'UNAUTHENTICATED');
     if (url === '/auth/me') return json(200, ME);
     const answer = api.answers[url];
@@ -58,13 +62,13 @@ async function signIn(password = PASSWORD) {
   await press('Entrar');
 }
 
-describe('a session that expires with the app open', () => {
-  beforeEach(() => {
-    vi.stubGlobal('scrollTo', vi.fn());
-    mockWideScreen(false);
-  });
-  afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => {
+  vi.stubGlobal('scrollTo', vi.fn());
+  mockWideScreen(false);
+});
+afterEach(() => vi.unstubAllGlobals());
 
+describe('a session that expires with the app open', () => {
   it('shows the login on going to another screen, and that screen after signing in', async () => {
     const { api, router } = openAt('/');
     await screen.findByText('Aún no hay datos');
@@ -178,5 +182,16 @@ describe('a session that expires with the app open', () => {
     expect(listeners(added)).toHaveLength(1);
     expect(listeners(removed)).toEqual(listeners(added));
     vi.restoreAllMocks();
+  });
+});
+
+describe('signing out', () => {
+  it('opens Inicio after signing in again, and not the screen of the button', async () => {
+    const { router } = openAt('/ajustes');
+    await press('Cerrar sesión');
+    await findLogin();
+    await signIn();
+    expect(await screen.findByText('Aún no hay datos')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/');
   });
 });
