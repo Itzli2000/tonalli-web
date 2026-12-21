@@ -59,6 +59,9 @@
 @theme {
   --ease-tonalli: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-draw: draw 800ms var(--ease-tonalli) backwards;
+  --animate-draw-average: draw 600ms var(--ease-tonalli) 300ms backwards;
+  /* The delay of each bar (up to 200 ms) makes the sweep. */
+  --animate-grow: grow 200ms var(--ease-tonalli) backwards;
   --animate-appear: appear 200ms var(--ease-tonalli) 700ms backwards;
   --animate-fill: fill 500ms var(--ease-tonalli) 300ms backwards;
 
@@ -66,6 +69,12 @@
   @keyframes draw {
     from {
       transform: scaleX(0);
+    }
+  }
+  /* For a bar whose origin is its base. */
+  @keyframes grow {
+    from {
+      transform: scaleY(0);
     }
   }
   /* For the indicator of Progress, which sits at its value with a translate. */
