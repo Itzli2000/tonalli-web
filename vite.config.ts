@@ -15,6 +15,7 @@ export default defineConfig({
       '/home': 'http://localhost:3000',
       '/activity': 'http://localhost:3000',
       '/body': 'http://localhost:3000',
+      '/training': 'http://localhost:3000',
       '/auth': { target: 'http://localhost:3000', changeOrigin: false },
     },
   },
