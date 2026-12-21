@@ -1,24 +1,20 @@
 import { useId, useState } from 'react';
+import { ChevronRightIcon } from 'lucide-react';
+import { Link } from 'react-router';
+import { cn } from 'cn';
 import { activityName } from '@/activity-names';
 import { getWorkouts, type WorkoutPage, type WorkoutRow } from '@/api/workouts';
+import { SessionExercises } from '@/components/SessionDetail';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription } from '@/components/ui/empty';
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item';
-import { formatSessionDay, inMexicoCity } from '@/dates';
-import { whole } from '@/numbers';
+import { Item, ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item';
+import { useWideScreen } from '@/hooks/use-wide-screen';
+import { describeSession } from '@/session-text';
 
 const SOURCES: Record<WorkoutRow['source'], string> = { hevy: 'Hevy', hevy_and_watch: 'Hevy y reloj', watch: 'Reloj' };
-
-/** "Lunes 12, 47 min, 14 series", or the calories instead of the sets for the watch. */
-function describe({ day, durationMin, sets, activeKcal, source }: WorkoutRow, today: string): string {
-  const amount =
-    source === 'watch'
-      ? activeKcal !== null && `${whole.format(activeKcal)} kcal`
-      : `${sets} ${sets === 1 ? 'serie' : 'series'}`;
-  return [formatSessionDay(day, today), `${durationMin} min`, amount].filter(Boolean).join(', ');
-}
 
 /** React calls it when the row appears. */
 const takeFocus = (row: HTMLElement | null) => row?.focus();
@@ -27,14 +23,18 @@ interface SessionsCardProps {
   sessions: WorkoutPage;
   /** Receives the page that follows the sessions. */
   onMore: (next: WorkoutPage) => void;
+  /** The open session, or '' when none is. */
+  openId: string;
+  onOpen: (id: string) => void;
+  className?: string;
 }
 
-/** Every session, newest first, 20 at a time. */
-export function SessionsCard({ sessions: { items, nextAfter }, onMore }: SessionsCardProps) {
+/** Every session, newest first, 20 at a time. On a phone a session of Hevy opens in its place; from lg, next to the list. */
+export function SessionsCard({ sessions: { items, nextAfter }, onMore, openId, onOpen, className }: SessionsCardProps) {
   const titleId = useId();
   const [more, setMore] = useState<'idle' | 'loading' | 'failed'>('idle');
   const [firstNew, setFirstNew] = useState<string>();
-  const today = inMexicoCity(new Date()).day;
+  const wide = useWideScreen();
 
   async function loadMore(after: string) {
     // The button is not disabled while it loads, so the keyboard does not lose its place.
@@ -51,7 +51,7 @@ export function SessionsCard({ sessions: { items, nextAfter }, onMore }: Session
   }
 
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader>
         <CardTitle>
           <h2 id={titleId}>Sesiones</h2>
@@ -59,29 +59,33 @@ export function SessionsCard({ sessions: { items, nextAfter }, onMore }: Session
       </CardHeader>
       {items.length > 0 ? (
         <CardContent>
-          <ItemGroup aria-labelledby={titleId}>
+          <Accordion type="single" collapsible value={openId} onValueChange={onOpen} role="list" aria-labelledby={titleId}>
             {items.map((row) => (
-              <Item
+              <AccordionItem
                 key={row.id}
+                value={row.id}
                 role="listitem"
-                size="sm"
                 // After "Ver más" the first new row has the focus.
                 tabIndex={-1}
                 ref={row.id === firstNew ? takeFocus : undefined}
-                className="flex-nowrap rounded-none border-0 border-border px-0 py-3 not-last:border-b"
+                className="border-border outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 has-aria-[current=true]:border-transparent"
               >
-                <ItemContent className="min-w-0">
-                  <ItemTitle className="text-[15px] font-normal wrap-anywhere">{row.title ?? activityName(row.activityType)}</ItemTitle>
-                  <ItemDescription className="line-clamp-none text-[13px]">{describe(row, today)}</ItemDescription>
-                </ItemContent>
-                <ItemActions>
-                  <Badge variant="outline" className="text-muted-foreground">
-                    {SOURCES[row.source]}
-                  </Badge>
-                </ItemActions>
-              </Item>
+                {wide || row.source === 'watch' ? (
+                  <SessionItem row={row} open={row.id === openId} />
+                ) : (
+                  <>
+                    {/* The arrow of shadcn points down when closed; here that means open. */}
+                    <AccordionTrigger className="items-center gap-3 py-3 font-normal hover:no-underline [&>svg]:translate-y-0 [&>svg]:-rotate-90 [&[data-state=open]>svg]:rotate-0">
+                      <SessionLine row={row} />
+                    </AccordionTrigger>
+                    <AccordionContent>
+                      <SessionExercises id={row.id} />
+                    </AccordionContent>
+                  </>
+                )}
+              </AccordionItem>
             ))}
-          </ItemGroup>
+          </Accordion>
           {nextAfter !== null && (
             <div className="flex flex-col items-center gap-3 -mt-3 border-t border-border pt-4">
               {more === 'failed' && (
@@ -106,5 +110,48 @@ export function SessionsCard({ sessions: { items, nextAfter }, onMore }: Session
         </Empty>
       )}
     </Card>
+  );
+}
+
+/** What a session is, for any kind of row. */
+function SessionLine({ row, open = false }: { row: WorkoutRow; open?: boolean }) {
+  return (
+    <>
+      <ItemContent className="min-w-0">
+        <ItemTitle className={cn('text-[15px] font-normal wrap-anywhere', open && 'font-semibold')}>
+          {row.title ?? activityName(row.activityType)}
+        </ItemTitle>
+        <ItemDescription className="line-clamp-none text-[13px]">{describeSession(row)}</ItemDescription>
+      </ItemContent>
+      <Badge variant="outline" className="border-border text-muted-foreground">
+        {SOURCES[row.source]}
+      </Badge>
+    </>
+  );
+}
+
+/** A row that opens next to the list, or one of the watch, which has nothing to open. */
+function SessionItem({ row, open }: { row: WorkoutRow; open: boolean }) {
+  if (row.source === 'watch') {
+    return (
+      <Item size="sm" className="flex-nowrap gap-3 border-0 px-0">
+        <SessionLine row={row} />
+        {/* The place of the arrow, so all the labels end at the same point. */}
+        <span className="w-4 shrink-0" />
+      </Item>
+    );
+  }
+  return (
+    <Item
+      asChild
+      size="sm"
+      // Wider than its text, as the current section of the sidebar, whose color it has.
+      className="-mx-2 flex-nowrap gap-3 border-0 px-2 aria-[current=true]:bg-sidebar-accent"
+    >
+      <Link to={{ search: `?${new URLSearchParams({ sesion: row.id })}` }} replace preventScrollReset aria-current={open || undefined}>
+        <SessionLine row={row} open={open} />
+        <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+      </Link>
+    </Item>
   );
 }
