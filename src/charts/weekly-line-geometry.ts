@@ -71,13 +71,18 @@ export function placeLabel(text: string, places: Label[], lines: (Point | null)[
 /** At most this many dates under a chart by weeks: more would touch at 320 px. */
 const DATES = 4;
 
+/** What a date like "16 nov" needs between its week and the next one. */
+const DATE_ROOM = 6 * CHARACTER * 1.5;
+
 /**
  * The weeks that have their date: evenly spread from the first, and the last one always.
  * A spread week too close to the last is left out, so two dates never touch.
+ * With `weekWidth`, as in 7 d, every week has its date when there is room for it.
  */
-export function namedWeeks(count: number): number[] {
+export function namedWeeks(count: number, weekWidth?: number): number[] {
   const last = count - 1;
-  const step = Math.max(1, Math.ceil(last / (DATES - 1)));
+  const most = weekWidth !== undefined && weekWidth >= DATE_ROOM ? count : DATES;
+  const step = Math.max(1, Math.ceil(last / Math.max(most - 1, 1)));
   const spread = Array.from({ length: Math.ceil(last / step) }, (_, i) => i * step).filter((week) => week === 0 || last - week >= step * 0.6);
   return last > 0 ? [...spread, last] : [0];
 }

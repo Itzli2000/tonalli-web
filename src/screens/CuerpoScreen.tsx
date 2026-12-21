@@ -73,6 +73,9 @@ function Report({ body: { weight, bodyFat, comparison, asOf } }: { body: Body })
   const animate = useFirstTime('cuerpo');
   // In one column only the first chart is on the screen on arrival; the other is already drawn.
   const [inOneRow] = useState(fitsTwoCharts);
+  // In 7 d one note explains the grey weeks: in the first card that draws them.
+  const greyNote = <p>{GREY_WEEKS}</p>;
+  const notedInWeight = isDrawn(weight) && weight.context !== null;
   return (
     <div className={cardsClass}>
       <WeeklyCard
@@ -86,6 +89,7 @@ function Report({ body: { weight, bodyFat, comparison, asOf } }: { body: Body })
         compared={comparison && weight.comparison && <ComparisonFigures comparison={weight.comparison} kind={comparison.kind} asOf={asOf} format={oneDecimal.format} unit="kg" />}
       >
         {weight.usualRange && <p>La franja es donde estuviste la mitad de las semanas.</p>}
+        {notedInWeight && greyNote}
         {weight.limitKg === null && (
           <Button asChild variant="link" className="self-start px-0">
             <Link to={keep('/ajustes')}>Pon tu límite de peso</Link>
@@ -107,10 +111,18 @@ function Report({ body: { weight, bodyFat, comparison, asOf } }: { body: Body })
       >
         {/* With "Comparar" the figures already say how it changed. */}
         {!comparison && bodyFat.change && <p>{changeText(bodyFat.change)}</p>}
+        {!notedInWeight && isDrawn(bodyFat) && bodyFat.context !== null && greyNote}
       </WeeklyCard>
     </div>
   );
 }
+
+const GREY_WEEKS = 'Una semana es un solo punto. Las cuatro anteriores van en gris para dar contexto.';
+
+type Metric = Pick<Body['weight'], 'latest' | 'average' | 'series' | 'context'>;
+
+/** Whether a card has its chart: a week of the period with data. The latest week can be before the period. */
+const isDrawn = ({ latest, series }: Metric) => latest !== null && series !== null && series.points.some(({ value }) => value !== null);
 
 /** "0.6 puntos menos que hace 12 semanas.": words, not signs or colors. */
 function changeText({ delta, weeks }: NonNullable<Body['bodyFat']['change']>): string {
@@ -122,7 +134,7 @@ interface WeeklyCardProps {
   name: string;
   unit: 'kg' | '%';
   readings: 'pesajes' | 'mediciones';
-  metric: Pick<Body['weight'], 'latest' | 'average' | 'series'>;
+  metric: Metric;
   limit?: number | null;
   band?: Body['weight']['usualRange'];
   animate: boolean;
@@ -133,7 +145,8 @@ interface WeeklyCardProps {
 }
 
 /** One metric of the period: the last week with data, its line and what to know about it. */
-function WeeklyCard({ metric: { latest, average, series }, compared, children, ...chart }: WeeklyCardProps) {
+function WeeklyCard({ metric, compared, children, ...chart }: WeeklyCardProps) {
+  const { latest, average, series, context } = metric;
   const { name, unit, readings } = chart;
   return (
     <Card>
@@ -150,9 +163,9 @@ function WeeklyCard({ metric: { latest, average, series }, compared, children, .
           )}
         </CardAction>
       </CardHeader>
-      {latest && series ? (
+      {latest && series && isDrawn(metric) ? (
         <CardContent>
-          <WeeklyLine series={series} {...chart} />
+          <WeeklyLine series={series} context={context} {...chart} />
           {compared}
           {/* 2 px wider, so the longest sentence fits in one line of a 390 px phone. */}
           <div className="-mr-0.5 flex flex-col gap-1.5 text-[13px] leading-normal text-muted-foreground">

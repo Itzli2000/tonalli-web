@@ -67,3 +67,20 @@ export function compared(before: number, now: number): Compared {
 
 /** A metric without enough data in one of the two periods. */
 export const notCompared: Compared = { status: 'no_data_to_compare', beforeRange: null, nowRange: null, before: null, now: null, change: null };
+
+/** A made-up answer of GET /body?period=7d: the week of 2025-10-20, and the four before it to draw in grey. */
+export function makeSevenDays({
+  weight = [80.1],
+  bodyFat = [20.1],
+  weightBefore = [80.6, 80.5, 80.4, 80.2],
+  bodyFatBefore = [20.5, 20.4, 20.3, 20.2],
+}: { weight?: Weeks; bodyFat?: Weeks; weightBefore?: Weeks; bodyFatBefore?: Weeks } = {}): Body {
+  const body = makeBody({ weight, bodyFat, usualRange: null, change: null });
+  const before = (values: Weeks) => makeSeries(values, [], '2025-09-22');
+  return {
+    ...body,
+    period: { ...body.period, key: '7d' },
+    weight: { ...body.weight, context: before(weightBefore) },
+    bodyFat: { ...body.bodyFat, context: before(bodyFatBefore) },
+  };
+}

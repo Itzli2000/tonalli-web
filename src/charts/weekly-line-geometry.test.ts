@@ -1,4 +1,19 @@
-import { lineScale, placeLabel, type Label } from './weekly-line-geometry';
+import { lineScale, namedWeeks, placeLabel, type Label } from './weekly-line-geometry';
+
+describe('namedWeeks', () => {
+  it('names at most four weeks, spread to the last one', () => {
+    expect(namedWeeks(13)).toEqual([0, 4, 8, 12]);
+    expect(namedWeeks(5)).toEqual([0, 2, 4]);
+  });
+
+  it('names every week when each one has room for its date, as the five of 7 d at 390 px', () => {
+    expect(namedWeeks(5, 62)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('without that room names one week of every two, as at 320 px', () => {
+    expect(namedWeeks(5, 55)).toEqual([0, 2, 4]);
+  });
+});
 
 describe('lineScale', () => {
   it('has round lines around the data and does not start at 0', () => {
