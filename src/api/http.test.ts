@@ -24,3 +24,16 @@ describe('errorFrom', () => {
     expect(onExpired).not.toHaveBeenCalled();
   });
 });
+
+describe('the stage of an error', () => {
+  const stage = { id: 'b', name: 'Etapa B', startsOn: '2026-01-01', endsOn: null };
+
+  it('comes with an overlap', async () => {
+    const res = new Response(JSON.stringify({ error: 'STAGE_OVERLAP', message: '', stage }), { status: 409 });
+    expect((await errorFrom(res)).stage).toEqual(stage);
+  });
+
+  it('is not there in other errors', async () => {
+    expect((await errorFrom(answer(500, 'INTERNAL'))).stage).toBeUndefined();
+  });
+});

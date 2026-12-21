@@ -76,6 +76,15 @@ describe('CuerpoScreen', () => {
     expect(within(card('Grasa')).getByRole('img')).toBeInTheDocument();
   });
 
+  it('a metric without a complete week in the period says so in its card, without a chart', async () => {
+    const body = makeBody();
+    body.weight.series = null;
+    await show(body);
+    expect(within(card('Peso')).getByText('Aún no hay una semana completa en este periodo')).toBeInTheDocument();
+    expect(within(card('Peso')).queryByRole('img')).not.toBeInTheDocument();
+    expect(within(card('Grasa')).getByRole('img')).toBeInTheDocument();
+  });
+
   it('says the body fat, its week and its average, without a limit or a usual range', async () => {
     await show(makeBody());
     const fat = within(card('Grasa'));

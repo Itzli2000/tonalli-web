@@ -72,9 +72,9 @@ export function makeActivity({
   const average7 = (values: Days) => series(values.map((_, index) => average(values.slice(Math.max(0, index - 6), index + 1))));
   const bars = (values: Days): Activity['stepsBars'] => [
     ...Array.from({ length: WEEKLY_DAYS / 7 }, (_, week) => ({
-      from: day(week * 7), to: day(week * 7 + 6), value: average(values.slice(week * 7, week * 7 + 7)),
+      from: day(week * 7), to: day(week * 7 + 6), value: average(values.slice(week * 7, week * 7 + 7)), unit: 'week' as const,
     })),
-    ...values.slice(WEEKLY_DAYS).map((value, index) => ({ from: day(WEEKLY_DAYS + index), to: day(WEEKLY_DAYS + index), value })),
+    ...values.slice(WEEKLY_DAYS).map((value, index) => ({ from: day(WEEKLY_DAYS + index), to: day(WEEKLY_DAYS + index), value, unit: 'day' as const })),
   ];
   const count = (values: Days, goal: number) => {
     const known = values.filter((value) => value !== null);

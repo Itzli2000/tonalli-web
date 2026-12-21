@@ -4,7 +4,7 @@ import { makeSeries } from './home';
 type Weeks = (number | null)[];
 
 /** The latest week with data of a series, as the API answers it. */
-function latestOf({ points }: Body['weight']['series']): Body['weight']['latest'] {
+function latestOf({ points }: NonNullable<Body['weight']['series']>): Body['weight']['latest'] {
   const last = points.findLast(({ value }) => value !== null);
   return last ? { value: last.value!, weekStart: last.date, lowConfidence: last.lowConfidence ?? false } : null;
 }
@@ -31,8 +31,10 @@ export function makeBody({
   const bodyFatSeries = makeSeries(bodyFat);
   return {
     asOf: '2026-01-18',
-    weight: { latest: latestOf(weightSeries), average: 80.9, limitKg, usualRange, series: weightSeries },
-    bodyFat: { latest: latestOf(bodyFatSeries), average: 20.5, change, series: bodyFatSeries },
+    period: { key: '90d', range: weightSeries.range, firstDay: '2025-06-02' },
+    comparison: null,
+    weight: { latest: latestOf(weightSeries), average: 80.9, limitKg, usualRange, series: weightSeries, context: null, comparison: null },
+    bodyFat: { latest: latestOf(bodyFatSeries), average: 20.5, change, series: bodyFatSeries, context: null, comparison: null },
   };
 }
 

@@ -121,7 +121,6 @@ interface WeeklyCardProps {
 /** One metric of the 13 weeks: the last week with data, its line and what to know about it. */
 function WeeklyCard({ metric: { latest, average, series }, children, ...chart }: WeeklyCardProps) {
   const { name, unit, readings } = chart;
-  const weeks = series.points.length;
   return (
     <Card>
       <CardHeader>
@@ -137,14 +136,14 @@ function WeeklyCard({ metric: { latest, average, series }, children, ...chart }:
           )}
         </CardAction>
       </CardHeader>
-      {latest ? (
+      {latest && series ? (
         <CardContent>
           <WeeklyLine series={series} {...chart} />
           {/* 2 px wider, so the longest sentence fits in one line of a 390 px phone. */}
           <div className="-mr-0.5 flex flex-col gap-1.5 text-[13px] leading-normal text-muted-foreground">
             {average !== null && (
               <p>
-                Promedio de las {weeks} semanas: {oneDecimal.format(average)} {unit}.
+                Promedio de las {series.points.length} semanas: {oneDecimal.format(average)} {unit}.
               </p>
             )}
             {children}
@@ -161,7 +160,8 @@ function WeeklyCard({ metric: { latest, average, series }, children, ...chart }:
       ) : (
         <Empty>
           <EmptyDescription>
-            Sin {readings} en estas {weeks} semanas
+            {/* Without a complete week in the period there are no weeks to count. */}
+            {series ? `Sin ${readings} en estas ${series.points.length} semanas` : 'Aún no hay una semana completa en este periodo'}
           </EmptyDescription>
         </Empty>
       )}

@@ -12,6 +12,9 @@ export interface Period {
 /** An address without a period means this one, and it is never written. */
 const DEFAULT_OPTION: PeriodOption = '90d';
 
+/** What a screen shows when the address says nothing. */
+export const DEFAULT_PERIOD: Period = { option: DEFAULT_OPTION, compare: false };
+
 const isOption = (value: string | null): value is PeriodOption => value !== null && Object.hasOwn(API_PERIODS, value);
 
 /** What the address does not say, or says wrong, is the default. */
