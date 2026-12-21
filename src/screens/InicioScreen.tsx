@@ -84,10 +84,6 @@ export function InicioScreen() {
         </div>
       )}
       {state.kind === 'ready' && <Summary home={state.home} />}
-      {/* The only way to Ajustes until the navigation exists (M6a, Task 10). */}
-      <Link to="/ajustes" className={cn(linkClass, 'px-2')}>
-        Ajustes
-      </Link>
     </>
   );
 }
@@ -140,7 +136,7 @@ function Summary({ home }: { home: Home }) {
           <WeeklyWeightChart series={home.weightSeries} usualRange={home.usualRange} limitKg={home.weightLimitKg} />
         </section>
       </div>
-      <div className="grid auto-rows-fr grid-cols-2 gap-2 lg:mt-3 lg:grid-cols-5 lg:gap-4">
+      <div className="grid auto-rows-fr grid-cols-2 gap-2 lg:mt-3 lg:gap-4 xl:grid-cols-5">
         <IndicatorCard
           label="Grasa"
           value={write(bodyFat.value, (v) => `${oneDecimal.format(v)} %`)}
@@ -164,7 +160,7 @@ function Summary({ home }: { home: Home }) {
           detail={`Promedio de 30 días, meta ${whole.format(steps.goal)}`}
           goalRatio={steps.value === null ? null : steps.value / steps.goal}
         />
-        <div className="col-span-2 lg:col-span-1">
+        <div className="col-span-2 xl:col-span-1">
           <IndicatorCard
             label={monthEnded ? 'Fuerza el mes pasado' : 'Fuerza este mes'}
             value={write(strength.value, (v) => `${whole.format(v)} ${v === 1 ? 'sesión' : 'sesiones'}`)}
@@ -192,9 +188,9 @@ function Loading() {
         <div className="h-12 w-full max-w-md rounded-field bg-muted" />
       </div>
       <div aria-hidden="true" className="h-[202px] rounded-box bg-card lg:hidden" />
-      <div aria-hidden="true" className="grid grid-cols-2 gap-2 lg:mt-3 lg:grid-cols-5 lg:gap-4">
+      <div aria-hidden="true" className="grid grid-cols-2 gap-2 lg:mt-3 lg:gap-4 xl:grid-cols-5">
         {['Grasa', 'Gasto', 'Sueño', 'Pasos', 'Fuerza'].map((name) => (
-          <div key={name} className="h-32 rounded-box bg-card last:col-span-2 lg:last:col-span-1" />
+          <div key={name} className="h-32 rounded-box bg-card last:col-span-2 xl:last:col-span-1" />
         ))}
       </div>
     </div>
