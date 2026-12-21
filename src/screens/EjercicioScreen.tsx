@@ -15,6 +15,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatPastDay, formatShortDay } from '@/dates';
+import { useKeepPeriod } from '@/hooks/use-period';
 import { fitsTwoCharts } from '@/hooks/use-wide-screen';
 import { describeMuscles } from '@/muscle-names';
 import { upToOne } from '@/numbers';
@@ -30,10 +31,11 @@ export function EjercicioScreen() {
   // The address has the session it was opened from, so going back finds it open, also after a reload.
   const [params] = useSearchParams();
   const session = params.get('sesion');
+  const keep = useKeepPeriod();
   return (
     <>
       <Button asChild variant="link" className="-mb-4 self-start has-[>svg]:px-1">
-        <Link to={{ pathname: '/entrenos', search: session === null ? '' : `?${new URLSearchParams({ sesion: session })}` }}>
+        <Link to={keep('/entrenos', session === null ? undefined : { sesion: session })}>
           <ChevronLeftIcon />
           Entrenos
         </Link>

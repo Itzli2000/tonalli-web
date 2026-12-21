@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { getTraining, type Training } from '@/api/training';
 import { getWorkouts, type WorkoutPage } from '@/api/workouts';
 import { useFirstTime } from '@/charts/first-time';
@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatMonth } from '@/dates';
+import { useKeepPeriod } from '@/hooks/use-period';
 import { useWideScreen } from '@/hooks/use-wide-screen';
 
 interface Data {
@@ -94,6 +95,7 @@ export function EntrenosScreen() {
 }
 
 function NoData() {
+  const keep = useKeepPeriod();
   return (
     <Empty>
       <EmptyHeader>
@@ -102,7 +104,7 @@ function NoData() {
       </EmptyHeader>
       <EmptyContent>
         <Button asChild variant="outline">
-          <Link to="/ajustes">Ir a Ajustes</Link>
+          <Link to={keep('/ajustes')}>Ir a Ajustes</Link>
         </Button>
       </EmptyContent>
     </Empty>
@@ -122,11 +124,13 @@ function Report({ training, sessions, synced, onMore, onSynced }: ReportProps) {
 
   // The open session lives in the address, so it is still open on coming back to the screen. Without
   // one it is the newest of Hevy. Empty means closed, which only the list of a phone can do.
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const keep = useKeepPeriod();
   const newest = sessions.items.find(({ source }) => source !== 'watch')?.id ?? '';
   const asked = params.get('sesion') ?? newest;
   const openId = wide ? asked || newest : asked;
-  const open = (id: string) => setParams({ sesion: id }, { replace: true, preventScrollReset: true });
+  const open = (id: string) => void navigate(keep('/entrenos', { sesion: id }), { replace: true, preventScrollReset: true });
   // On a phone, one from a page that is not loaded has no row to open in.
   const ownCard = openId !== '' && (wide || sessions.items.every(({ id }) => id !== openId));
 

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { addDays, formatWeek, weekStart } from '@/dates';
+import { useKeepPeriod } from '@/hooks/use-period';
 import { duration, oneDecimal, whole } from '@/numbers';
 
 type State = { kind: 'loading' } | { kind: 'unavailable' } | { kind: 'ready'; home: Home };
@@ -101,6 +102,7 @@ export function InicioScreen() {
 }
 
 function NoData() {
+  const keep = useKeepPeriod();
   return (
     <Empty>
       <EmptyHeader>
@@ -109,7 +111,7 @@ function NoData() {
       </EmptyHeader>
       <EmptyContent>
         <Button asChild variant="outline">
-          <Link to="/ajustes">Ir a Ajustes</Link>
+          <Link to={keep('/ajustes')}>Ir a Ajustes</Link>
         </Button>
       </EmptyContent>
     </Empty>
@@ -128,6 +130,7 @@ function Overview({ figure, horizon, sentence }: { figure: ReactNode; horizon: R
 }
 
 function Summary({ home }: { home: Home }) {
+  const keep = useKeepPeriod();
   const { weight, bodyFat, energy, sleep, steps, strength } = home.indicators;
   // One sequence for the whole screen, the first time its data arrives.
   const animate = useFirstTime('inicio');
@@ -157,7 +160,7 @@ function Summary({ home }: { home: Home }) {
             </p>
             <p className="mt-2 text-sm leading-[1.45] text-muted-foreground lg:text-[15px]">{weightCaption(weight, today)}</p>
             {home.weightLimitKg === null && (
-              <Link to="/ajustes" className={linkClass}>
+              <Link to={keep('/ajustes')} className={linkClass}>
                 Pon tu límite de peso
               </Link>
             )}

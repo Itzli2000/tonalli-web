@@ -10,6 +10,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatWeek } from '@/dates';
+import { useKeepPeriod } from '@/hooks/use-period';
 import { fitsTwoCharts } from '@/hooks/use-wide-screen';
 import { oneDecimal } from '@/numbers';
 
@@ -61,6 +62,7 @@ export function CuerpoScreen() {
 }
 
 function NoData() {
+  const keep = useKeepPeriod();
   return (
     <Empty>
       <EmptyHeader>
@@ -69,7 +71,7 @@ function NoData() {
       </EmptyHeader>
       <EmptyContent>
         <Button asChild variant="outline">
-          <Link to="/ajustes">Ir a Ajustes</Link>
+          <Link to={keep('/ajustes')}>Ir a Ajustes</Link>
         </Button>
       </EmptyContent>
     </Empty>
@@ -77,6 +79,7 @@ function NoData() {
 }
 
 function Report({ body: { weight, bodyFat } }: { body: Body }) {
+  const keep = useKeepPeriod();
   const animate = useFirstTime('cuerpo');
   // In one column only the first chart is on the screen on arrival; the other is already drawn.
   const [inOneRow] = useState(fitsTwoCharts);
@@ -86,7 +89,7 @@ function Report({ body: { weight, bodyFat } }: { body: Body }) {
         {weight.usualRange && <p>La franja es donde estuviste la mitad de las semanas.</p>}
         {weight.limitKg === null && (
           <Button asChild variant="link" className="self-start px-0">
-            <Link to="/ajustes">Pon tu límite de peso</Link>
+            <Link to={keep('/ajustes')}>Pon tu límite de peso</Link>
           </Button>
         )}
       </WeeklyCard>
