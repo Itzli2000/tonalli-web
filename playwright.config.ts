@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 
 // Local only, never in CI: it needs tonalli-api and its Postgres running on this machine.
-// The made-up user and its password live in .env.e2e, which git ignores (see .env.e2e.example).
+// The made-up user and its password live in .env.e2e, which git ignores (see e2e/example.env).
 if (existsSync('.env.e2e')) process.loadEnvFile('.env.e2e');
 
 export default defineConfig({

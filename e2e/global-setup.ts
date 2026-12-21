@@ -7,7 +7,7 @@ const LOCAL_DATABASE = 'postgres://tonalli:tonalli@localhost:5433/tonalli';
 export default function globalSetup() {
   const email = process.env.E2E_EMAIL;
   if (!email || !process.env.E2E_PASSWORD) {
-    throw new Error('Set E2E_EMAIL and E2E_PASSWORD in .env.e2e (see .env.e2e.example).');
+    throw new Error('Set E2E_EMAIL and E2E_PASSWORD in .env.e2e (see e2e/example.env).');
   }
   execFileSync(
     process.env.E2E_PSQL ?? 'psql',
