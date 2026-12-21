@@ -77,6 +77,14 @@ describe('routes', () => {
     expect(await heading('Cuerpo')).toBeInTheDocument();
   });
 
+  it('goes from Inicio to Cuerpo', async () => {
+    openAt('/');
+    await heading('Inicio');
+    await userEvent.click(screen.getByRole('link', { name: 'Cuerpo' }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Peso' })).toBeInTheDocument();
+    expect(await heading('Cuerpo')).toBeInTheDocument();
+  });
+
   it('goes from Inicio to Actividad', async () => {
     openAt('/');
     await heading('Inicio');

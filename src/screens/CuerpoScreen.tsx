@@ -6,40 +6,80 @@ import { WeeklyLine } from '@/charts/WeeklyLine';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Empty, EmptyDescription } from '@/components/ui/empty';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
+import { Skeleton } from '@/components/ui/skeleton';
 import { formatWeek } from '@/dates';
 import { oneDecimal } from '@/numbers';
 
-/** Cuerpo: the weight of the last 13 complete weeks. */
+type State = { kind: 'loading' } | { kind: 'unavailable' } | { kind: 'ready'; body: Body };
+
+/** One column, or two from xl, where the title and the figure of a card fit in a line. */
+const cardsClass = 'grid gap-4 lg:px-2 xl:grid-cols-2 xl:gap-5';
+
+/** Cuerpo: weight and body fat of the last 13 complete weeks. */
 export function CuerpoScreen() {
-  const [body, setBody] = useState<Body | null>(null);
+  const [state, setState] = useState<State>({ kind: 'loading' });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
     getBody()
-      .then((answer) => active && setBody(answer))
-      // The error state comes with the rest of the states, before the screen has a link.
-      .catch(() => {});
+      .then((body) => active && setState({ kind: 'ready', body }))
+      .catch(() => active && setState({ kind: 'unavailable' }));
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
+
+  function retry() {
+    setState({ kind: 'loading' });
+    setAttempt((n) => n + 1);
+  }
 
   return (
     <>
       <div className="flex flex-col gap-1.5 px-2 lg:mb-2">
         <ScreenTitle>Cuerpo</ScreenTitle>
-        <p className="text-[13px] leading-normal text-muted-foreground">Tu peso, semana a semana</p>
+        <p className="text-[13px] leading-normal text-muted-foreground">Tu peso y tu grasa, semana a semana</p>
       </div>
-      {body && <Report body={body} />}
+      {state.kind === 'loading' && <Loading />}
+      {state.kind === 'unavailable' && (
+        <Empty role="alert">
+          <EmptyHeader>
+            <EmptyTitle>No se pudo cargar tu peso y tu grasa</EmptyTitle>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button onClick={retry}>Reintentar</Button>
+          </EmptyContent>
+        </Empty>
+      )}
+      {state.kind === 'ready' && (state.body.weight.latest || state.body.bodyFat.latest ? <Report body={state.body} /> : <NoData />)}
     </>
   );
 }
 
-function Report({ body: { weight } }: { body: Body }) {
-  const animate = useFirstTime('cuerpo');
+function NoData() {
   return (
-    <div className="grid gap-4 lg:px-2 xl:grid-cols-2 xl:gap-5">
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>Aún no hay datos</EmptyTitle>
+        <EmptyDescription>Tu peso y tu grasa aparecen aquí cuando termina la primera semana con pesajes.</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button asChild variant="outline">
+          <Link to="/ajustes">Ir a Ajustes</Link>
+        </Button>
+      </EmptyContent>
+    </Empty>
+  );
+}
+
+function Report({ body: { weight, bodyFat } }: { body: Body }) {
+  const animate = useFirstTime('cuerpo');
+  // In one column only the first chart is on the screen on arrival; the other is already drawn.
+  const [inOneRow] = useState(() => window.matchMedia?.('(min-width: 80rem)').matches ?? false);
+  return (
+    <div className={cardsClass}>
       <WeeklyCard name="Peso" unit="kg" readings="pesajes" metric={weight} limit={weight.limitKg} band={weight.usualRange} animate={animate}>
         {weight.usualRange && <p>La franja es donde estuviste la mitad de las semanas.</p>}
         {weight.limitKg === null && (
@@ -48,8 +88,17 @@ function Report({ body: { weight } }: { body: Body }) {
           </Button>
         )}
       </WeeklyCard>
+      <WeeklyCard name="Grasa" unit="%" readings="mediciones" metric={bodyFat} animate={animate && inOneRow}>
+        {bodyFat.change && <p>{changeText(bodyFat.change)}</p>}
+      </WeeklyCard>
     </div>
   );
+}
+
+/** "0.6 puntos menos que hace 12 semanas.": words, not signs or colors. */
+function changeText({ delta, weeks }: NonNullable<Body['bodyFat']['change']>): string {
+  const change = delta === 0 ? 'Igual' : `${oneDecimal.format(Math.abs(delta))} puntos ${delta < 0 ? 'menos' : 'más'}`;
+  return `${change} que hace ${weeks} ${weeks === 1 ? 'semana' : 'semanas'}.`;
 }
 
 interface WeeklyCardProps {
@@ -115,5 +164,28 @@ function WeeklyCard({ metric: { latest, average, series }, children, ...chart }:
         </Empty>
       )}
     </Card>
+  );
+}
+
+/** The same blocks and heights as the report, so nothing jumps when it arrives. */
+function Loading() {
+  return (
+    <div role="status">
+      <span className="sr-only">Cargando tu peso y tu grasa…</span>
+      <div aria-hidden="true" className={cardsClass}>
+        {['Peso', 'Grasa'].map((name) => (
+          <Card key={name}>
+            <div className="flex h-10.75 items-start justify-between">
+              <Skeleton className="h-10 w-52" />
+              <Skeleton className="h-7 w-20" />
+            </div>
+            <CardContent>
+              <Skeleton className="h-55.5" />
+              <Skeleton className="h-11.25 w-3/4" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
   );
 }

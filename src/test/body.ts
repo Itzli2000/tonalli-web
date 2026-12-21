@@ -14,6 +14,8 @@ interface Options {
   lowConfidence?: number[];
   limitKg?: number | null;
   usualRange?: Body['weight']['usualRange'];
+  bodyFat?: Weeks;
+  change?: Body['bodyFat']['change'];
 }
 
 /** A made-up answer of GET /body: the 13 weeks from Monday 2025-10-20 to 2026-01-18. */
@@ -22,12 +24,18 @@ export function makeBody({
   lowConfidence = [],
   limitKg = 82,
   usualRange = { low: 80.6, high: 81.3 },
+  bodyFat = [21, 20.9, 20.9, 20.7, 20.6, 20.6, 20.5, 20.4, 20.4, 20.3, 20.2, 20.2, 20.1],
+  change = { delta: -0.9, weeks: 12 },
 }: Options = {}): Body {
   const weightSeries = makeSeries(weight, lowConfidence);
-  const bodyFatSeries = makeSeries([21, 20.9, 20.9, 20.7, 20.6, 20.6, 20.5, 20.4, 20.4, 20.3, 20.2, 20.2, 20.1]);
+  const bodyFatSeries = makeSeries(bodyFat);
   return {
     asOf: '2026-01-18',
     weight: { latest: latestOf(weightSeries), average: 80.9, limitKg, usualRange, series: weightSeries },
-    bodyFat: { latest: latestOf(bodyFatSeries), average: 20.5, change: { delta: -0.9, weeks: 12 }, series: bodyFatSeries },
+    bodyFat: { latest: latestOf(bodyFatSeries), average: 20.5, change, series: bodyFatSeries },
   };
 }
+
+export const noWeeks: Weeks = Array<null>(13).fill(null);
+/** What GET /body answers to a user who has not sent anything yet. */
+export const emptyBody = makeBody({ weight: noWeeks, limitKg: null, usualRange: null, bodyFat: noWeeks, change: null });

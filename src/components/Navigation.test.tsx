@@ -30,7 +30,8 @@ describe.each([
 
   it.each([
     ['/', 'Inicio', 'Ajustes'],
-    ['/actividad', 'Actividad', 'Inicio'],
+    ['/cuerpo', 'Cuerpo', 'Inicio'],
+    ['/actividad', 'Actividad', 'Cuerpo'],
     ['/ajustes', 'Ajustes', 'Actividad'],
   ])('at %s marks only %s as the current page', (path, current, other) => {
     const nav = openAt(path);
@@ -38,16 +39,16 @@ describe.each([
     expect(nav.getByRole('link', { name: other })).not.toHaveAttribute('aria-current');
   });
 
-  it.each(['Cuerpo', 'Entrenos'])('says %s is unavailable and does not link to it', (name) => {
+  it('says Entrenos is unavailable and does not link to it', () => {
     const nav = openAt('/');
-    expect(nav.getByRole('button', { name })).toBeDisabled();
-    expect(nav.queryByRole('link', { name })).not.toBeInTheDocument();
+    expect(nav.getByRole('button', { name: 'Entrenos' })).toBeDisabled();
+    expect(nav.queryByRole('link', { name: 'Entrenos' })).not.toBeInTheDocument();
   });
 
   it('only the available sections take the keyboard focus', async () => {
     const nav = openAt('/');
     await userEvent.tab();
-    for (const name of ['Inicio', 'Actividad', 'Ajustes']) {
+    for (const name of ['Inicio', 'Cuerpo', 'Actividad', 'Ajustes']) {
       expect(nav.getByRole('link', { name })).toHaveFocus();
       await userEvent.tab();
     }
