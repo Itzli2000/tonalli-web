@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { cn } from 'cn';
 import type { Report } from '@/api/report';
 import type { Stage } from '@/api/stages';
 import { Label } from '@/components/ui/label';
@@ -78,7 +79,14 @@ export function StagePicker({ stages, choice, onChange, report, today }: StagePi
           <Label htmlFor={`${id}${name}`}>{name}</Label>
           <Select value={value} onValueChange={change}>
             {/* Less padding and gap on a phone: at 375 px the name of the first week just fits in two lines. */}
-            <SelectTrigger id={`${id}${name}`} className="w-full min-w-0 max-lg:gap-1 max-lg:pr-1 max-lg:pl-2 text-left leading-snug wrap-anywhere whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-11 *:data-[slot=select-value]:line-clamp-2">
+            <SelectTrigger
+              id={`${id}${name}`}
+              className={cn(
+                'w-full min-w-0 max-lg:gap-1 max-lg:pr-1 max-lg:pl-2 text-left leading-snug wrap-anywhere whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-11',
+                // With a larger font the name of the first week needs up to four lines, at 375 px. That of a stage can be long, so it stays in two.
+                value === FIRST_WEEK ? '*:data-[slot=select-value]:line-clamp-4' : '*:data-[slot=select-value]:line-clamp-2',
+              )}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
