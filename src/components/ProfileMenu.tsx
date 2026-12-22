@@ -16,6 +16,7 @@ import { todayInMexicoCity } from '@/period';
 import { useMe, useSignOut } from './AuthGate';
 import { DataSummaryList } from './DataSummaryList';
 import { SkeletonText } from './SkeletonText';
+import { ThemePicker } from './ThemePicker';
 
 const TITLE = 'Tu perfil';
 
@@ -139,12 +140,13 @@ function MenuContent({ onClose }: { onClose: () => void }) {
           </Link>
         </Button>
       )}
-      <div className="border-t border-border pt-2">
-        <Button variant="ghost" className="-ml-3" onClick={signOut}>
-          <LogOut aria-hidden="true" className="size-4.5 text-muted-foreground" />
-          Cerrar sesión
-        </Button>
+      <div className="border-t border-border pt-4 pb-2">
+        <ThemePicker />
       </div>
+      <Button variant="ghost" className="-ml-3 self-start" onClick={signOut}>
+        <LogOut aria-hidden="true" className="size-4.5 text-muted-foreground" />
+        Cerrar sesión
+      </Button>
     </div>
   );
 }

@@ -5,10 +5,12 @@ import { SESSION_EXPIRED } from '@/api/http';
 import { makeDataSummary } from '@/test/data-summary';
 import { mockFetch, mockRoutes } from '@/test/mock-fetch';
 import { mockWideScreen } from '@/test/wide-screen';
+import { startTheme } from '@/theme/theme';
 import { AuthGate } from './AuthGate';
 import { ProfileMenu } from './ProfileMenu';
 
-vi.mock('@/theme/theme', () => ({ syncTheme: vi.fn(async () => {}) }));
+// Without the theme of the API: here it is only the one that is chosen.
+vi.mock('@/theme/theme', async (original) => ({ ...(await original<typeof import('@/theme/theme')>()), syncTheme: vi.fn(async () => {}) }));
 
 const ME = { id: '0b6c7c2e-0000-4000-8000-000000000001', email: 'user@example.com' };
 const SIGNED_IN = { '/auth/me': { status: 200, body: ME }, '/data': { status: 200, body: makeDataSummary({ firstDay: '2025-08-04' }) } };
@@ -45,6 +47,10 @@ describe.each([
   let screenSize: ReturnType<typeof mockWideScreen>;
   beforeEach(() => {
     screenSize = mockWideScreen(wide);
+    localStorage.clear();
+    // Reads the empty copy: back to "Sistema".
+    startTheme()();
+    document.documentElement.className = '';
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -202,6 +208,25 @@ describe.each([
     await menu.findByRole('alert');
     await userEvent.click(menu.getByRole('button', { name: 'Cerrar sesión' }));
     await expectOnlyLogin();
+  });
+
+  it.each([
+    ['is ready', SIGNED_IN['/data'], () => screen.findByText(/^Datos desde/)],
+    ['loads', 'never', () => screen.findByRole('status', { name: 'Cargando tus datos' })],
+    ['failed', FAILED, () => screen.findByRole('alert')],
+  ] as const)('when the summary %s, choosing "Oscuro" adds the class dark and leaves the menu open', async (_, data, shown) => {
+    const answers = { ...SIGNED_IN, '/settings': { status: 200, body: {} } };
+    const fetchMock = mockRoutes(data === 'never' ? answers : { ...answers, '/data': data });
+    openApp();
+    await findProfile();
+    if (data === 'never') fetchMock.mockImplementationOnce(() => new Promise(() => {}));
+    const menu = await openMenu();
+    await shown();
+    await userEvent.click(menu.getByRole('radio', { name: 'Oscuro' }));
+    expect(document.documentElement).toHaveClass('dark');
+    expect(menu.getByRole('radio', { name: 'Oscuro' })).toBeChecked();
+    expect(screen.getByRole('dialog', { name: 'Tu perfil' })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenLastCalledWith('/settings', expect.objectContaining({ method: 'PUT' }));
   });
 
   it.each(['/cuerpo', '/ajustes'])('the link to Ajustes keeps the period and closes the menu, from %s', async (from) => {
