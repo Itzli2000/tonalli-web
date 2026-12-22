@@ -23,7 +23,7 @@ export function ScaleLatestCard({ latest: { uploadedAt, lastMeasuredAt, behind, 
   // Each metric has its own days: the head has the latest ones, and a row with others says its own.
   const day = metrics.flatMap((metric) => metric.day ?? []).sort().at(-1) ?? null;
   const previousDay = metrics.find((metric) => metric.day === day && metric.previousDay)?.previousDay ?? null;
-  // With one upload there is nothing to compare: every change is null.
+  // Without a weigh-in about 30 days before there is nothing to compare: every change is null.
   const compared = metrics.some((metric) => metric.change !== null);
 
   const otherDays = (metric: Metric) =>
@@ -110,7 +110,7 @@ export function ScaleLatestCard({ latest: { uploadedAt, lastMeasuredAt, behind, 
         <p className="text-[13px] leading-normal text-muted-foreground">
           {compared
             ? 'Cada cifra es tu primer pesaje antes de mediodía. El cambio es contra el pesaje más cercano a 30 días antes.'
-            : 'Es tu primera carga. Con la siguiente verás cuánto cambió cada una.'}
+            : 'Aún no hay un pesaje de hace unos 30 días para comparar.'}
         </p>
       </CardContent>
     </Card>

@@ -1,5 +1,5 @@
 import type { Source } from '@/api/sources';
-import { formatAgo, formatPastDay, formatShortPastDay, inMexicoCity } from '@/dates';
+import { formatAgo, formatPastMoment, formatShortPastDay, inMexicoCity } from '@/dates';
 
 export const SOURCE_NAMES: Record<Source['source'], string> = { health: 'Salud', hevy: 'Hevy', renpho: 'Báscula' };
 
@@ -30,7 +30,5 @@ export function sourceLines({ source, state, lastDataAt, lastRunAt, lastMeasured
   }
   if (!lastDataAt) return ['Aún no llega nada de Salud'];
   if (state !== 'behind') return [`Último dato ${ago(lastDataAt)}`];
-  const last = inMexicoCity(new Date(lastDataAt));
-  const day = last.day === today ? 'hoy' : `el ${formatPastDay(last.day, today)}`;
-  return [`Último dato ${day} ${last.time.startsWith('1:') ? 'a la' : 'a las'} ${last.time}`];
+  return [`Último dato ${formatPastMoment(new Date(lastDataAt), now)}`];
 }

@@ -52,7 +52,7 @@ export function CuerpoScreen() {
       {state.kind === 'error' && (
         <Empty role="alert">
           <EmptyHeader>
-            <EmptyTitle>No se pudo cargar tu peso y tu grasa</EmptyTitle>
+            <EmptyTitle>No se pudo cargar tu peso, tu grasa y tu músculo</EmptyTitle>
           </EmptyHeader>
           <EmptyContent>
             <Button onClick={retry}>Reintentar</Button>
@@ -239,7 +239,7 @@ function WeeklyCard({ metric, compared, children, ...chart }: WeeklyCardProps) {
 function Loading() {
   return (
     <div role="status">
-      <span className="sr-only">Cargando tu peso y tu grasa…</span>
+      <span className="sr-only">Cargando tu peso, tu grasa y tu músculo…</span>
       <div aria-hidden="true" className={cardsClass}>
         {['Peso', 'Grasa'].map((name) => (
           <Card key={name}>

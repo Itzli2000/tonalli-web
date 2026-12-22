@@ -133,7 +133,8 @@ export function makeSevenDays({
   weightBefore = [80.6, 80.5, 80.4, 80.2],
   bodyFatBefore = [20.5, 20.4, 20.3, 20.2],
 }: { weight?: Weeks; bodyFat?: Weeks; weightBefore?: Weeks; bodyFatBefore?: Weeks } = {}): Body {
-  const body = makeBody({ weight, bodyFat, usualRange: null, change: null });
+  // One week of each mass, so no change: as the API answers.
+  const body = makeBody({ weight, bodyFat, usualRange: null, change: null, fatMass: [17.2], muscleMass: [38.2] });
   const before = (values: Weeks) => makeSeries(values, [], '2025-09-22');
   return {
     ...body,

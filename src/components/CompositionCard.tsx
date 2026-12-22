@@ -90,21 +90,29 @@ function weekTheCsvStarts(series: Mass['series'], since: string | null): string 
   return monday > series.range.from ? monday : null;
 }
 
-/** The change of one mass in the period, in words: not signs or colors. Without a week with data, its latest is older. */
+/**
+ * The change of one mass in the period, in words: not signs or colors. The API gives no change with one week of data,
+ * and then its value is the headline. Without a week with data, its latest is older.
+ */
 function Headline({ name, metric }: { name: string; metric: Mass }) {
   const { latest, change } = metric;
+  const value = latest && isDrawn(metric) ? `${oneDecimal.format(latest.value)} kg` : null;
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <dt className="text-[13px] text-muted-foreground">{name}</dt>
-      <dd className="text-[22px] leading-tight font-semibold tabular-nums">{change ? changeWords(change.delta) : 'Sin datos'}</dd>
-      {latest && isDrawn(metric) && (
+      <dd className="text-[22px] leading-tight font-semibold tabular-nums">{change ? changeWords(change.delta) : (value ?? 'Sin datos')}</dd>
+      {value && (
         <dd className="text-[13px] leading-normal text-muted-foreground tabular-nums">
-          {change && (
-            <span className="block">
-              En {change.weeks} {change.weeks === 1 ? 'semana' : 'semanas'}
-            </span>
+          {change ? (
+            <>
+              <span className="block">
+                En {change.weeks} {change.weeks === 1 ? 'semana' : 'semanas'}
+              </span>
+              <span className="block">Ahora {value}</span>
+            </>
+          ) : (
+            'Una sola semana con datos en este periodo'
           )}
-          <span className="block">Ahora {oneDecimal.format(latest.value)} kg</span>
         </dd>
       )}
     </div>

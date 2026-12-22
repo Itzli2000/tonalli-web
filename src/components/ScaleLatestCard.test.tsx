@@ -9,7 +9,7 @@ type Metric = Latest['metrics'][number];
 
 const NOW = new Date('2026-01-21T18:00:00.000Z');
 const NOTE = 'Cada cifra es tu primer pesaje antes de mediodía. El cambio es contra el pesaje más cercano a 30 días antes.';
-const FIRST_UPLOAD = 'Es tu primera carga. Con la siguiente verás cuánto cambió cada una.';
+const NOTHING_TO_COMPARE = 'Aún no hay un pesaje de hace unos 30 días para comparar.';
 
 const show = (latest: Partial<Latest> = {}, address = '/cuerpo') =>
   render(
@@ -59,11 +59,11 @@ describe('ScaleLatestCard', () => {
     expect(screen.getByText(NOTE)).toBeInTheDocument();
   });
 
-  it('when every change is null there is no change column, and says it is the first upload', () => {
+  it('when every change is null there is no change column, and says there is no weigh-in to compare with', () => {
     show({ metrics: scaleLatest.metrics.map((metric) => ({ ...metric, change: null, previousDay: null })) });
     expect(rows()[0]).toEqual(['De tu báscula', '17 ene']);
     expect(rows()[1]).toEqual(['Grasa visceral', '8']);
-    expect(screen.getByText(FIRST_UPLOAD)).toBeInTheDocument();
+    expect(screen.getByText(NOTHING_TO_COMPARE)).toBeInTheDocument();
     expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
   });
 

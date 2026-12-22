@@ -77,4 +77,29 @@ describe('AjustesScreen', () => {
     expect(fetchMock.mock.calls.filter(([url]) => url === '/sources')).toHaveLength(2);
     expect(screen.getByText('Tus datos de salud se borraron.')).toBeInTheDocument();
   });
+
+  it('loads the sources again when the answer of the deletion is lost, with the dialog as it was', async () => {
+    const fetchMock = mockRoutes({
+      '/health': { status: 200, body: { status: 'ok', db: 'up' } },
+      '/settings/hevy': { status: 200, body: { configured: false, last4: null, hevyUsername: null } },
+      '/settings': { status: 200, body: { sleepGoalMin: 450, stepsGoal: 10000, weightLimitKg: null, theme: 'system', alertWeeks: 3 } },
+      '/stages': { status: 200, body: { stages: STAGES } },
+      '/sources': [
+        { status: 200, body: makeSources() },
+        { status: 200, body: makeSources({ health: { state: 'never', lastDataAt: null } }) },
+      ],
+      '/data': new Error('offline'),
+    });
+    render(<AjustesScreen />);
+    expect(await screen.findByText('Báscula')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Borrar datos de salud' }));
+    await userEvent.type(screen.getByLabelText('Escribe BORRAR TODO para confirmar'), 'BORRAR TODO');
+    await userEvent.click(screen.getByRole('button', { name: 'Borrar todo' }));
+
+    expect(await screen.findByText('Aún no llega nada de Salud')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/sources')).toHaveLength(2);
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('No se pudo confirmar el borrado. Inténtalo de nuevo.');
+    expect(screen.getByLabelText('Escribe BORRAR TODO para confirmar')).toHaveValue('BORRAR TODO');
+  });
 });

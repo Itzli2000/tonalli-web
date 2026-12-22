@@ -11,8 +11,10 @@ import { Button } from '@/components/ui/button';
 
 export function AjustesScreen() {
   const signOut = useSignOut();
-  // A deletion starts the sources over: the rows and the upload summary on screen are of data that is gone.
+  // A deletion starts the sources over: the rows and the upload summary on screen are of data that is gone,
+  // or may be gone when its answer was lost.
   const [deletions, setDeletions] = useState(0);
+  const reloadSources = () => setDeletions((current) => current + 1);
   return (
     <>
       <div className="flex flex-col gap-2 px-2">
@@ -25,7 +27,7 @@ export function AjustesScreen() {
         <GoalsSettings />
       </div>
       <StagesSettings />
-      <DeleteDataSettings onDeleted={() => setDeletions((current) => current + 1)} />
+      <DeleteDataSettings onDeleted={reloadSources} onUnconfirmed={reloadSources} />
       <Button variant="ghost" className="self-start text-muted-foreground" onClick={signOut}>
         Cerrar sesión
       </Button>

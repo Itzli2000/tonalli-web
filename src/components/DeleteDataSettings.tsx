@@ -27,12 +27,14 @@ const UNCONFIRMED = 'No se pudo confirmar el borrado. Inténtalo de nuevo.';
 const INERT = 'aria-disabled:pointer-events-none aria-disabled:opacity-50';
 
 /** Deletes all the health data, behind a dialog that asks to write the confirmation. */
-export function DeleteDataSettings({ onDeleted }: { onDeleted?: () => void }) {
+export function DeleteDataSettings({ onDeleted, onUnconfirmed }: { onDeleted?: () => void; onUnconfirmed?: () => void }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [deleted, setDeleted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Phone keyboards add a space after the last word.
+  const confirmed = typed.trim() === CONFIRMATION;
   // The state is not enough: a second tap can arrive before React draws it.
   const busy = useRef(false);
 
@@ -46,7 +48,7 @@ export function DeleteDataSettings({ onDeleted }: { onDeleted?: () => void }) {
   }
 
   async function remove() {
-    if (busy.current || typed !== CONFIRMATION) return;
+    if (busy.current || !confirmed) return;
     busy.current = true;
     setDeleting(true);
     setError(null);
@@ -57,6 +59,8 @@ export function DeleteDataSettings({ onDeleted }: { onDeleted?: () => void }) {
       onDeleted?.();
     } catch (err) {
       setError(err instanceof ApiCallError && err.code === 'SYNC_IN_PROGRESS' ? BUSY : UNCONFIRMED);
+      // No answer of the API, such as a network failure: it may have deleted the data.
+      if (!(err instanceof ApiCallError && err.code)) onUnconfirmed?.();
     } finally {
       busy.current = false;
       setDeleting(false);
@@ -137,7 +141,7 @@ export function DeleteDataSettings({ onDeleted }: { onDeleted?: () => void }) {
               <Button
                 variant="destructive"
                 className={INERT}
-                disabled={typed !== CONFIRMATION}
+                disabled={!confirmed}
                 aria-disabled={deleting}
                 onClick={remove}
               >

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 import { getHome, type Home } from '@/api/home';
@@ -60,6 +60,7 @@ function isEmpty({ indicators, weightSeries }: Home): boolean {
 export function InicioScreen() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const title = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -78,7 +79,10 @@ export function InicioScreen() {
 
   return (
     <>
-      <h1 className="sr-only">Inicio</h1>
+      {/* It takes the focus when the alert closes, but not with the keyboard. */}
+      <h1 ref={title} tabIndex={-1} className="sr-only">
+        Inicio
+      </h1>
       {state.kind === 'loading' && <Loading />}
       {state.kind === 'unavailable' && (
         <Empty role="alert">
@@ -92,7 +96,7 @@ export function InicioScreen() {
       )}
       {state.kind === 'ready' && (
         <div className="flex flex-col gap-5 px-2 lg:gap-6">
-          {state.home.weightAlert && <WeightAlertBanner alert={state.home.weightAlert} />}
+          {state.home.weightAlert && <WeightAlertBanner alert={state.home.weightAlert} onClose={() => title.current?.focus({ preventScroll: true })} />}
           {state.home.staleSources.map((source) => (
             <StaleSourceAlert key={source.source} source={source} />
           ))}
