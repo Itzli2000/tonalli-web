@@ -13,12 +13,12 @@ const FIGURES: [Key, number, number][] = [
 
 /** A metric compared, the change rounded as the API does. */
 export const comparedMetric = (key: Key, before: number, now: number): Metric => ({
-  key, status: 'ok', beforeRange: null, nowRange: null, before, now, change: Math.round((now - before) * 10) / 10,
+  key, status: 'ok', beforeRange: null, nowRange: null, before, now, change: Math.round((now - before) * 10) / 10, startEnd: null,
 });
 
 /** A metric without enough data in one of the two sides. */
 export const notComparedMetric = (key: Key): Metric => ({
-  key, status: 'no_data_to_compare', beforeRange: null, nowRange: null, before: null, now: null, change: null,
+  key, status: 'no_data_to_compare', beforeRange: null, nowRange: null, before: null, now: null, change: null, startEnd: null,
 });
 
 /** A made-up answer of GET /report for 90 days: the 13 weeks before against the last 13. */
