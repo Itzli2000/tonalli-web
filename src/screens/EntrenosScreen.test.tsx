@@ -328,7 +328,7 @@ describe('EntrenosScreen', () => {
       await screen.findByRole('heading', { level: 2, name: 'Entrenos por mes' });
       const answer = answerByHand(vi.mocked(fetch));
       await choose('7 días');
-      expect(screen.getByText(/contra 12 al 18 ene/)).toBeInTheDocument();
+      expect(screen.getByText(/contra 12 al 18 ene/).closest('p')).toHaveClass('opacity-60');
       await answer('/training?period=7d&compare=previous', withDates('2026-01-13', '2026-01-19'));
       expect(screen.getByText(/contra 13 al 19 ene/)).toBeInTheDocument();
     });

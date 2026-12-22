@@ -94,7 +94,8 @@ export function EntrenosScreen() {
   const dates = training.state.kind === 'ready' ? comparedDates(training.state.data.comparison, training.state.data.asOf) : null;
   // Until it is known there is no data at all, the period can be changed and the report opened.
   const days = training.state.kind === 'ready' && !training.state.waiting ? training.state.data.period.range : null;
-  const bar = !noData && <PeriodBar period={period} onChange={setPeriod} report="entrenos" dates={dates} days={days} />;
+  const waiting = training.state.kind === 'ready' && training.state.waiting;
+  const bar = !noData && <PeriodBar period={period} onChange={setPeriod} report="entrenos" dates={dates} waiting={waiting} days={days} />;
 
   return (
     <>

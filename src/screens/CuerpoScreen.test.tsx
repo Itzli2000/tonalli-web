@@ -224,9 +224,9 @@ describe('CuerpoScreen', () => {
     const answer = answerByHand(await show(withDates('2025-10-20', '2026-01-18'), '/cuerpo?comparar=si'));
     const dates = (now: string) => screen.queryByText(paragraph(`21 jul al 17 ago 2025 contra ${now}`));
     await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
-    expect(dates('20 oct 2025 al 18 ene')).toBeInTheDocument();
+    expect(dates('20 oct 2025 al 18 ene')).toHaveClass('opacity-60');
     await answer('/body?period=30d&compare=previous', withDates('2026-01-05', '2026-01-18'));
-    expect(dates('5 al 18 ene')).toBeInTheDocument();
+    expect(dates('5 al 18 ene')).not.toHaveClass('opacity-60');
     // Without "Comparar" they go away with the compared figures, not before.
     await userEvent.click(screen.getByRole('switch'));
     expect(dates('5 al 18 ene')).toBeInTheDocument();

@@ -58,12 +58,12 @@ describe('ActividadScreen', () => {
     expect(screen.getByRole('radio', { name: '7 días' })).toBeChecked();
     expect(busyArea()).toContainElement(card('Pasos'));
     // The line about the bars is of the bars on the screen.
-    expect(screen.getByText(old)).toBeInTheDocument();
+    expect(screen.getByText(old).parentElement).toHaveClass('opacity-60', 'delay-300');
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     await answer('/activity?period=7d', makeActivity({ key: '7d', asOf: '2026-12-20' }));
     await answer('/activity?period=ytd', makeActivity({ key: 'ytd', asOf: '2026-12-20' }));
     expect(busyArea()).toBeNull();
-    expect(screen.getByText('Una barra por día, del 14 al 20 dic.')).toBeInTheDocument();
+    expect(screen.getByText('Una barra por día, del 14 al 20 dic.').parentElement).not.toHaveClass('opacity-60');
     expect(screen.queryByText(old)).not.toBeInTheDocument();
   });
 
@@ -81,7 +81,7 @@ describe('ActividadScreen', () => {
     });
     const answer = answerByHand(await show(withDates('2026-01-12', '2026-01-18'), '/actividad?comparar=si'));
     await userEvent.click(screen.getByRole('radio', { name: '7 días' }));
-    expect(screen.getByText(paragraph('5 al 11 ene contra 12 al 18 ene'))).toBeInTheDocument();
+    expect(screen.getByText(paragraph('5 al 11 ene contra 12 al 18 ene'))).toHaveClass('opacity-60');
     await answer('/activity?period=7d&compare=previous', withDates('2026-01-13', '2026-01-19'));
     expect(screen.getByText(paragraph('5 al 11 ene contra 13 al 19 ene'))).toBeInTheDocument();
   });

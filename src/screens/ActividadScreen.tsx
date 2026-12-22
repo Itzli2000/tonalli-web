@@ -1,6 +1,7 @@
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { ComparisonFigures } from '@/components/ComparisonFigures';
 import { Link } from 'react-router';
+import { cn } from 'cn';
 import { getActivity, type Activity } from '@/api/activity';
 import { hoursSteps } from '@/charts/bars-geometry';
 import { BarsWithAverage } from '@/charts/BarsWithAverage';
@@ -12,6 +13,7 @@ import { PeriodContent } from '@/components/PeriodContent';
 import { hasDayData } from '@/last-days';
 import { LastDaysCard } from '@/components/LastDaysCard';
 import { ScreenTitle } from '@/components/ScreenTitle';
+import { WAITING_CLASS } from '@/components/waiting-class';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
@@ -53,7 +55,7 @@ export function ActividadScreen() {
     <>
       <Heading>
         {state.kind === 'loading' && <Skeleton className="h-10 w-full max-w-90 lg:h-5" />}
-        {state.kind === 'ready' && !noData && <AboutEveryCard activity={state.data} />}
+        {state.kind === 'ready' && !noData && <AboutEveryCard activity={state.data} waiting={state.waiting} />}
       </Heading>
       {!noData && (
         <PeriodBar
@@ -61,6 +63,7 @@ export function ActividadScreen() {
           onChange={setPeriod}
           report="actividad"
           dates={state.kind === 'ready' ? comparedDates(state.data.comparison, state.data.asOf) : null}
+          waiting={state.kind === 'ready' && state.waiting}
           days={state.kind === 'ready' && !state.waiting ? state.data.period.range : null}
         />
       )}
@@ -124,10 +127,11 @@ function daysWithoutWatch({ activeKcal, steps }: Activity): string[] {
   return daysOf(activeKcal.gaps).filter((day) => noSteps.has(day));
 }
 
-function AboutEveryCard({ activity }: { activity: Activity }) {
+/** The lines under the title, which are of the cards on the screen and dim with them. */
+function AboutEveryCard({ activity, waiting }: { activity: Activity; waiting: boolean }) {
   const noWatch = daysWithoutWatch(activity);
   return (
-    <>
+    <div className={cn('flex flex-col gap-1.5', waiting && WAITING_CLASS)}>
       <p>{groupingText(activity)}</p>
       {noWatch.length > 0 && (
         <p className="flex gap-2">
@@ -135,7 +139,7 @@ function AboutEveryCard({ activity }: { activity: Activity }) {
           Sin datos del reloj: {describeDays(noWatch)}
         </p>
       )}
-    </>
+    </div>
   );
 }
 

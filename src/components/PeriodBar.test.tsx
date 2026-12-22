@@ -96,7 +96,7 @@ describe('PeriodBar', () => {
   });
 });
 
-type Extra = Pick<ComponentProps<typeof PeriodBar>, 'report' | 'dates'>;
+type Extra = Pick<ComponentProps<typeof PeriodBar>, 'report' | 'dates' | 'waiting'>;
 
 /** A screen that opens the report: the bar in an address with its period. */
 function Screen({ first, ...extra }: { first: Period } & Extra) {
@@ -136,6 +136,12 @@ describe('PeriodBar, "Ver informe"', () => {
     showIn('/cuerpo', { option: '90d', compare: true }, { report: 'cuerpo', dates: DATES });
     await userEvent.click(screen.getByRole('switch'));
     expect(screen.getByText(/contra/)).toBeInTheDocument();
+  });
+
+  it('while a new choice loads the dates dim with the figures, and nothing else does', () => {
+    showIn('/cuerpo', { option: '90d', compare: true }, { report: 'cuerpo', dates: DATES, waiting: true });
+    expect(reportButton().parentElement!.firstElementChild).toHaveClass('opacity-60', 'delay-300');
+    expect(document.querySelectorAll('.opacity-60')).toHaveLength(1);
   });
 
   it('with "Comparar" on and no dates has only the button', () => {
