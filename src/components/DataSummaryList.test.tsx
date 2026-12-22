@@ -11,7 +11,7 @@ const STORED = makeDataSummary({
     { source: 'renpho', count: 212, firstDay: '2025-09-01', lastDay: '2026-12-21' },
   ],
 });
-const show = (data: DataSummary) => render(<DataSummaryList state={{ kind: 'ready', data }} onRetry={vi.fn()} />);
+const show = (data: DataSummary) => render(<DataSummaryList state={{ kind: 'ready', data, key: 'data', waiting: false }} onRetry={vi.fn()} />);
 /** The text of each line and of the figure: the boxes with no box inside. */
 const rows = () =>
   screen.getAllByRole('listitem').map((row) =>

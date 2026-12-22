@@ -38,9 +38,9 @@ interface PeriodBarProps {
   comparable?: boolean;
   /** The screen that opens the report from here. Without it there is no "Ver informe": Ejercicio and Informe. */
   report?: ReportOrigin;
-  /** What "Comparar" compares, said only with the switch on. `asOf` is the last complete day. */
+  /** What the figures on the screen compare, if they do: while a new choice loads, still the old dates. `asOf` is the last complete day. */
   dates?: ComparedDates | null;
-  /** The days the screen shows, so "Elegir fechas" starts with them in Todo. */
+  /** The days of the period, once its answer is here, so "Elegir fechas" starts with them in Todo. */
   days?: { from: string; to: string } | null;
 }
 
@@ -85,7 +85,7 @@ export function PeriodBar({ period, onChange, comparable = true, report, dates, 
   return (
     <div className="flex flex-col px-2">
       {choose}
-      {report && <ReportLine from={report} dates={period.compare ? dates : null} />}
+      {report && <ReportLine from={report} dates={dates} />}
     </div>
   );
 }

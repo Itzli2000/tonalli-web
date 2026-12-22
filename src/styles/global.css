@@ -108,6 +108,10 @@
 ::view-transition-new(root) {
   animation-timing-function: var(--ease-tonalli);
 }
+/* Period change (src/crossfade.ts): the same fade, a little slower. */
+html[data-fade="period"]::view-transition-group(root) {
+  animation-duration: 220ms;
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(root),
   ::view-transition-old(root),

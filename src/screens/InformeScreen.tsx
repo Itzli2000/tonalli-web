@@ -4,6 +4,7 @@ import { Link, useLocation, useSearchParams } from 'react-router';
 import { getReport, type Report } from '@/api/report';
 import { getStages, type Stage } from '@/api/stages';
 import { PeriodBar } from '@/components/PeriodBar';
+import { PeriodContent } from '@/components/PeriodContent';
 import { ReportCards, ReportCardsLoading } from '@/components/ReportCards';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { StagePicker } from '@/components/StagePicker';
@@ -64,6 +65,9 @@ export function InformeScreen() {
   );
 }
 
+/** The gap of the page, inside the content of a period. */
+const contentClass = 'flex flex-col gap-4';
+
 function PeriodsView() {
   const [period, setPeriod] = usePeriod();
   const { state, retry } = usePeriodData(() => getReport({ period }), apiQuery(period));
@@ -72,7 +76,11 @@ function PeriodsView() {
       <PeriodBar period={period} onChange={setPeriod} comparable={false} />
       {state.kind === 'loading' && <Loading />}
       {state.kind === 'error' && <Failed retry={retry} />}
-      {state.kind === 'ready' && <Periods report={state.data} />}
+      {state.kind === 'ready' && (
+        <PeriodContent of={state} className={contentClass}>
+          <Periods report={state.data} />
+        </PeriodContent>
+      )}
     </>
   );
 }
@@ -132,16 +140,20 @@ function Stages({ stages, today, onLeave }: { stages: Stage[]; today: string; on
   const twoStages = choice.before !== FIRST_WEEK;
   const against = twoStages ? choice.before : 'first_week';
   const { state, retry } = usePeriodData(() => getReport({ stage: choice.now, against }), `${choice.now}:${against}`);
+  // While a new choice loads, the figures on the screen are still those of the one before.
+  const averages = state.kind === 'ready' ? state.data.kind === 'average' : twoStages;
   const change = (next: StageChoice) => setParams(writeStages(params, next, stages, today), IN_PLACE);
 
   return (
     <>
       <StagePicker stages={stages} choice={choice} onChange={change} report={state.kind === 'ready' ? state.data : null} today={today} />
-      {twoStages && <AveragesLine today={today} onLeave={onLeave} />}
+      {averages && <AveragesLine today={today} onLeave={onLeave} />}
       {state.kind === 'loading' && <Loading dates={false} startEnd={twoStages} />}
       {state.kind === 'error' && <Failed retry={retry} />}
       {state.kind === 'ready' && (
-        <ReportWithNote report={state.data} note={state.data.kind === 'first_last' ? FIRST_LAST_NOTE : 'El cambio de la grasa corporal va en puntos porcentuales.'} />
+        <PeriodContent of={state} className={contentClass}>
+          <ReportWithNote report={state.data} note={state.data.kind === 'first_last' ? FIRST_LAST_NOTE : 'El cambio de la grasa corporal va en puntos porcentuales.'} />
+        </PeriodContent>
       )}
     </>
   );

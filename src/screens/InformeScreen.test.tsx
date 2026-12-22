@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { Report } from '@/api/report';
 import { comparedMetric, emptyReport, makeReport, notComparedMetric } from '../test/report';
 import { mockFetch } from '../test/mock-fetch';
+import { answerByHand, busyArea } from '../test/period';
 import { allowSelect } from '../test/stages';
 import { InformeScreen } from './InformeScreen';
 
@@ -137,11 +138,34 @@ describe('InformeScreen', () => {
         new Promise((resolve) => answers.set(String(url), (body) => resolve(new Response(JSON.stringify(body), { status: 200 })))),
     );
     await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Cargando el informe…');
     await userEvent.click(screen.getByRole('radio', { name: 'Año' }));
     await act(async () => answers.get('/report?period=ytd')!(makeReport({ kind: 'first_last' })));
     await act(async () => answers.get('/report?period=30d')!(makeReport()));
     expect(screen.getByText(/^Antes: 5 al 11 ene\./)).toBeInTheDocument();
+  });
+
+  it('the old figures stay with their dates, in an area with aria-busy, until the new ones arrive', async () => {
+    const answer = answerByHand((await show(makeReport())).fetchMock);
+    const old = figures('Peso');
+    await userEvent.click(screen.getByRole('radio', { name: 'Año' }));
+    expect(busyArea()).toContainElement(row('Peso'));
+    expect(busyArea()).toContainElement(screen.getByText(/^Antes: 22 jun al 20 sep\./));
+    expect(figures('Peso')).toEqual(old);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    await answer('/report?period=ytd', makeReport({ kind: 'first_last', metrics: { weight: comparedMetric('weight', 84.4, 79.9) } }));
+    expect(busyArea()).toBeNull();
+    expect(screen.getByText(/^Antes: 5 al 11 ene\./)).toBeInTheDocument();
+    expect(figures('Peso').join()).toContain('79.9');
+  });
+
+  it('an error replaces the content and "Reintentar" shows the skeleton', async () => {
+    const answer = answerByHand((await show(makeReport())).fetchMock);
+    await userEvent.click(screen.getByRole('radio', { name: 'Año' }));
+    await answer('/report?period=ytd', { error: 'INTERNAL' }, 500);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando el informe…');
   });
 
   it('if it fails offers to try again, with the selector in place', async () => {
@@ -347,15 +371,35 @@ describe('InformeScreen', () => {
       );
       await userEvent.click(screen.getByRole('combobox', { name: 'Antes' }));
       await userEvent.click(await screen.findByRole('option', { name: 'Etapa A' }));
-      expect(screen.getByRole('status')).toHaveTextContent('Cargando el informe…');
+      expect(busyArea()).toContainElement(row('Peso'));
       // The line of the weeks is there, empty, so nothing under it moves.
       expect(under('Antes')).toEqual(['5 feb al 5 may 2024', '']);
       expect(under('Ahora')).toEqual(['4 nov 2024 a hoy', '']);
       expect(toAll()).toBeInTheDocument();
-      // The skeleton has room for the start and end of each stage.
-      expect(document.querySelector('[data-text="Inicio → fin:"]')).toBeInTheDocument();
       await act(async () => arrive());
       expect(under('Antes')).toEqual(['5 feb al 5 may 2024', '13 semanas']);
+    });
+
+    it('the skeleton of two stages has room for the start and end of each one', async () => {
+      const fetchMock = answer();
+      fetchMock.mockImplementation(async (url) => (url === '/stages' ? new Response(JSON.stringify({ stages })) : new Promise(() => {})));
+      open('/informe?vista=etapas');
+      await screen.findByRole('combobox', { name: 'Antes' });
+      expect(screen.getByRole('status')).toHaveTextContent('Cargando el informe…');
+      expect(toAll()).toBeInTheDocument();
+      expect(document.querySelector('[data-text="Inicio → fin:"]')).toBeInTheDocument();
+    });
+
+    it('from two stages to the first week, the line about averages stays as long as the averages', async () => {
+      const fetchMock = answer();
+      open('/informe?vista=etapas');
+      await findReport();
+      const respond = answerByHand(fetchMock);
+      await userEvent.click(screen.getByRole('combobox', { name: 'Antes' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Primera semana de la misma etapa' }));
+      expect(toAll()).toBeInTheDocument();
+      await respond('/report?stage=c&against=first_week', { ...stageReport(null, 'c'), kind: 'first_last' });
+      expect(toAll()).not.toBeInTheDocument();
     });
 
     it('a name of 60 characters fits in its list: it takes up to two lines and is cut there', async () => {

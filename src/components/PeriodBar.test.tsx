@@ -125,13 +125,17 @@ describe('PeriodBar, "Ver informe"', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('says the dates only with "Comparar" on: those of before "contra" those of now', async () => {
-    showIn('/cuerpo', { option: '90d', compare: false }, { report: 'cuerpo', dates: DATES });
-    expect(screen.queryByText(/contra/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('switch'));
+  it('says the dates of the figures on the screen: those of before "contra" those of now', () => {
+    showIn('/cuerpo', { option: '90d', compare: true }, { report: 'cuerpo', dates: DATES });
     const line = reportButton().parentElement!;
     expect(line.children).toHaveLength(2);
     expect(line.firstElementChild).toHaveTextContent(/^3 mar al 4 may contra 5 may al 6 jul$/);
+  });
+
+  it('turning "Comparar" off keeps the dates while the compared figures are still there', async () => {
+    showIn('/cuerpo', { option: '90d', compare: true }, { report: 'cuerpo', dates: DATES });
+    await userEvent.click(screen.getByRole('switch'));
+    expect(screen.getByText(/contra/)).toBeInTheDocument();
   });
 
   it('with "Comparar" on and no dates has only the button', () => {

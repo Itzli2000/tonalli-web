@@ -54,6 +54,12 @@ describe('StagePicker', () => {
     expect(lines('Antes')).toEqual(['2 al 8 feb', '1 semana']);
   });
 
+  it('two stages wait for their own report, also with that of a first week', () => {
+    render(picker('b', reportOf('c', 'c', [1, 1])));
+    expect(lines('Antes')).toEqual(['11 may al 30 ago', '']);
+    expect(lines('Ahora')).toEqual(['7 sep a hoy', '']);
+  });
+
   it('on a phone the field gives its room to the name, so the first week is read in full in two lines', () => {
     render(picker(FIRST_WEEK, null));
     const before = screen.getByRole('combobox', { name: 'Antes' });
