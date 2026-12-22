@@ -45,10 +45,19 @@ describe('the words of the sources', () => {
     ]);
   });
 
-  it('says that Hevy failed, and its last workout when there is one', () => {
-    const failed = source('hevy', { state: 'error', lastDataAt: '2026-01-10T16:00:00.000Z' });
-    expect(sourceLines(failed, now)).toEqual(['Falló la última sincronización', 'Último entreno: 10 ene']);
-    expect(sourceLines({ ...failed, lastDataAt: null }, now)).toEqual(['Falló la última sincronización']);
+  it('says that Hevy failed, and the day of its last workout, not of its last sync', () => {
+    // A backfill: the data arrived on the 14th, the latest workout was on the 3rd in Mexico City.
+    const failed = source('hevy', {
+      state: 'error',
+      lastDataAt: '2026-01-14T16:00:00.000Z',
+      lastWorkoutAt: '2026-01-04T01:00:00.000Z',
+    });
+    expect(sourceLines(failed, now)).toEqual(['Falló la última sincronización', 'Último entreno: 3 ene']);
+  });
+
+  it('leaves the last workout out when there is none', () => {
+    const failed = source('hevy', { state: 'error', lastDataAt: '2026-01-14T16:00:00.000Z', lastWorkoutAt: null });
+    expect(sourceLines(failed, now)).toEqual(['Falló la última sincronización']);
   });
 
   it('says that nothing has arrived from Hevy', () => {

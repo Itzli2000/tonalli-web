@@ -76,7 +76,7 @@ describe('SourcesSettings', () => {
     mockRoutes({ '/sources': [{ status: 500, body: { error: 'INTERNAL', message: '' } }, list()] });
     render(<SourcesSettings />);
     expect(screen.getByRole('status', { name: 'Cargando fuentes' })).toBeInTheDocument();
-    expect(await screen.findByText('No se pudieron cargar tus fuentes')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron cargar tus fuentes');
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByText('Báscula')).toBeInTheDocument();
   });
@@ -89,17 +89,47 @@ describe('SourcesSettings', () => {
     expect(opened).toHaveBeenCalledTimes(1);
   });
 
-  it('disables the button and spins while it uploads', async () => {
+  it('marks the button as disabled and spins while it uploads', async () => {
     const { finish } = slowUpload();
     render(<SourcesSettings />);
     await screen.findByText('Báscula');
     await userEvent.upload(picker(), csv());
     const busy = screen.getByRole('button', { name: 'Subiendo…' });
-    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    expect(busy).toHaveClass('aria-disabled:opacity-50');
     expect(busy.querySelector('.animate-spin')).not.toBeNull();
     await finish();
-    expect(button()).toBeEnabled();
+    expect(button()).not.toHaveAttribute('aria-disabled', 'true');
     expect(button().querySelector('.animate-spin')).toBeNull();
+  });
+
+  it('keeps the focus on the button while it uploads, and does not open the picker again', async () => {
+    const { finish } = slowUpload();
+    render(<SourcesSettings />);
+    await screen.findByText('Báscula');
+    const trigger = button();
+    trigger.focus();
+    fireEvent.change(picker(), { target: { files: [csv()] } });
+    // A disabled button loses the focus in a browser; jsdom does not show that, so ask for the attribute.
+    expect(trigger).not.toHaveAttribute('disabled');
+    expect(trigger).toHaveFocus();
+    const opened = vi.spyOn(picker(), 'click');
+    await userEvent.keyboard('{Enter}');
+    expect(opened).not.toHaveBeenCalled();
+    await finish();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('says to a screen reader that it is uploading, in a region that was already there', async () => {
+    const { finish } = slowUpload();
+    render(<SourcesSettings />);
+    await screen.findByText('Báscula');
+    const status = within(rows()[2]).getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+    await userEvent.upload(picker(), csv());
+    expect(status).toHaveTextContent('Subiendo…');
+    await finish();
+    expect(status).toHaveTextContent(/^9 pesajes nuevos/);
   });
 
   it('sends one upload when the file arrives twice before the screen changes', async () => {
@@ -151,7 +181,7 @@ describe('SourcesSettings', () => {
     const alert = await within(rows()[2]).findByRole('alert');
     expect(alert).toHaveTextContent(text);
     expect(await within(rows()[2]).findByText('Con error')).toBeInTheDocument();
-    expect(button()).toBeEnabled();
+    expect(button()).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('uploads the same file again, and drops the answer before', async () => {

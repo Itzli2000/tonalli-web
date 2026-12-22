@@ -11,7 +11,7 @@ export const STATE_WORDS: Record<Source['state'], string> = {
 };
 
 /** The lines under the name of a source: when its data last arrived. The API decides the state. */
-export function sourceLines({ source, state, lastDataAt, lastRunAt, lastMeasuredAt }: Source, now: Date): string[] {
+export function sourceLines({ source, state, lastDataAt, lastRunAt, lastMeasuredAt, lastWorkoutAt }: Source, now: Date): string[] {
   const today = inMexicoCity(now).day;
   const shortDay = (instant: string) => formatShortPastDay(inMexicoCity(new Date(instant)).day, today);
   const ago = (instant: string) => formatAgo(new Date(instant), now);
@@ -24,7 +24,7 @@ export function sourceLines({ source, state, lastDataAt, lastRunAt, lastMeasured
   if (source === 'hevy') {
     if (state === 'error') {
       const failed = 'Falló la última sincronización';
-      return lastDataAt ? [failed, `Último entreno: ${shortDay(lastDataAt)}`] : [failed];
+      return lastWorkoutAt ? [failed, `Último entreno: ${shortDay(lastWorkoutAt)}`] : [failed];
     }
     return [lastRunAt ? `Sincronizado ${ago(lastRunAt)}` : 'Aún no llega nada de Hevy'];
   }

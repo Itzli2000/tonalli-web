@@ -63,7 +63,9 @@ export function SourcesSettings() {
         )}
         {state.kind === 'unavailable' && (
           <div className="flex flex-col items-start gap-3">
-            <p className="text-sm text-muted-foreground">No se pudieron cargar tus fuentes</p>
+            <p role="alert" className="text-sm text-muted-foreground">
+              No se pudieron cargar tus fuentes
+            </p>
             <Button variant="outline" onClick={retry}>
               Reintentar
             </Button>
@@ -125,7 +127,13 @@ function CsvUpload({ onAnswer }: { onAnswer: () => void }) {
   return (
     <>
       <input ref={input} type="file" accept=".csv,text/csv" aria-label="Archivo CSV de la báscula" hidden onChange={send} />
-      <Button variant="outline" className="self-start" disabled={uploading} onClick={() => input.current?.click()}>
+      {/* Not `disabled`, which would take the focus away: it only looks and reads as disabled. */}
+      <Button
+        variant="outline"
+        className="self-start aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        aria-disabled={uploading}
+        onClick={() => !busy.current && input.current?.click()}
+      >
         {/* The button says it in words. */}
         {uploading && <Spinner aria-hidden="true" />}
         {uploading ? 'Subiendo…' : 'Subir CSV'}
@@ -137,6 +145,7 @@ function CsvUpload({ onAnswer }: { onAnswer: () => void }) {
           upload.kind === 'done' ? 'rounded-field bg-secondary px-3 py-2 text-sm leading-normal text-secondary-foreground' : 'sr-only'
         }
       >
+        {uploading && 'Subiendo…'}
         {upload.kind === 'done' && upload.text}
       </p>
       {upload.kind === 'failed' && (
