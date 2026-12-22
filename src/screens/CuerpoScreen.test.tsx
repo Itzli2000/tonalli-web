@@ -170,12 +170,12 @@ describe('CuerpoScreen', () => {
     expect(screen.queryByText('Aún no hay datos')).not.toBeInTheDocument();
   });
 
-  it('while it loads says so, under the title and with the place of the three cards', () => {
+  it('while it loads says so, under the title and with the place of the four cards', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
     open();
     expect(screen.getByRole('heading', { level: 1, name: 'Cuerpo' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Cargando tu peso y tu grasa…');
-    expect(screen.getByRole('status').querySelectorAll('[data-slot=card]')).toHaveLength(3);
+    expect(screen.getByRole('status').querySelectorAll('[data-slot=card]')).toHaveLength(4);
     expect(screen.getByRole('radiogroup', { name: 'Periodo' })).toBeInTheDocument();
   });
 
@@ -282,7 +282,7 @@ describe('CuerpoScreen', () => {
 
   it('has the composition after the body fat, with the stages under its muscle chart', async () => {
     await show(makeBody({ stages: [{ id: 'a', name: 'Etapa A', kind: 'other', startsOn: '2025-09-01', endsOn: null }] }));
-    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Peso', 'Grasa', 'Composición']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Peso', 'Grasa', 'Composición', 'Último análisis']);
     expect(card('Composición').querySelectorAll('[data-testid=stage]')).toHaveLength(1);
   });
 
@@ -290,6 +290,16 @@ describe('CuerpoScreen', () => {
     await show(makeBody({ scaleLatest: null }));
     expect(within(card('Composición')).queryByRole('img')).not.toBeInTheDocument();
     expect(within(card('Composición')).getByRole('link', { name: 'Sube tu CSV de la báscula en Ajustes' })).toBeInTheDocument();
+  });
+
+  it('has no latest analysis before any upload of the scale', async () => {
+    await show(makeBody({ scaleLatest: null }));
+    expect(screen.queryByRole('heading', { level: 2, name: 'Último análisis' })).not.toBeInTheDocument();
+  });
+
+  it.each(['/cuerpo?periodo=30d', '/cuerpo?periodo=todo'])('the latest analysis is the same in any period (%s)', async (address) => {
+    await show(makeBody({ weight: noWeeks, usualRange: null, bodyFat: noWeeks, change: null }), address);
+    expect(within(card('Último análisis')).getAllByRole('row')).toHaveLength(8);
   });
 
   it('with "Comparar" the composition has its table', async () => {

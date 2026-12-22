@@ -9,6 +9,7 @@ import { ComparisonFigures } from '@/components/ComparisonFigures';
 import { HollowDotNote } from '@/components/HollowDotNote';
 import { CompositionCard } from '@/components/CompositionCard';
 import { PeriodBar } from '@/components/PeriodBar';
+import { ScaleLatestCard } from '@/components/ScaleLatestCard';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,7 +26,7 @@ import { apiQuery } from '@/period';
 /** One column, or two from xl, where the title and the figure of a card fit in a line. */
 const cardsClass = 'grid gap-4 lg:px-2 xl:grid-cols-2 xl:gap-5';
 
-/** Cuerpo: weight, body fat and composition, week by week, in the period of the address. */
+/** Cuerpo: weight, body fat and composition, week by week, in the period of the address, and the latest analysis of the scale. */
 export function CuerpoScreen() {
   const [period, setPeriod] = usePeriod();
   const { state, retry } = usePeriodData(() => getBody(period), apiQuery(period));
@@ -148,6 +149,7 @@ function Report({ body: { weight, bodyFat, composition, scaleLatest, comparison,
       >
         {!notedInWeight && !notedInFat && [composition.fatMass, composition.muscleMass].some(hasGreyPoints) && greyNote}
       </CompositionCard>
+      {scaleLatest && <ScaleLatestCard latest={scaleLatest} />}
     </div>
   );
 }
@@ -258,6 +260,14 @@ function Loading() {
             <Skeleton className="h-23" />
             <Skeleton className="h-46" />
             <Skeleton className="h-58" />
+            <Skeleton className="h-11.25 w-3/4" />
+          </CardContent>
+        </Card>
+        {/* Último análisis: the two lines of its title, its table and its note. */}
+        <Card>
+          <Skeleton className="h-10.75 w-52" />
+          <CardContent>
+            <Skeleton className="h-84" />
             <Skeleton className="h-11.25 w-3/4" />
           </CardContent>
         </Card>
