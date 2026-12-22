@@ -77,7 +77,8 @@ export function StagePicker({ stages, choice, onChange, report, today }: StagePi
         <div key={name} className="grid min-w-0 grid-rows-[auto_1fr_auto] gap-2 min-[375px]:row-span-3 min-[375px]:grid-rows-subgrid">
           <Label htmlFor={`${id}${name}`}>{name}</Label>
           <Select value={value} onValueChange={change}>
-            <SelectTrigger id={`${id}${name}`} className="w-full min-w-0 text-left leading-snug wrap-anywhere whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-11 *:data-[slot=select-value]:line-clamp-2">
+            {/* Less padding and gap on a phone: at 375 px the name of the first week just fits in two lines. */}
+            <SelectTrigger id={`${id}${name}`} className="w-full min-w-0 max-lg:gap-1 max-lg:pr-1 max-lg:pl-2 text-left leading-snug wrap-anywhere whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-11 *:data-[slot=select-value]:line-clamp-2">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

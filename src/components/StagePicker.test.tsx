@@ -53,4 +53,13 @@ describe('StagePicker', () => {
     rerender(picker(FIRST_WEEK, reportOf('c', 'c', [1, 1])));
     expect(lines('Antes')).toEqual(['2 al 8 feb', '1 semana']);
   });
+
+  it('on a phone the field gives its room to the name, so the first week is read in full in two lines', () => {
+    render(picker(FIRST_WEEK, null));
+    const before = screen.getByRole('combobox', { name: 'Antes' });
+    expect(before).toHaveTextContent('Primera semana de la misma etapa');
+    // At 375 px "de la misma etapa" needs 121 px, and the default padding and gap leave 106.
+    expect(before).toHaveClass('max-lg:gap-1', 'max-lg:pr-1', 'max-lg:pl-2');
+    expect(before).toHaveClass('px-3', 'gap-2', 'data-[size=default]:min-h-11');
+  });
 });
