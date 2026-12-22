@@ -94,10 +94,16 @@ export function DeleteDataSettings({ onDeleted }: { onDeleted?: () => void }) {
                     <span className="font-medium text-foreground">Se queda:</span> tu cuenta, tus metas, tus etapas y la
                     conexión con Hevy.
                   </p>
-                  <p className="rounded-field bg-warning-surface px-3 py-2 text-foreground">
-                    El historial que importaste una sola vez (Salud y tus primeros pesajes) no vuelve solo: hay que
-                    correr esas importaciones otra vez, a mano. Lo nuevo sí sigue llegando.
-                  </p>
+                  <div className="flex flex-col gap-2 rounded-field bg-warning-surface px-3 py-2 text-foreground">
+                    <p>
+                      El historial que importaste una sola vez (Salud y tus primeros pesajes) no vuelve solo: hay que
+                      correr esas importaciones otra vez, a mano. Lo nuevo sí sigue llegando.
+                    </p>
+                    <p>
+                      Si Hevy sigue conectado, tu historial de entrenos vuelve en la siguiente sincronización. Para que
+                      no vuelva, desconéctalo antes.
+                    </p>
+                  </div>
                 </div>
               </AlertDialogDescription>
             </AlertDialogHeader>

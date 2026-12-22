@@ -44,7 +44,8 @@ describe('DeleteDataSettings', () => {
     expect(screen.getByRole('alertdialog', { name: '¿Borrar tus datos de salud?' })).toHaveAccessibleDescription(
       'Se borra: lo que llegó de Salud, Hevy y tu báscula, y los resúmenes por día. ' +
         'Se queda: tu cuenta, tus metas, tus etapas y la conexión con Hevy. ' +
-        'El historial que importaste una sola vez (Salud y tus primeros pesajes) no vuelve solo: hay que correr esas importaciones otra vez, a mano. Lo nuevo sí sigue llegando.',
+        'El historial que importaste una sola vez (Salud y tus primeros pesajes) no vuelve solo: hay que correr esas importaciones otra vez, a mano. Lo nuevo sí sigue llegando. ' +
+        'Si Hevy sigue conectado, tu historial de entrenos vuelve en la siguiente sincronización. Para que no vuelva, desconéctalo antes.',
     );
   });
 
