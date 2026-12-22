@@ -1,11 +1,12 @@
+import type { ReactNode } from 'react';
 import type { DataSummary } from '@/api/data-summary';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { formatShortPastDay, formatShortPastRange } from '@/dates';
 import type { PeriodData } from '@/hooks/use-period-data';
 import { whole } from '@/numbers';
 import { todayInMexicoCity } from '@/period';
 import { SOURCE_NAMES } from '@/source-names';
+import { SkeletonText } from './SkeletonText';
 
 type SourceSummary = DataSummary['sources'][number];
 
@@ -15,6 +16,8 @@ const STORED: Record<SourceSummary['source'], { what: string; one: string; many:
   hevy: { what: 'Entrenos con sus series', one: 'entreno', many: 'entrenos' },
   renpho: { what: 'Composición corporal', one: 'pesaje', many: 'pesajes' },
 };
+
+const SOURCES = Object.keys(STORED) as SourceSummary['source'][];
 
 /** What is stored of each source, with its first and last day and how much. */
 export function DataSummaryList({ state, onRetry }: { state: PeriodData<DataSummary>; onRetry: () => void }) {
@@ -45,19 +48,39 @@ function SourceRow({ summary: { source, count, firstDay, lastDay }, today }: { s
   const { what, one, many } = STORED[source];
   const hasData = firstDay !== null && lastDay !== null;
   return (
+    <Row
+      name={SOURCE_NAMES[source]}
+      what={what}
+      days={hasData ? formatDays(firstDay, lastDay, today) : 'Aún no hay datos'}
+      count={hasData ? whole.format(count) : null}
+      unit={count === 1 ? one : many}
+    />
+  );
+}
+
+interface RowProps {
+  name: ReactNode;
+  what: ReactNode;
+  days: ReactNode;
+  /** Without it there is no figure. */
+  count: ReactNode;
+  unit: ReactNode;
+}
+
+/** The markup of a row, the same for the data and for its skeleton. */
+function Row({ name, what, days, count, unit }: RowProps) {
+  return (
     <li className="flex items-center justify-between gap-4 border-t border-border py-3">
       <div className="min-w-0">
-        <p className="text-[15px] font-medium">{SOURCE_NAMES[source]}</p>
-        <p className="text-[13px] leading-normal text-muted-foreground">{what}</p>
-        <p className="text-[13px] leading-normal text-muted-foreground">
-          {hasData ? formatDays(firstDay, lastDay, today) : 'Aún no hay datos'}
-        </p>
+        <div className="text-[15px] font-medium">{name}</div>
+        <div className="text-[13px] leading-normal text-muted-foreground">{what}</div>
+        <div className="text-[13px] leading-normal text-muted-foreground">{days}</div>
       </div>
-      {hasData && (
-        <p className="whitespace-nowrap tabular-nums">
-          <span className="text-[22px] font-semibold">{whole.format(count)}</span>{' '}
-          <span className="text-[13px] text-muted-foreground">{count === 1 ? one : many}</span>
-        </p>
+      {count !== null && (
+        <div className="whitespace-nowrap tabular-nums">
+          <span className="text-[22px] font-semibold">{count}</span>{' '}
+          <span className="text-[13px] text-muted-foreground">{unit}</span>
+        </div>
       )}
     </li>
   );
@@ -66,20 +89,20 @@ function SourceRow({ summary: { source, count, firstDay, lastDay }, today }: { s
 const formatDays = (from: string, to: string, today: string) =>
   from === to ? formatShortPastDay(from, today) : formatShortPastRange({ from, to }, today);
 
-/** As high as the rows, so the menu does not jump when they arrive. */
+/** As high as the rows, so the menu does not jump when they arrive. The days and the count have a usual length. */
 function LoadingRows() {
   return (
     <div role="status" aria-label="Cargando tus datos">
       <ul aria-hidden="true">
-        {Object.keys(STORED).map((source) => (
-          <li key={source} className="flex h-[86.5px] items-center justify-between border-t border-border">
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-4 w-20" />
-              <Skeleton className="h-3.5 w-44" />
-              <Skeleton className="h-3.5 w-36" />
-            </div>
-            <Skeleton className="h-6 w-20" />
-          </li>
+        {SOURCES.map((source) => (
+          <Row
+            key={source}
+            name={<SkeletonText text={SOURCE_NAMES[source]} />}
+            what={<SkeletonText text={STORED[source].what} />}
+            days={<SkeletonText text="00 ago 0000 al 00 ago" />}
+            count={<SkeletonText text="000" />}
+            unit={<SkeletonText text={STORED[source].many} />}
+          />
         ))}
       </ul>
     </div>

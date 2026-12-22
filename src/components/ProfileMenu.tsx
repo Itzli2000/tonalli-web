@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { SidebarMenuButton } from '@/components/ui/sidebar';
-import { Skeleton } from '@/components/ui/skeleton';
 import { formatPastDay } from '@/dates';
 import { useKeepPeriod } from '@/hooks/use-period';
 import { usePeriodData } from '@/hooks/use-period-data';
@@ -16,6 +15,7 @@ import { useWideScreen } from '@/hooks/use-wide-screen';
 import { todayInMexicoCity } from '@/period';
 import { useMe, useSignOut } from './AuthGate';
 import { DataSummaryList } from './DataSummaryList';
+import { SkeletonText } from './SkeletonText';
 
 const TITLE = 'Tu perfil';
 
@@ -123,12 +123,10 @@ function MenuContent({ onClose }: { onClose: () => void }) {
         <Initial className="size-11 *:text-lg" />
         <div className="min-w-0">
           <p className="truncate text-[15px] font-medium">{email}</p>
-          {state.kind === 'loading' && <Skeleton className="mt-1 h-4 w-44" />}
-          {firstDay !== null && (
-            <p className="text-[13px] leading-normal text-muted-foreground">
-              Datos desde el {formatPastDay(firstDay, todayInMexicoCity())}
-            </p>
-          )}
+          <div className="text-[13px] leading-normal text-muted-foreground">
+            {state.kind === 'loading' && <SkeletonText text="Datos desde el 0 de agosto de 0000" />}
+            {firstDay !== null && `Datos desde el ${formatPastDay(firstDay, todayInMexicoCity())}`}
+          </div>
         </div>
       </div>
       <DataSummaryList state={state} onRetry={retryFromMenu} />
