@@ -12,7 +12,7 @@ describe('AjustesScreen', () => {
     mockRoutes({
       '/health': { status: 200, body: { status: 'ok', db: 'up' } },
       '/settings/hevy': { status: 200, body: { configured: false, last4: null, hevyUsername: null } },
-      '/settings': { status: 200, body: { sleepGoalMin: 450, stepsGoal: 10000, weightLimitKg: null, theme: 'system' } },
+      '/settings': { status: 200, body: { sleepGoalMin: 450, stepsGoal: 10000, weightLimitKg: null, theme: 'system', alertWeeks: 3 } },
       '/stages': { status: 200, body: { stages: STAGES } },
       '/sources': { status: 200, body: makeSources() },
     });
@@ -33,7 +33,7 @@ describe('AjustesScreen', () => {
     const fetchMock = mockRoutes({
       '/health': { status: 200, body: { status: 'ok', db: 'up' } },
       '/settings/hevy': { status: 200, body: { configured: false, last4: null, hevyUsername: null } },
-      '/settings': { status: 200, body: { sleepGoalMin: 450, stepsGoal: 10000, weightLimitKg: null, theme: 'system' } },
+      '/settings': { status: 200, body: { sleepGoalMin: 450, stepsGoal: 10000, weightLimitKg: null, theme: 'system', alertWeeks: 3 } },
       '/stages': { status: 200, body: { stages: STAGES } },
       '/sources': { status: 200, body: makeSources() },
     });
