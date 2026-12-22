@@ -17,7 +17,7 @@ const rowClass = 'border-border hover:bg-transparent max-[374px]:grid max-[374px
 const figureClass = 'py-2.5 pr-0 pl-3 text-right whitespace-nowrap max-[374px]:pt-0 max-[374px]:pl-0 max-[374px]:text-left';
 const changeClass = 'font-semibold max-[374px]:text-right';
 
-/** The 10 metrics of the report in their four groups, with before, now and change. */
+/** The 13 metrics of the report in their four groups, with before, now and change. */
 export function ReportTable({ report, caption }: { report: Report; caption: string }) {
   const metrics = new Map(report.metrics.map((metric) => [metric.key, metric]));
   return (

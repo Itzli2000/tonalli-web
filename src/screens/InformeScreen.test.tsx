@@ -32,12 +32,17 @@ describe('InformeScreen', () => {
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
-  it('shows the 10 rows in their four groups, with their units', async () => {
+  it('shows the 13 rows in their four groups, with their units', async () => {
     await show(makeReport());
     const groups = screen.getAllByRole('rowheader').filter((cell) => cell.getAttribute('scope') === 'rowgroup');
     expect(groups.map((group) => group.textContent)).toEqual(['Cuerpo', 'Actividad', 'Condición física', 'Entrenos por semana']);
     expect(figures('Peso')).toEqual(['82.3 kg', '80.9 kg', '−1.4 kg']);
     expect(figures('Grasa corporal')).toEqual(['21.9 %', '20.5 %', '−1.4 puntos']);
+    expect(figures('Masa muscular')).toEqual(['38.2 kg', '38.9 kg', '+0.7 kg']);
+    expect(figures('Masa grasa')).toEqual(['18.0 kg', '16.6 kg', '−1.4 kg']);
+    expect(figures('Grasa visceral')).toEqual(['9.0', '8.0', '−1.0']);
+    const names = screen.getAllByRole('rowheader').map((cell) => cell.textContent);
+    expect(names.slice(0, 6)).toEqual(['Cuerpo', 'Peso', 'Grasa corporal', 'Masa muscular', 'Masa grasa', 'Grasa visceral']);
     expect(figures('Pasos al día')).toEqual(['9,450', '10,210', '+760']);
     expect(figures('Gasto diario')).toEqual(['2,410 kcal', '2,440 kcal', '+30 kcal']);
     expect(figures('Sueño')).toEqual(['6 h 39 min', '6 h 52 min', '+13 min']);
@@ -53,6 +58,13 @@ describe('InformeScreen', () => {
     await show(makeReport({ metrics: { vo2max: notComparedMetric('vo2max') } }));
     expect(figures('VO2max')).toEqual(['Sin datos para comparar']);
     expect(figures('FC en reposo')).toHaveLength(3);
+  });
+
+  it('without scale data muscle mass and visceral fat say so, and fat mass compares', async () => {
+    await show(makeReport({ metrics: { muscleMass: notComparedMetric('muscleMass'), visceralFat: notComparedMetric('visceralFat') } }));
+    expect(figures('Masa muscular')).toEqual(['Sin datos para comparar']);
+    expect(figures('Grasa visceral')).toEqual(['Sin datos para comparar']);
+    expect(figures('Masa grasa')).toHaveLength(3);
   });
 
   it('says the two ranges in one line', async () => {
@@ -78,17 +90,17 @@ describe('InformeScreen', () => {
     expect(within(row('Peso')).getByRole('rowheader')).toHaveTextContent(/^Peso$/);
   });
 
-  it('under 375 px the name goes on its own line and is still the header of its three figures', async () => {
+  it.each(['Peso', 'Masa muscular', 'Masa grasa', 'Grasa visceral'])('under 375 px "%s" goes on its own line and is still the header of its three figures', async (name) => {
     await show(makeReport());
-    const weight = row('Peso');
-    expect(weight).toHaveClass('max-[374px]:grid');
-    expect(within(weight).getByRole('rowheader')).toHaveClass('max-[374px]:col-span-3');
-    expect(within(weight).getAllByRole('cell')).toHaveLength(3);
+    const tableRow = row(name);
+    expect(tableRow).toHaveClass('max-[374px]:grid');
+    expect(within(tableRow).getByRole('rowheader')).toHaveClass('max-[374px]:col-span-3');
+    expect(within(tableRow).getAllByRole('cell')).toHaveLength(3);
   });
 
   it('a report without any data says that nothing can be compared, in every row', async () => {
     await show(emptyReport);
-    expect(screen.getAllByText('Sin datos para comparar')).toHaveLength(10);
+    expect(screen.getAllByText('Sin datos para comparar')).toHaveLength(13);
     expect(screen.getByText('Aún no hay una semana completa en este periodo.')).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/NaN|null/);
   });
@@ -230,7 +242,7 @@ describe('InformeScreen', () => {
       open('/informe?vista=etapas');
       await screen.findByRole('table');
       expect(screen.getByText('Empieza el 5 ene 2099, 0 semanas')).toBeInTheDocument();
-      expect(screen.getAllByText('Sin datos para comparar')).toHaveLength(10);
+      expect(screen.getAllByText('Sin datos para comparar')).toHaveLength(13);
     });
 
     it('"Periodos" keeps its period on coming back', async () => {
