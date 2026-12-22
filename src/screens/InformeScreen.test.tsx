@@ -188,7 +188,7 @@ describe('InformeScreen', () => {
       expect(screen.getByText('13 may al 27 oct 2024, 24 semanas')).toBeInTheDocument();
       expect(screen.getByText('4 nov 2024 a hoy, 110 semanas')).toBeInTheDocument();
       expect(screen.queryByRole('radiogroup', { name: 'Periodo' })).not.toBeInTheDocument();
-      expect(screen.getByText('Promedios de cada etapa. El cambio de la grasa va en puntos porcentuales.')).toBeInTheDocument();
+      expect(screen.getByText('El cambio de la grasa va en puntos porcentuales.')).toBeInTheDocument();
     });
 
     it('the first option of Antes compares a stage with its own first week, and the stage of Ahora is disabled there', async () => {
@@ -263,6 +263,58 @@ describe('InformeScreen', () => {
       await screen.findByRole('table');
       await userEvent.click(screen.getByRole('radio', { name: 'Periodos' }));
       expect(router.state.location.search).toBe('');
+    });
+
+    const stagesLine = 'Compara el promedio de cada etapa. Para ver tu inicio contra hoy, usa Periodos → Todo.';
+    const toAll = () => screen.queryByRole('link', { name: 'Periodos → Todo' });
+
+    it('says under the picker what two stages compare, only once', async () => {
+      answer();
+      open('/informe?vista=etapas');
+      await screen.findByRole('table');
+      const line = toAll()!.closest('p')!;
+      expect(line).toHaveTextContent(stagesLine);
+      expect(screen.getByRole('combobox', { name: 'Ahora' }).compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(line.compareDocumentPosition(screen.getByRole('table'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(document.body.textContent!.match(/promedio/gi)).toHaveLength(1);
+    });
+
+    it('does not say it against the first week, which compares no averages', async () => {
+      answer(stages, () => ({ ...stageReport(null, 'c'), kind: 'first_last' }));
+      open('/informe?vista=etapas&antes=inicio');
+      await screen.findByRole('table');
+      expect(toAll()).not.toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent('Compara el promedio');
+    });
+
+    it('does not say it in "Periodos"', async () => {
+      await show(makeReport());
+      expect(toAll()).not.toBeInTheDocument();
+    });
+
+    it('does not say it without stages', async () => {
+      answer([]);
+      open('/informe?vista=etapas');
+      await screen.findByText('Aún no tienes etapas');
+      expect(toAll()).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['/informe?vista=etapas', '?periodo=todo'],
+      ['/informe?de=actividad&periodo=fechas&desde=2024-01-01&hasta=2024-02-01&vista=etapas&ahora=b&antes=a', '?de=actividad&periodo=todo'],
+    ])('at %s its link opens "Periodos" in Todo and keeps where it came from', async (address, search) => {
+      const fetchMock = answer();
+      const router = open(address);
+      await screen.findByRole('table');
+      expect(toAll()).toHaveAttribute('href', `/informe${search}`);
+      await userEvent.click(toAll()!);
+      await screen.findByRole('table');
+      expect(router.state.location.search).toBe(search);
+      expect(screen.getByRole('radio', { name: 'Periodos' })).toBeChecked();
+      expect(screen.getByRole('radio', { name: 'Todo' })).toBeChecked();
+      expect(reportCalls(fetchMock).at(-1)).toBe('/report?period=all');
+      // As the toggle: "Back" leaves the report.
+      expect(router.state.historyAction).toBe('REPLACE');
     });
 
     it('a name of 60 characters fits in its list: it is cut, and the list keeps the width of the screen', async () => {

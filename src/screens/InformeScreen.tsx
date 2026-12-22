@@ -15,7 +15,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { formatShortPastRange, inMexicoCity } from '@/dates';
 import { useKeepPeriod, usePeriod } from '@/hooks/use-period';
 import { usePeriodData } from '@/hooks/use-period-data';
-import { apiQuery, FIRST_WEEK, readStages, readView, reportOrigin, writeStages, type ReportView, type StageChoice } from '@/period';
+import { apiQuery, FIRST_WEEK, readPeriod, readStages, readView, reportOrigin, writePeriod, writeStages, type ReportView, type StageChoice } from '@/period';
 
 /** Not as wide as the screen at 1280 px: four columns of short figures. */
 const cardClass = 'w-full max-w-2xl';
@@ -139,10 +139,31 @@ function Stages({ stages, today }: { stages: Stage[]; today: string }) {
       <StagePicker stages={stages} choice={choice} onChange={change} sides={state.kind === 'ready' ? state.data : null} today={today} />
       {state.kind === 'loading' && <Loading />}
       {state.kind === 'error' && <Failed retry={retry} />}
+      {state.kind === 'ready' && state.data.kind === 'average' && <AveragesLine today={today} />}
       {state.kind === 'ready' && (
-        <ReportCard report={state.data} note={state.data.kind === 'first_last' ? FIRST_LAST_NOTE : 'Promedios de cada etapa. El cambio de la grasa va en puntos porcentuales.'} />
+        <ReportCard report={state.data} note={state.data.kind === 'first_last' ? FIRST_LAST_NOTE : 'El cambio de la grasa va en puntos porcentuales.'} />
       )}
     </>
+  );
+}
+
+/** What two stages compare, and the way to the start against today: "Periodos" in "Todo". */
+function AveragesLine({ today }: { today: string }) {
+  const [params] = useSearchParams();
+  const periods = new URLSearchParams(params);
+  ['vista', 'ahora', 'antes'].forEach((name) => periods.delete(name));
+  const search = `?${writePeriod(periods, { ...readPeriod(periods, today), option: 'todo' })}`;
+  return (
+    <p className="px-2 text-[13px] leading-normal text-muted-foreground">
+      Compara el promedio de cada etapa. Para ver tu inicio contra hoy, usa{' '}
+      {/* A link inside a sentence: the invisible strip over and under it makes it 44 px to the finger. */}
+      <Button asChild variant="link" className="relative h-auto p-0 text-[13px] font-normal after:absolute after:inset-x-0 after:-inset-y-3.5">
+        <Link to={{ search }} replace preventScrollReset>
+          Periodos → Todo
+        </Link>
+      </Button>
+      .
+    </p>
   );
 }
 
