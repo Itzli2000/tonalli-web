@@ -37,3 +37,14 @@ describe('the stage of an error', () => {
     expect((await errorFrom(answer(500, 'INTERNAL'))).stage).toBeUndefined();
   });
 });
+
+describe('the details of an error', () => {
+  it('come when the API sends them', async () => {
+    const res = new Response(JSON.stringify({ error: 'INVALID_PAYLOAD', message: '', details: ['Fecha'] }), { status: 422 });
+    expect((await errorFrom(res)).details).toEqual(['Fecha']);
+  });
+
+  it('are not there in other errors', async () => {
+    expect((await errorFrom(answer(422, 'INVALID_PAYLOAD'))).details).toBeUndefined();
+  });
+});

@@ -1,5 +1,5 @@
 import { ChevronLeft } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { getReport, type Report } from '@/api/report';
 import { getStages, type Stage } from '@/api/stages';
@@ -15,7 +15,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { formatShortPastRange, inMexicoCity } from '@/dates';
 import { useKeepPeriod, usePeriod } from '@/hooks/use-period';
 import { usePeriodData } from '@/hooks/use-period-data';
-import { apiQuery, FIRST_WEEK, readStages, readView, reportOrigin, writeStages, type ReportView, type StageChoice } from '@/period';
+import { apiQuery, FIRST_WEEK, readPeriod, readStages, readView, reportOrigin, writePeriod, writeStages, type ReportView, type StageChoice } from '@/period';
 
 /** Not as wide as the screen at 1280 px: four columns of short figures. */
 const cardClass = 'w-full max-w-2xl';
@@ -23,13 +23,14 @@ const cardClass = 'w-full max-w-2xl';
 /** "Back" leaves the screen instead of undoing choices, and the page does not jump. */
 const IN_PLACE = { replace: true, preventScrollReset: true };
 
-/** Informe: the 10 metrics of a period against the one before, or of two stages, in one table. */
+/** Informe: the 13 metrics of a period against the one before, or of two stages, in one table. */
 export function InformeScreen() {
   const [params, setParams] = useSearchParams();
   const { search } = useLocation();
   const back = reportOrigin(search);
   useCorrectOrigin(back.from);
   const view = readView(params);
+  const periodsItem = useRef<HTMLButtonElement>(null);
 
   function changeView(next: ReportView) {
     const address = new URLSearchParams(params);
@@ -58,10 +59,10 @@ export function InformeScreen() {
         onValueChange={(value) => (value === 'periodos' || value === 'etapas') && changeView(value)}
         className="mx-2 w-fit"
       >
-        <ToggleGroupItem value="periodos" className="h-11 px-4 text-[15px] font-normal">Periodos</ToggleGroupItem>
+        <ToggleGroupItem ref={periodsItem} value="periodos" className="h-11 px-4 text-[15px] font-normal">Periodos</ToggleGroupItem>
         <ToggleGroupItem value="etapas" className="h-11 px-4 text-[15px] font-normal">Etapas</ToggleGroupItem>
       </ToggleGroup>
-      {view === 'periodos' ? <PeriodsView /> : <StagesView />}
+      {view === 'periodos' ? <PeriodsView /> : <StagesView onLeave={() => periodsItem.current?.focus({ preventScroll: true })} />}
     </>
   );
 }
@@ -92,12 +93,13 @@ function Failed({ retry, what = 'el informe' }: { retry: () => void; what?: stri
   );
 }
 
-function StagesView() {
+/** `onLeave` runs when a link of the view leaves it: the link goes away, so the focus must move. */
+function StagesView({ onLeave }: { onLeave: () => void }) {
   const [today] = useState(() => inMexicoCity(new Date()).day);
   const { state, retry } = usePeriodData(getStages, 'stages');
   if (state.kind === 'loading') return <Loading />;
   if (state.kind === 'error') return <Failed retry={retry} what="tus etapas" />;
-  return state.data.length === 0 ? <NoStages /> : <Stages stages={state.data} today={today} />;
+  return state.data.length === 0 ? <NoStages /> : <Stages stages={state.data} today={today} onLeave={onLeave} />;
 }
 
 /** The same title, and the way to make one, in place of the lists and the table. */
@@ -120,7 +122,7 @@ function NoStages() {
   );
 }
 
-function Stages({ stages, today }: { stages: Stage[]; today: string }) {
+function Stages({ stages, today, onLeave }: { stages: Stage[]; today: string; onLeave: () => void }) {
   const [params, setParams] = useSearchParams();
   const choice = readStages(params, stages, today);
   // A stage that no longer exists, or a default written, is corrected in the address.
@@ -139,14 +141,35 @@ function Stages({ stages, today }: { stages: Stage[]; today: string }) {
       <StagePicker stages={stages} choice={choice} onChange={change} sides={state.kind === 'ready' ? state.data : null} today={today} />
       {state.kind === 'loading' && <Loading />}
       {state.kind === 'error' && <Failed retry={retry} />}
+      {state.kind === 'ready' && state.data.kind === 'average' && <AveragesLine today={today} onLeave={onLeave} />}
       {state.kind === 'ready' && (
-        <ReportCard report={state.data} note={state.data.kind === 'first_last' ? FIRST_LAST_NOTE : 'Promedios de cada etapa. El cambio de la grasa va en puntos porcentuales.'} />
+        <ReportCard report={state.data} note={state.data.kind === 'first_last' ? FIRST_LAST_NOTE : 'El cambio de la grasa corporal va en puntos porcentuales.'} />
       )}
     </>
   );
 }
 
-const FIRST_LAST_NOTE = 'Cada cifra es de una sola semana. Si un dato usa otras, lo dice bajo su nombre. El cambio de la grasa va en puntos porcentuales.';
+/** What two stages compare, and the way to the start against today: "Periodos" in "Todo". */
+function AveragesLine({ today, onLeave }: { today: string; onLeave: () => void }) {
+  const [params] = useSearchParams();
+  const periods = new URLSearchParams(params);
+  ['vista', 'ahora', 'antes'].forEach((name) => periods.delete(name));
+  const search = `?${writePeriod(periods, { ...readPeriod(periods, today), option: 'todo' })}`;
+  return (
+    <p className="px-2 text-[13px] leading-normal text-muted-foreground">
+      Compara el promedio de cada etapa. Para ver tu inicio contra hoy, usa{' '}
+      {/* A link inside a sentence: the invisible strip over and under it makes it 44 px to the finger. */}
+      <Button asChild variant="link" className="relative h-auto p-0 text-[13px] font-normal after:absolute after:inset-x-0 after:-inset-y-3.5">
+        <Link to={{ search }} replace preventScrollReset onClick={onLeave}>
+          Periodos → Todo
+        </Link>
+      </Button>
+      .
+    </p>
+  );
+}
+
+const FIRST_LAST_NOTE = 'Cada cifra es de una sola semana. Si un dato usa otras, lo dice bajo su nombre. El cambio de la grasa corporal va en puntos porcentuales.';
 
 function ReportCard({ report, note }: { report: Report; note: string }) {
   return (
@@ -186,7 +209,7 @@ function Periods({ report }: { report: Report }) {
           )
           : 'Aún no hay una semana completa en este periodo.'}
       </p>
-      <ReportCard report={report} note={kind === 'first_last' ? FIRST_LAST_NOTE : 'Promedios de cada periodo. El cambio de la grasa va en puntos porcentuales.'} />
+      <ReportCard report={report} note={kind === 'first_last' ? FIRST_LAST_NOTE : 'Promedios de cada periodo. El cambio de la grasa corporal va en puntos porcentuales.'} />
     </>
   );
 }
@@ -198,7 +221,7 @@ function Loading() {
       <Skeleton aria-hidden="true" className="mx-2 h-4 w-64" />
       <Card aria-hidden="true" className={cardClass}>
         <CardContent className="flex flex-col gap-3">
-          {Array.from({ length: 10 }, (_, i) => (
+          {Array.from({ length: 13 }, (_, i) => (
             <Skeleton key={i} className="h-6" />
           ))}
         </CardContent>

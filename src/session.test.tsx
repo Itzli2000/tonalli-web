@@ -28,7 +28,7 @@ function openAt(path: string, signedIn = true) {
       '/workouts/A': makeWorkout('A'),
       '/workouts/B': makeWorkout('B'),
       '/health': { status: 'ok', db: 'up' },
-      '/settings': { sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme: 'system' },
+      '/settings': { sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme: 'system', alertWeeks: 3 },
       '/settings/hevy': { configured: false, last4: null, hevyUsername: null },
     } as Record<string, unknown>,
   };

@@ -32,12 +32,17 @@ describe('InformeScreen', () => {
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
-  it('shows the 10 rows in their four groups, with their units', async () => {
+  it('shows the 13 rows in their four groups, with their units', async () => {
     await show(makeReport());
     const groups = screen.getAllByRole('rowheader').filter((cell) => cell.getAttribute('scope') === 'rowgroup');
     expect(groups.map((group) => group.textContent)).toEqual(['Cuerpo', 'Actividad', 'Condición física', 'Entrenos por semana']);
     expect(figures('Peso')).toEqual(['82.3 kg', '80.9 kg', '−1.4 kg']);
     expect(figures('Grasa corporal')).toEqual(['21.9 %', '20.5 %', '−1.4 puntos']);
+    expect(figures('Masa muscular')).toEqual(['38.2 kg', '38.9 kg', '+0.7 kg']);
+    expect(figures('Masa grasa')).toEqual(['18.0 kg', '16.6 kg', '−1.4 kg']);
+    expect(figures('Grasa visceral')).toEqual(['9.0', '8.0', '−1.0']);
+    const names = screen.getAllByRole('rowheader').map((cell) => cell.textContent);
+    expect(names.slice(0, 6)).toEqual(['Cuerpo', 'Peso', 'Grasa corporal', 'Masa muscular', 'Masa grasa', 'Grasa visceral']);
     expect(figures('Pasos al día')).toEqual(['9,450', '10,210', '+760']);
     expect(figures('Gasto diario')).toEqual(['2,410 kcal', '2,440 kcal', '+30 kcal']);
     expect(figures('Sueño')).toEqual(['6 h 39 min', '6 h 52 min', '+13 min']);
@@ -46,13 +51,20 @@ describe('InformeScreen', () => {
     expect(figures('HRV \\(SDNN\\)')).toEqual(['47 ms', '49 ms', '+2 ms']);
     expect(figures('Sesiones de fuerza')).toEqual(['2.4', '3.2', '+0.8']);
     expect(figures('Series')).toEqual(['38', '41', '+3']);
-    expect(screen.getByText('Promedios de cada periodo. El cambio de la grasa va en puntos porcentuales.')).toBeInTheDocument();
+    expect(screen.getByText('Promedios de cada periodo. El cambio de la grasa corporal va en puntos porcentuales.')).toBeInTheDocument();
   });
 
   it('a row without enough data says so, and the others compare', async () => {
     await show(makeReport({ metrics: { vo2max: notComparedMetric('vo2max') } }));
     expect(figures('VO2max')).toEqual(['Sin datos para comparar']);
     expect(figures('FC en reposo')).toHaveLength(3);
+  });
+
+  it('without scale data muscle mass and visceral fat say so, and fat mass compares', async () => {
+    await show(makeReport({ metrics: { muscleMass: notComparedMetric('muscleMass'), visceralFat: notComparedMetric('visceralFat') } }));
+    expect(figures('Masa muscular')).toEqual(['Sin datos para comparar']);
+    expect(figures('Grasa visceral')).toEqual(['Sin datos para comparar']);
+    expect(figures('Masa grasa')).toHaveLength(3);
   });
 
   it('says the two ranges in one line', async () => {
@@ -78,17 +90,17 @@ describe('InformeScreen', () => {
     expect(within(row('Peso')).getByRole('rowheader')).toHaveTextContent(/^Peso$/);
   });
 
-  it('under 375 px the name goes on its own line and is still the header of its three figures', async () => {
+  it.each(['Peso', 'Masa muscular', 'Masa grasa', 'Grasa visceral'])('under 375 px "%s" goes on its own line and is still the header of its three figures', async (name) => {
     await show(makeReport());
-    const weight = row('Peso');
-    expect(weight).toHaveClass('max-[374px]:grid');
-    expect(within(weight).getByRole('rowheader')).toHaveClass('max-[374px]:col-span-3');
-    expect(within(weight).getAllByRole('cell')).toHaveLength(3);
+    const tableRow = row(name);
+    expect(tableRow).toHaveClass('max-[374px]:grid');
+    expect(within(tableRow).getByRole('rowheader')).toHaveClass('max-[374px]:col-span-3');
+    expect(within(tableRow).getAllByRole('cell')).toHaveLength(3);
   });
 
   it('a report without any data says that nothing can be compared, in every row', async () => {
     await show(emptyReport);
-    expect(screen.getAllByText('Sin datos para comparar')).toHaveLength(10);
+    expect(screen.getAllByText('Sin datos para comparar')).toHaveLength(13);
     expect(screen.getByText('Aún no hay una semana completa en este periodo.')).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/NaN|null/);
   });
@@ -176,7 +188,7 @@ describe('InformeScreen', () => {
       expect(screen.getByText('13 may al 27 oct 2024, 24 semanas')).toBeInTheDocument();
       expect(screen.getByText('4 nov 2024 a hoy, 110 semanas')).toBeInTheDocument();
       expect(screen.queryByRole('radiogroup', { name: 'Periodo' })).not.toBeInTheDocument();
-      expect(screen.getByText('Promedios de cada etapa. El cambio de la grasa va en puntos porcentuales.')).toBeInTheDocument();
+      expect(screen.getByText('El cambio de la grasa corporal va en puntos porcentuales.')).toBeInTheDocument();
     });
 
     it('the first option of Antes compares a stage with its own first week, and the stage of Ahora is disabled there', async () => {
@@ -230,7 +242,7 @@ describe('InformeScreen', () => {
       open('/informe?vista=etapas');
       await screen.findByRole('table');
       expect(screen.getByText('Empieza el 5 ene 2099, 0 semanas')).toBeInTheDocument();
-      expect(screen.getAllByText('Sin datos para comparar')).toHaveLength(10);
+      expect(screen.getAllByText('Sin datos para comparar')).toHaveLength(13);
     });
 
     it('"Periodos" keeps its period on coming back', async () => {
@@ -251,6 +263,72 @@ describe('InformeScreen', () => {
       await screen.findByRole('table');
       await userEvent.click(screen.getByRole('radio', { name: 'Periodos' }));
       expect(router.state.location.search).toBe('');
+    });
+
+    const stagesLine = 'Compara el promedio de cada etapa. Para ver tu inicio contra hoy, usa Periodos → Todo.';
+    const toAll = () => screen.queryByRole('link', { name: 'Periodos → Todo' });
+
+    it('says under the picker what two stages compare, only once', async () => {
+      answer();
+      open('/informe?vista=etapas');
+      await screen.findByRole('table');
+      const line = toAll()!.closest('p')!;
+      expect(line).toHaveTextContent(stagesLine);
+      expect(screen.getByRole('combobox', { name: 'Ahora' }).compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(line.compareDocumentPosition(screen.getByRole('table'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(document.body.textContent!.match(/promedio/gi)).toHaveLength(1);
+    });
+
+    it('does not say it against the first week, which compares no averages', async () => {
+      answer(stages, () => ({ ...stageReport(null, 'c'), kind: 'first_last' }));
+      open('/informe?vista=etapas&antes=inicio');
+      await screen.findByRole('table');
+      expect(toAll()).not.toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent('Compara el promedio');
+    });
+
+    it('does not say it in "Periodos"', async () => {
+      await show(makeReport());
+      expect(toAll()).not.toBeInTheDocument();
+    });
+
+    it('does not say it without stages', async () => {
+      answer([]);
+      open('/informe?vista=etapas');
+      await screen.findByText('Aún no tienes etapas');
+      expect(toAll()).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['/informe?vista=etapas', '?periodo=todo'],
+      ['/informe?de=actividad&periodo=fechas&desde=2024-01-01&hasta=2024-02-01&vista=etapas&ahora=b&antes=a', '?de=actividad&periodo=todo'],
+    ])('at %s its link opens "Periodos" in Todo and keeps where it came from', async (address, search) => {
+      const fetchMock = answer();
+      const router = open(address);
+      await screen.findByRole('table');
+      expect(toAll()).toHaveAttribute('href', `/informe${search}`);
+      await userEvent.click(toAll()!);
+      await screen.findByRole('table');
+      expect(router.state.location.search).toBe(search);
+      expect(screen.getByRole('radio', { name: 'Periodos' })).toBeChecked();
+      expect(screen.getByRole('radio', { name: 'Todo' })).toBeChecked();
+      expect(reportCalls(fetchMock).at(-1)).toBe('/report?period=all');
+      // The link is gone: the focus goes to the choice it made, not to the page.
+      expect(screen.getByRole('radio', { name: 'Periodos' })).toHaveFocus();
+      // As the toggle: "Back" leaves the report.
+      expect(router.state.historyAction).toBe('REPLACE');
+    });
+
+    it('moves the focus from its link without scrolling the page', async () => {
+      answer();
+      open('/informe?vista=etapas');
+      await screen.findByRole('table');
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+      await userEvent.click(toAll()!);
+      const periods = screen.getByRole('radio', { name: 'Periodos' });
+      const moved = focus.mock.contexts.indexOf(periods);
+      expect(focus.mock.calls[moved]).toEqual([{ preventScroll: true }]);
+      focus.mockRestore();
     });
 
     it('a name of 60 characters fits in its list: it is cut, and the list keeps the width of the screen', async () => {

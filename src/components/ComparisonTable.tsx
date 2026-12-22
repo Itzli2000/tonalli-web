@@ -7,12 +7,13 @@ interface ComparisonTableProps extends ComparisonBase {
   kind: ComparisonKind;
   /** The last complete day, as the API sends it. A week of another year says its year. */
   asOf: string;
-  rows: { name: string; before: number; now: number; change: number }[];
+  /** `note` goes under the name: the weeks of a row that are not those of the head. */
+  rows: { name: string; before: number; now: number; change: number; note?: string }[];
   format: (value: number) => string;
 }
 
 const headClass = 'px-0 py-2.5 align-top font-normal text-muted-foreground';
-const figureClass = 'py-2 pr-0 pl-3 text-right';
+const figureClass = 'py-2 pr-0 pl-3 text-right max-[374px]:pl-2';
 
 /** Before, now and change of what is counted per week, one row for each kind or muscle group. */
 export function ComparisonTable({ caption, kind, asOf, rows, format, ...comparison }: ComparisonTableProps) {
@@ -31,7 +32,7 @@ export function ComparisonTable({ caption, kind, asOf, rows, format, ...comparis
               Por semana
             </TableHead>
             {columns.map(({ name, week }) => (
-              <TableHead key={name} scope="col" className={`${headClass} pl-3 text-right whitespace-normal`}>
+              <TableHead key={name} scope="col" className={`${headClass} pl-3 text-right whitespace-normal max-[374px]:pl-2`}>
                 {name}
                 {week && <span className="block text-xs text-balance"> {week}</span>}
               </TableHead>
@@ -39,10 +40,11 @@ export function ComparisonTable({ caption, kind, asOf, rows, format, ...comparis
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map(({ name, before, now, change }) => (
+          {rows.map(({ name, before, now, change, note }) => (
             <TableRow key={name} className="border-border hover:bg-transparent">
-              <TableHead scope="row" className="h-auto px-0 py-2 font-normal">
+              <TableHead scope="row" className="h-auto px-0 py-2 font-normal whitespace-normal">
                 {name}
+                {note && <span className="block text-xs text-balance text-muted-foreground">{note}</span>}
               </TableHead>
               <TableCell className={figureClass}>{format(before)}</TableCell>
               <TableCell className={figureClass}>{format(now)}</TableCell>

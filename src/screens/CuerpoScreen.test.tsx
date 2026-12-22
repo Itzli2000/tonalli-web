@@ -1,8 +1,8 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Body } from '@/api/body';
-import { compared, emptyBody, makeBody, makeSevenDays, noWeeks, notCompared, withComparison } from '../test/body';
+import { compared, emptyBody, makeBody, makeSevenDays, noWeeks, notCompared, scaleLatest, withComparison } from '../test/body';
 import { mockFetch } from '../test/mock-fetch';
 import { paragraph } from '../test/text';
 import { mockWideScreen } from '../test/wide-screen';
@@ -24,6 +24,7 @@ describe('CuerpoScreen', () => {
     const fetchMock = await show(makeBody());
     expect(fetchMock).toHaveBeenCalledWith('/body', expect.objectContaining({ credentials: 'include' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Cuerpo' })).toBeInTheDocument();
+    expect(screen.getByText('Tu peso, tu grasa y tu músculo, semana a semana')).toBeInTheDocument();
   });
 
   it('says the weight, its week and the average as the API sends them', async () => {
@@ -169,19 +170,19 @@ describe('CuerpoScreen', () => {
     expect(screen.queryByText('Aún no hay datos')).not.toBeInTheDocument();
   });
 
-  it('while it loads says so, under the title and with the place of both cards', () => {
+  it('while it loads says so, under the title and with the place of the four cards', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
     open();
     expect(screen.getByRole('heading', { level: 1, name: 'Cuerpo' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Cargando tu peso y tu grasa…');
-    expect(screen.getByRole('status').querySelectorAll('[data-slot=card]')).toHaveLength(2);
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando tu peso, tu grasa y tu músculo…');
+    expect(screen.getByRole('status').querySelectorAll('[data-slot=card]')).toHaveLength(4);
     expect(screen.getByRole('radiogroup', { name: 'Periodo' })).toBeInTheDocument();
   });
 
   it('if it fails offers to try again', async () => {
     mockFetch({ status: 500, body: { error: 'INTERNAL' } }, { status: 200, body: makeBody() });
     open();
-    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar tu peso y tu grasa');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar tu peso, tu grasa y tu músculo');
     expect(screen.getByRole('radiogroup', { name: 'Periodo' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Peso' })).toBeInTheDocument();
@@ -201,7 +202,7 @@ describe('CuerpoScreen', () => {
     await screen.findByRole('heading', { level: 2, name: 'Peso' });
     fetchMock.mockImplementationOnce(() => new Promise(() => {}));
     await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Cargando tu peso y tu grasa…');
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando tu peso, tu grasa y tu músculo…');
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: '30 días' })).toBeChecked();
     expect(fetchMock).toHaveBeenLastCalledWith('/body?period=30d', expect.anything());
@@ -256,6 +257,8 @@ describe('CuerpoScreen', () => {
       expect(grey('Grasa')).toHaveLength(4);
       expect(within(card('Peso')).getByText(NOTE)).toBeInTheDocument();
       expect(screen.getAllByText(NOTE)).toHaveLength(1);
+      expect(within(card('Composición')).getAllByText('Una sola semana con datos en este periodo')).toHaveLength(2);
+      expect(card('Composición')).not.toHaveTextContent(/kg (más|menos)/);
       expect(screen.queryByText(/Promedio de las|franja/)).not.toBeInTheDocument();
     });
 
@@ -277,6 +280,93 @@ describe('CuerpoScreen', () => {
       expect(grey('Peso')).toHaveLength(0);
       expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
     });
+  });
+
+  it('has the composition after the body fat, with the stages under its muscle chart', async () => {
+    await show(makeBody({ stages: [{ id: 'a', name: 'Etapa A', kind: 'other', startsOn: '2025-09-01', endsOn: null }] }));
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Peso', 'Grasa', 'Composición', 'Último análisis']);
+    expect(card('Composición').querySelectorAll('[data-testid=stage]')).toHaveLength(1);
+  });
+
+  it('before any upload of the scale the composition only invites to upload', async () => {
+    await show(makeBody({ scaleLatest: null }));
+    expect(within(card('Composición')).queryByRole('img')).not.toBeInTheDocument();
+    expect(within(card('Composición')).getByRole('link', { name: 'Sube tu CSV de la báscula en Ajustes' })).toBeInTheDocument();
+  });
+
+  it('has no latest analysis before any upload of the scale', async () => {
+    await show(makeBody({ scaleLatest: null }));
+    expect(screen.queryByRole('heading', { level: 2, name: 'Último análisis' })).not.toBeInTheDocument();
+  });
+
+  it.each(['/cuerpo?periodo=30d', '/cuerpo?periodo=todo'])('the latest analysis is the same in any period (%s)', async (address) => {
+    const rows = () => within(card('Último análisis')).getAllByRole('row').map((row) => row.textContent);
+    await show(makeBody());
+    const inDefaultPeriod = rows();
+    expect(inDefaultPeriod).toHaveLength(8);
+    cleanup();
+    await show(makeBody({ weight: noWeeks, usualRange: null, bodyFat: noWeeks, change: null }), address);
+    expect(rows()).toEqual(inDefaultPeriod);
+  });
+
+  it('with "Comparar" the composition has its table', async () => {
+    const body = withComparison(makeBody());
+    body.composition = { ...body.composition, fatMass: { ...body.composition.fatMass, comparison: compared(17.6, 16.2) } };
+    await show(body, '/cuerpo?comparar=si');
+    expect(within(card('Composición')).getByRole('table', { name: 'Composición' })).toHaveTextContent('−1.4 kg');
+  });
+
+  it('in 7 d the composition draws the weeks before, and explains them only if no card above did', async () => {
+    const body = makeSevenDays();
+    const before = body.bodyFat.context;
+    body.composition = {
+      fatMass: { ...body.composition.fatMass, context: before },
+      muscleMass: { ...body.composition.muscleMass, context: before },
+    };
+    const note = 'Una semana es un solo punto. Las cuatro anteriores van en gris para dar contexto.';
+    await show(body, '/cuerpo?periodo=7d');
+    expect(card('Composición').querySelectorAll('[data-testid=before]')).toHaveLength(8);
+    expect(screen.getAllByText(note)).toHaveLength(1);
+    document.body.replaceChildren();
+    body.weight.context = null;
+    body.bodyFat.context = null;
+    await show(body, '/cuerpo?periodo=7d');
+    expect(within(card('Composición')).getByText(note)).toBeInTheDocument();
+  });
+
+  it('takes the week where the CSV starts from the latest analysis', async () => {
+    const body = makeBody({ scaleLatest: { ...scaleLatest, muscleMassSince: '2025-12-17' } });
+    await show(body);
+    expect(within(card('Composición')).getByText(/Tu CSV empieza la semana del 15 dic 2025/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['only its fat mass has grey points', 'fatMass', 1],
+    ['only its muscle mass has them', 'muscleMass', 1],
+    ['its weeks before are all empty', null, 0],
+  ] as const)('in 7 d, when no card above explains the grey weeks and %s', async (_, grey, notes) => {
+    const body = makeSevenDays();
+    const before = body.bodyFat.context!;
+    const empty = { ...before, points: before.points.map((point) => ({ ...point, value: null })) };
+    body.composition = {
+      fatMass: { ...body.composition.fatMass, context: grey === 'fatMass' ? before : empty },
+      muscleMass: { ...body.composition.muscleMass, context: grey === 'muscleMass' ? before : empty },
+    };
+    body.weight.context = null;
+    body.bodyFat.context = null;
+    await show(body, '/cuerpo?periodo=7d');
+    expect(screen.queryAllByText(/Las cuatro anteriores van en gris/)).toHaveLength(notes);
+  });
+
+  it('the composition moves with the second card, side by side only', async () => {
+    mockWideScreen(true);
+    await show(makeBody());
+    expect(card('Composición').querySelector('[class*="motion-safe:"]')).not.toBeNull();
+  });
+
+  it('in one column the composition is already drawn', async () => {
+    await show(makeBody());
+    expect(card('Composición').querySelector('[class*="motion-safe:"]')).toBeNull();
   });
 
   const moving = () => ['Peso', 'Grasa'].map((name) => card(name).querySelectorAll('[class*="motion-safe:"]').length > 0);

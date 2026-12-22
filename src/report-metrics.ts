@@ -15,6 +15,10 @@ export interface ReportMetric {
 export const REPORT_METRICS: Record<ReportKey, ReportMetric> = {
   weight: { name: 'Peso', format: oneDecimal.format, unit: 'kg' },
   bodyFat: { name: 'Grasa corporal', format: oneDecimal.format, unit: '%', changeUnit: 'puntos' },
+  muscleMass: { name: 'Masa muscular', format: oneDecimal.format, unit: 'kg' },
+  fatMass: { name: 'Masa grasa', format: oneDecimal.format, unit: 'kg' },
+  // An average, so it has a decimal: one weigh-in is a whole level.
+  visceralFat: { name: 'Grasa visceral', format: oneDecimal.format },
   steps: { name: 'Pasos al día', format: whole.format },
   totalKcal: { name: 'Gasto diario', format: whole.format, unit: 'kcal' },
   sleepMin: { name: 'Sueño', format: duration },
@@ -28,7 +32,7 @@ export const REPORT_METRICS: Record<ReportKey, ReportMetric> = {
 
 /** The four groups of the report, in order. */
 export const REPORT_GROUPS: { name: string; keys: ReportKey[] }[] = [
-  { name: 'Cuerpo', keys: ['weight', 'bodyFat'] },
+  { name: 'Cuerpo', keys: ['weight', 'bodyFat', 'muscleMass', 'fatMass', 'visceralFat'] },
   { name: 'Actividad', keys: ['steps', 'totalKcal', 'sleepMin'] },
   { name: 'Condición física', keys: ['vo2max', 'restingHr', 'hrvSdnn'] },
   { name: 'Entrenos por semana', keys: ['strengthSessions', 'sets'] },

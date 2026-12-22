@@ -16,10 +16,54 @@ interface Options {
   usualRange?: Body['weight']['usualRange'];
   bodyFat?: Weeks;
   change?: Body['bodyFat']['change'];
+  fatMass?: Weeks;
+  muscleMass?: Weeks;
+  scaleLatest?: Body['scaleLatest'];
   /** The first day with data of the screen, whatever the period: null without any. */
   firstDay?: string | null;
   stages?: Body['stages'];
 }
+
+type CompositionMetric = Body['composition']['fatMass'];
+
+/** A metric of the composition, its average and change as given. */
+function compositionMetric(values: Weeks, average: number | null, change: CompositionMetric['change']): CompositionMetric {
+  const series = makeSeries(values);
+  return { latest: latestOf(series), average, change, series, context: null, comparison: null };
+}
+
+type ScaleMetric = NonNullable<Body['scaleLatest']>['metrics'][number];
+
+const scaleMetric = (key: ScaleMetric['key'], value: number, change: number): ScaleMetric => ({
+  key, value, change, day: '2026-01-17', previousDay: '2025-12-18',
+});
+
+/** A made-up latest analysis of the scale, with the 7 metrics in the order of the API. */
+export const scaleLatest: NonNullable<Body['scaleLatest']> = {
+  uploadedAt: '2026-01-18T16:00:00.000Z',
+  lastMeasuredAt: '2026-01-17T13:15:00.000Z',
+  behind: false,
+  muscleMassSince: '2025-06-02',
+  metrics: [
+    scaleMetric('visceral_fat', 8, -1),
+    scaleMetric('body_water_pct', 55.4, 0.3),
+    scaleMetric('muscle_mass_kg', 38.9, 0.2),
+    scaleMetric('bone_mass_kg', 3.1, 0),
+    scaleMetric('protein_pct', 17.8, 0.1),
+    scaleMetric('bmr_kcal', 1710, 5),
+    scaleMetric('metabolic_age', 33, -1),
+  ],
+};
+
+/** A made-up composition of the same 13 weeks. */
+export const composition: Body['composition'] = {
+  fatMass: compositionMetric(
+    [17.2, 17.1, 17, 16.8, 16.7, 16.7, 16.6, 16.5, 16.4, 16.3, 16.3, 16.2, 16.1], 16.6, { delta: -1.1, weeks: 12 },
+  ),
+  muscleMass: compositionMetric(
+    [38.2, 38.2, 38.3, 38.3, 38.4, 38.5, 38.5, 38.6, 38.6, 38.7, 38.8, 38.8, 38.9], 38.5, { delta: 0.7, weeks: 12 },
+  ),
+};
 
 /** A made-up answer of GET /body: the 13 weeks from Monday 2025-10-20 to 2026-01-18. */
 export function makeBody({
@@ -29,6 +73,9 @@ export function makeBody({
   usualRange = { low: 80.6, high: 81.3 },
   bodyFat = [21, 20.9, 20.9, 20.7, 20.6, 20.6, 20.5, 20.4, 20.4, 20.3, 20.2, 20.2, 20.1],
   change = { delta: -0.9, weeks: 12 },
+  fatMass,
+  muscleMass,
+  scaleLatest: latestAnalysis = scaleLatest,
   firstDay = '2025-06-02',
   stages = [],
 }: Options = {}): Body {
@@ -40,13 +87,21 @@ export function makeBody({
     comparison: null,
     weight: { latest: latestOf(weightSeries), average: 80.9, limitKg, usualRange, series: weightSeries, context: null, comparison: null },
     bodyFat: { latest: latestOf(bodyFatSeries), average: 20.5, change, series: bodyFatSeries, context: null, comparison: null },
+    composition: {
+      fatMass: fatMass ? compositionMetric(fatMass, null, null) : composition.fatMass,
+      muscleMass: muscleMass ? compositionMetric(muscleMass, null, null) : composition.muscleMass,
+    },
+    scaleLatest: latestAnalysis,
     stages,
   };
 }
 
 export const noWeeks: Weeks = Array<null>(13).fill(null);
 /** What GET /body answers to a user who has not sent anything yet. */
-export const emptyBody = makeBody({ weight: noWeeks, limitKg: null, usualRange: null, bodyFat: noWeeks, change: null, firstDay: null });
+export const emptyBody = makeBody({
+  weight: noWeeks, limitKg: null, usualRange: null, bodyFat: noWeeks, change: null, firstDay: null,
+  fatMass: noWeeks, muscleMass: noWeeks, scaleLatest: null,
+});
 
 /** The same answer with "Comparar": weight and body fat compared with the period before, as the API does. */
 export function withComparison(
@@ -78,7 +133,8 @@ export function makeSevenDays({
   weightBefore = [80.6, 80.5, 80.4, 80.2],
   bodyFatBefore = [20.5, 20.4, 20.3, 20.2],
 }: { weight?: Weeks; bodyFat?: Weeks; weightBefore?: Weeks; bodyFatBefore?: Weeks } = {}): Body {
-  const body = makeBody({ weight, bodyFat, usualRange: null, change: null });
+  // One week of each mass, so no change: as the API answers.
+  const body = makeBody({ weight, bodyFat, usualRange: null, change: null, fatMass: [17.2], muscleMass: [38.2] });
   const before = (values: Weeks) => makeSeries(values, [], '2025-09-22');
   return {
     ...body,

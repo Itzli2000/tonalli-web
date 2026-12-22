@@ -17,6 +17,7 @@ describe('StaleSourceAlert', () => {
     ['2026-01-14T19:05:00Z', 'ayer a las 13:05'],
     ['2026-01-14T07:05:00Z', 'ayer a la 1:05'],
     ['2026-01-12T10:10:00Z', 'el 12 de enero a las 4:10'],
+    ['2025-12-20T10:10:00Z', 'el 20 de diciembre de 2025 a las 4:10'],
   ])('says since when Health sends nothing: %s', (lastDataAt, since) => {
     const link = show({ source: 'health', lastDataAt });
     expect(link).toHaveTextContent(`Salud no manda datos desde ${since}`);
