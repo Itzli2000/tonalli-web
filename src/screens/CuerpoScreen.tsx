@@ -5,6 +5,7 @@ import { useFirstTime } from '@/charts/first-time';
 import { WeeklyLine } from '@/charts/WeeklyLine';
 import { CardFigure } from '@/components/CardFigure';
 import { ComparisonFigures } from '@/components/ComparisonFigures';
+import { CompositionCard } from '@/components/CompositionCard';
 import { PeriodBar } from '@/components/PeriodBar';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { Button } from '@/components/ui/button';
@@ -33,7 +34,7 @@ export function CuerpoScreen() {
     <>
       <div className="flex flex-col gap-1.5 px-2 lg:mb-2">
         <ScreenTitle>Cuerpo</ScreenTitle>
-        <p className="text-[13px] leading-normal text-muted-foreground">Tu peso y tu grasa, semana a semana</p>
+        <p className="text-[13px] leading-normal text-muted-foreground">Tu peso, tu grasa y tu músculo, semana a semana</p>
       </div>
       {!noData && (
         <PeriodBar
@@ -77,7 +78,7 @@ function NoData() {
   );
 }
 
-function Report({ body: { weight, bodyFat, comparison, asOf, stages } }: { body: Body }) {
+function Report({ body: { weight, bodyFat, composition, scaleLatest, comparison, asOf, stages } }: { body: Body }) {
   const keep = useKeepPeriod();
   const animate = useFirstTime('cuerpo');
   // In one column only the first chart is on the screen on arrival; the other is already drawn.
@@ -87,6 +88,7 @@ function Report({ body: { weight, bodyFat, comparison, asOf, stages } }: { body:
   // In 7 d one note explains the grey weeks: in the first card that draws them.
   const greyNote = <p>{GREY_WEEKS}</p>;
   const notedInWeight = isDrawn(weight) && weight.context !== null;
+  const notedInFat = !notedInWeight && isDrawn(bodyFat) && bodyFat.context !== null;
   return (
     <div className={cardsClass}>
       <WeeklyCard
@@ -131,8 +133,18 @@ function Report({ body: { weight, bodyFat, comparison, asOf, stages } }: { body:
       >
         {/* With "Comparar" the figures already say how it changed. */}
         {!comparison && bodyFat.change && <p>{changeText(bodyFat.change)}</p>}
-        {!notedInWeight && isDrawn(bodyFat) && bodyFat.context !== null && greyNote}
+        {notedInFat && greyNote}
       </WeeklyCard>
+      <CompositionCard
+        composition={composition}
+        stages={stages}
+        comparisonKind={comparison?.kind ?? null}
+        asOf={asOf}
+        uploaded={scaleLatest !== null}
+        animate={animate && inOneRow}
+      >
+        {!notedInWeight && !notedInFat && composition.muscleMass.context !== null && greyNote}
+      </CompositionCard>
     </div>
   );
 }

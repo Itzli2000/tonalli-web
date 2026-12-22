@@ -41,6 +41,10 @@ interface WeeklyLineProps {
   unit: 'kg' | '%';
   /** What each day adds to its week. */
   readings: 'pesajes' | 'mediciones';
+  /** What a week without data says, when it is not "Sin " and the readings. */
+  missingText?: string;
+  /** Lower, for two charts in one card. */
+  short?: boolean;
   /** At least one week has a value. */
   series: Series;
   limit?: number | null;
@@ -60,7 +64,7 @@ interface WeeklyLineProps {
 
 /** One point per week with a scale at the left, which does not start at 0. */
 export function WeeklyLine({
-  name, unit, readings, series, limit = null, band = null, animate = false, context = null, stages = [], stageRow, onStagesNote,
+  name, unit, readings, series, limit = null, band = null, animate = false, context = null, stages = [], stageRow, onStagesNote, missingText, short = false,
 }: WeeklyLineProps) {
   const id = useId();
   const withStages = stages.length > 0;
@@ -94,7 +98,7 @@ export function WeeklyLine({
   // A narrow band grows up to this height, or the line would hide it.
   const bandRoom = band ? Math.max(0, (scale.top - scale.bottom) / 15 - (band.high - band.low)) / 2 : 0;
 
-  const missing = `Sin ${readings}`;
+  const missing = missingText ?? `Sin ${readings}`;
   const fewReadings = `menos de 3 ${readings}`;
   // The weeks before only break their grey line: they are not hatched.
   const gaps = gapsOf(values.slice(earlier.length)).map(({ from, to }) => ({ from: from + earlier.length, to: to + earlier.length }));
@@ -222,7 +226,7 @@ export function WeeklyLine({
   }
 
   return (
-    <div ref={ref} className={cn('relative', withStages ? 'h-63' : stageRow === 'side-by-side' ? 'h-55.5 xl:h-63' : 'h-55.5')}>
+    <div ref={ref} className={cn('relative', short ? (withStages ? 'h-52' : 'h-40') : withStages ? 'h-63' : stageRow === 'side-by-side' ? 'h-55.5 xl:h-63' : 'h-55.5')}>
       <ChartContainer
         config={config}
         initialDimension={{ width, height }}

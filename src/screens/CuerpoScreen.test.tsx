@@ -24,6 +24,7 @@ describe('CuerpoScreen', () => {
     const fetchMock = await show(makeBody());
     expect(fetchMock).toHaveBeenCalledWith('/body', expect.objectContaining({ credentials: 'include' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Cuerpo' })).toBeInTheDocument();
+    expect(screen.getByText('Tu peso, tu grasa y tu músculo, semana a semana')).toBeInTheDocument();
   });
 
   it('says the weight, its week and the average as the API sends them', async () => {
@@ -277,6 +278,54 @@ describe('CuerpoScreen', () => {
       expect(grey('Peso')).toHaveLength(0);
       expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
     });
+  });
+
+  it('has the composition after the body fat, with the stages under its muscle chart', async () => {
+    await show(makeBody({ stages: [{ id: 'a', name: 'Etapa A', kind: 'other', startsOn: '2025-09-01', endsOn: null }] }));
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Peso', 'Grasa', 'Composición']);
+    expect(card('Composición').querySelectorAll('[data-testid=stage]')).toHaveLength(1);
+  });
+
+  it('before any upload of the scale the composition only invites to upload', async () => {
+    await show(makeBody({ scaleLatest: null }));
+    expect(within(card('Composición')).queryByRole('img')).not.toBeInTheDocument();
+    expect(within(card('Composición')).getByRole('link', { name: 'Sube tu CSV de la báscula en Ajustes' })).toBeInTheDocument();
+  });
+
+  it('with "Comparar" the composition has its table', async () => {
+    const body = withComparison(makeBody());
+    body.composition = { ...body.composition, fatMass: { ...body.composition.fatMass, comparison: compared(17.6, 16.2) } };
+    await show(body, '/cuerpo?comparar=si');
+    expect(within(card('Composición')).getByRole('table', { name: 'Composición' })).toHaveTextContent('−1.4 kg');
+  });
+
+  it('in 7 d the composition draws the weeks before, and explains them only if no card above did', async () => {
+    const body = makeSevenDays();
+    const before = body.bodyFat.context;
+    body.composition = {
+      fatMass: { ...body.composition.fatMass, context: before },
+      muscleMass: { ...body.composition.muscleMass, context: before },
+    };
+    const note = 'Una semana es un solo punto. Las cuatro anteriores van en gris para dar contexto.';
+    await show(body, '/cuerpo?periodo=7d');
+    expect(card('Composición').querySelectorAll('[data-testid=before]')).toHaveLength(8);
+    expect(screen.getAllByText(note)).toHaveLength(1);
+    document.body.replaceChildren();
+    body.weight.context = null;
+    body.bodyFat.context = null;
+    await show(body, '/cuerpo?periodo=7d');
+    expect(within(card('Composición')).getByText(note)).toBeInTheDocument();
+  });
+
+  it('the composition moves with the second card, side by side only', async () => {
+    mockWideScreen(true);
+    await show(makeBody());
+    expect(card('Composición').querySelector('[class*="motion-safe:"]')).not.toBeNull();
+  });
+
+  it('in one column the composition is already drawn', async () => {
+    await show(makeBody());
+    expect(card('Composición').querySelector('[class*="motion-safe:"]')).toBeNull();
   });
 
   const moving = () => ['Peso', 'Grasa'].map((name) => card(name).querySelectorAll('[class*="motion-safe:"]').length > 0);
