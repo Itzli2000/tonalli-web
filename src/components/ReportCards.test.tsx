@@ -24,6 +24,12 @@ describe('ReportCards', () => {
     expect(cells('Peso')).toEqual(['82.3 kg', '80.9 kg', '−1.4 kg']);
   });
 
+  it('says "Antes" beside the figure, also in a browser without alternative text for CSS content', () => {
+    render(<ReportCards report={makeReport()} />);
+    // The word is drawn by CSS: jsdom does not draw it, so the test looks for the two rules.
+    expect(screen.getByText('82.3 kg')).toHaveClass("before:content-['Antes_']", "supports-[content:'a'/'b']:before:content-['Antes_'/'']");
+  });
+
   it('the badge is the same with a rise, a fall and no change', () => {
     render(<ReportCards report={makeReport({ metrics: { muscleMass: comparedMetric('muscleMass', 40, 40) } })} />);
     const [rise, fall, same] = ['+760', '−1.0', 'Igual'].map((text) => screen.getByText(text));

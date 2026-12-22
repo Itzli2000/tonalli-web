@@ -26,7 +26,10 @@ export function ReportCards({ report }: { report: Report }) {
   return <Cards title={(group) => group} row={(key) => metricRow(metrics.get(key)!, report)} />;
 }
 
-/** The same cards with bars in place of the texts, so nothing moves when the report arrives. */
+/**
+ * The same cards with bars in place of the texts, so little moves when the report arrives: a row
+ * without data, or a text that wraps, can still change the height of its card.
+ */
 export function ReportCardsLoading() {
   return (
     <div aria-hidden="true" className="flex flex-col gap-4">
@@ -49,8 +52,9 @@ function metricRow(metric: Metric, report: Report): RowContent {
     name: <>{name}<OtherWeeks metric={metric} report={report} /></>,
     figures: ok
       ? {
-          // The word is for the eye: a screen reader already has the header of the column.
-          before: <span className="before:content-['Antes_'/'']">{withUnit(format(before), unit)}</span>,
+          // The word is for the eye: a screen reader already has the header of the column. A browser that
+          // can't give CSS content an alternative text keeps the word, and reads it too.
+          before: <span className="before:content-['Antes_'] supports-[content:'a'/'b']:before:content-['Antes_'/'']">{withUnit(format(before), unit)}</span>,
           now: <>{format(now)}{unit && <span className="text-sm font-normal text-muted-foreground"> {unit}</span>}</>,
           change: formatChange(change, format, changeUnit),
         }
