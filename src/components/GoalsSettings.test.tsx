@@ -4,7 +4,7 @@ import { mockFetch } from '../test/mock-fetch';
 import { GoalsSettings } from './GoalsSettings';
 
 // Made-up values.
-const saved = { sleepGoalMin: 450, stepsGoal: 10000, weightLimitKg: null, theme: 'system' };
+const saved = { sleepGoalMin: 450, stepsGoal: 10000, weightLimitKg: null, alertWeeks: 3, theme: 'system' };
 
 const field = (name: string) => screen.findByLabelText(name);
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
@@ -27,6 +27,38 @@ describe('GoalsSettings', () => {
     expect(await field('Sueño')).toHaveValue('7.5');
     expect(await field('Pasos')).toHaveValue('10,000');
     expect(await field('Límite de peso')).toHaveValue('80.5');
+    expect(await field('Semanas para la alerta')).toHaveValue('3');
+  });
+
+  it('puts the weeks under the weight limit, with what they mean', async () => {
+    mockFetch({ status: 200, body: saved });
+    render(<GoalsSettings />);
+    const weeks = await field('Semanas para la alerta');
+    expect(screen.getAllByRole('textbox').indexOf(weeks)).toBe(3);
+    expect(weeks).toHaveAttribute('inputmode', 'numeric');
+    expect(weeks).toHaveAccessibleDescription(
+      'semanas De 2 a 8. Inicio te avisa cuando tu promedio semanal pasa tu límite esas semanas seguidas.',
+    );
+  });
+
+  it.each(['1', '9', '2.5', '2,5'])('does not send %s weeks: out of range', async (text) => {
+    const fetchMock = mockFetch({ status: 200, body: saved });
+    render(<GoalsSettings />);
+    await replace('Semanas para la alerta', text);
+    await save();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Hay un valor fuera de rango. Revísalo e intenta de nuevo.');
+    expect(await field('Semanas para la alerta')).toHaveAttribute('aria-invalid', 'true');
+    expect(sent(fetchMock)).toBeUndefined();
+  });
+
+  it.each([2, 8])('saves %i weeks with the other goals that changed', async (weeks) => {
+    const fetchMock = mockFetch({ status: 200, body: saved }, { status: 200, body: { ...saved, alertWeeks: weeks } });
+    render(<GoalsSettings />);
+    await replace('Pasos', '8500');
+    await replace('Semanas para la alerta', String(weeks));
+    await save();
+    await screen.findByRole('status');
+    expect(sent(fetchMock)?.body).toEqual({ stepsGoal: 8500, alertWeeks: weeks });
   });
 
   it('saves only what changed and says so', async () => {
@@ -67,6 +99,7 @@ describe('GoalsSettings', () => {
     ['Límite de peso', 'ochenta'],
     ['Sueño', ''],
     ['Pasos', '10mil'],
+    ['Semanas para la alerta', ''],
   ])('does not send %s written as "%s"', async (name, text) => {
     const fetchMock = mockFetch({ status: 200, body: { ...saved, weightLimitKg: 80.5 } });
     render(<GoalsSettings />);
@@ -95,6 +128,6 @@ describe('GoalsSettings', () => {
   it('has 44 px fields', async () => {
     mockFetch({ status: 200, body: saved });
     render(<GoalsSettings />);
-    for (const name of ['Sueño', 'Pasos', 'Límite de peso']) expect(await field(name)).toHaveClass('h-11');
+    for (const name of ['Sueño', 'Pasos', 'Límite de peso', 'Semanas para la alerta']) expect(await field(name)).toHaveClass('h-11');
   });
 });
