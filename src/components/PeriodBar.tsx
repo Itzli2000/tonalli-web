@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { Link, useLocation } from 'react-router';
+import { cn } from 'cn';
 import { DatesDialog } from '@/components/DatesDialog';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -8,6 +9,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { ComparedDates } from '@/change';
 import { formatShortPastRange } from '@/dates';
 import { reportLink, type Period, type PeriodOption, type ReportOrigin } from '@/period';
+import { WAITING_CLASS } from './waiting-class';
 
 interface Option {
   value: Exclude<PeriodOption, 'fechas'>;
@@ -38,9 +40,11 @@ interface PeriodBarProps {
   comparable?: boolean;
   /** The screen that opens the report from here. Without it there is no "Ver informe": Ejercicio and Informe. */
   report?: ReportOrigin;
-  /** What "Comparar" compares, said only with the switch on. `asOf` is the last complete day. */
+  /** What the figures on the screen compare, if they do: while a new choice loads, still the old dates. `asOf` is the last complete day. */
   dates?: ComparedDates | null;
-  /** The days the screen shows, so "Elegir fechas" starts with them in Todo. */
+  /** Whether those figures wait for the ones of the period chosen: their dates dim with them. */
+  waiting?: boolean;
+  /** The days of the period, once its answer is here, so "Elegir fechas" starts with them in Todo. */
   days?: { from: string; to: string } | null;
 }
 
@@ -48,7 +52,7 @@ interface PeriodBarProps {
  * The period of a screen, "Comparar" and "Ver informe". The switch goes under the options on a phone and
  * next to them from lg; "Ver informe" always has the next line.
  */
-export function PeriodBar({ period, onChange, comparable = true, report, dates, days }: PeriodBarProps) {
+export function PeriodBar({ period, onChange, comparable = true, report, dates, waiting = false, days }: PeriodBarProps) {
   const switchId = useId();
   const compares = OPTIONS.find(({ value }) => value === period.option)?.compares ?? WEEKS_BEFORE;
   const choose = (
@@ -85,7 +89,7 @@ export function PeriodBar({ period, onChange, comparable = true, report, dates, 
   return (
     <div className="flex flex-col px-2">
       {choose}
-      {report && <ReportLine from={report} dates={period.compare ? dates : null} />}
+      {report && <ReportLine from={report} dates={dates} waiting={waiting} />}
     </div>
   );
 }
@@ -94,13 +98,13 @@ export function PeriodBar({ period, onChange, comparable = true, report, dates, 
  * "Ver informe", always in its own line, so turning "Comparar" on does not move the cards.
  * On a phone it goes at the right edge; from lg after the dates, or at the left edge without them.
  */
-function ReportLine({ from, dates }: { from: ReportOrigin; dates?: ComparedDates | null }) {
+function ReportLine({ from, dates, waiting }: { from: ReportOrigin; dates?: ComparedDates | null; waiting: boolean }) {
   const { search } = useLocation();
   return (
     <div className="flex min-h-11 w-full items-center gap-4">
       {dates && (
         // On a phone each side has its line, and "contra" starts the second one; from lg they are one line.
-        <p className="text-[13px] leading-normal text-muted-foreground">
+        <p className={cn('text-[13px] leading-normal text-muted-foreground', waiting && WAITING_CLASS)}>
           <span className="block lg:inline">{formatShortPastRange(dates.before, dates.asOf)}</span>{' '}
           <span className="block lg:inline">contra {formatShortPastRange(dates.now, dates.asOf)}</span>
         </p>

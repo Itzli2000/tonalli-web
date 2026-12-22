@@ -96,7 +96,7 @@ describe('PeriodBar', () => {
   });
 });
 
-type Extra = Pick<ComponentProps<typeof PeriodBar>, 'report' | 'dates'>;
+type Extra = Pick<ComponentProps<typeof PeriodBar>, 'report' | 'dates' | 'waiting'>;
 
 /** A screen that opens the report: the bar in an address with its period. */
 function Screen({ first, ...extra }: { first: Period } & Extra) {
@@ -125,13 +125,23 @@ describe('PeriodBar, "Ver informe"', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('says the dates only with "Comparar" on: those of before "contra" those of now', async () => {
-    showIn('/cuerpo', { option: '90d', compare: false }, { report: 'cuerpo', dates: DATES });
-    expect(screen.queryByText(/contra/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('switch'));
+  it('says the dates of the figures on the screen: those of before "contra" those of now', () => {
+    showIn('/cuerpo', { option: '90d', compare: true }, { report: 'cuerpo', dates: DATES });
     const line = reportButton().parentElement!;
     expect(line.children).toHaveLength(2);
     expect(line.firstElementChild).toHaveTextContent(/^3 mar al 4 may contra 5 may al 6 jul$/);
+  });
+
+  it('turning "Comparar" off keeps the dates while the compared figures are still there', async () => {
+    showIn('/cuerpo', { option: '90d', compare: true }, { report: 'cuerpo', dates: DATES });
+    await userEvent.click(screen.getByRole('switch'));
+    expect(screen.getByText(/contra/)).toBeInTheDocument();
+  });
+
+  it('while a new choice loads the dates dim with the figures, and nothing else does', () => {
+    showIn('/cuerpo', { option: '90d', compare: true }, { report: 'cuerpo', dates: DATES, waiting: true });
+    expect(reportButton().parentElement!.firstElementChild).toHaveClass('opacity-60', 'delay-300');
+    expect(document.querySelectorAll('.opacity-60')).toHaveLength(1);
   });
 
   it('with "Comparar" on and no dates has only the button', () => {
