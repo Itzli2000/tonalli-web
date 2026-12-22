@@ -23,6 +23,9 @@ export function makeSeries(values: (number | null)[], lowConfidence: number[] = 
   };
 }
 
+/** A made-up alert: three weeks above the limit of `makeHome`. */
+export const weightAlert: NonNullable<Home['weightAlert']> = { weeksAbove: 3, limitKg: 82, since: '2025-12-22' };
+
 /** A made-up answer of GET /home: Thursday 2026-01-15 seen from the 16th. */
 export function makeHome(changes: Partial<Omit<Home, 'indicators'>> & { indicators?: Partial<Home['indicators']> } = {}): Home {
   const { indicators, ...rest } = changes;

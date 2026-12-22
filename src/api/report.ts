@@ -2,7 +2,7 @@ import type { components } from './contract';
 import { apiQuery, type Period } from '@/period';
 import { apiUrl, errorFrom, withSession } from './http';
 
-/** The 10 metrics, before and now: of a period against the one before, or of two stages. */
+/** The metrics of the report, before and now: of a period against the one before, or of two stages. */
 export type Report = components['schemas']['ReportDto'];
 
 /** A period, or a stage against another one or against its own first week. */
