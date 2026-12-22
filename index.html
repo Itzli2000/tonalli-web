@@ -2,6 +2,8 @@
 <html lang="es-MX">
   <head>
     <meta charset="UTF-8" />
+    <!-- The --background of each theme. The script below and src/theme/theme.ts choose one. -->
+    <meta name="theme-color" content="#e5efff" data-light="#e5efff" data-dark="#181b22" />
     <script>
       // The theme of the first frame, before any style: the same rule as src/theme/theme.ts.
       (() => {
@@ -13,11 +15,15 @@
         }
         const dark = copy === 'dark' || (copy !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.classList.toggle('dark', dark);
+        const color = document.querySelector('meta[name=theme-color]');
+        color.content = dark ? color.dataset.dark : color.dataset.light;
       })();
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Tonalli</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
   </head>
   <body>
     <div id="root"></div>

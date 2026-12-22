@@ -37,7 +37,7 @@ export function Navigation() {
   return (
     <>
       {/* Next to the date of AppShell's header, with its padding: the circle ends 24 px from the edge. */}
-      <div className="absolute top-11 right-5">
+      <div className="absolute top-[max(44px,env(safe-area-inset-top))] right-5">
         <ProfileMenu />
       </div>
       <BottomBar />

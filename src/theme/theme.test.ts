@@ -8,6 +8,8 @@ const UNSAVED = 'tonalli-theme-unsaved';
 const settings = (theme: Theme) => ({ sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme, alertWeeks: 3 });
 const saved = (theme: Theme) => ({ status: 200, body: settings(theme) });
 const isDark = () => document.documentElement.classList.contains('dark');
+const page = new DOMParser().parseFromString(indexHtml, 'text/html');
+const themeColor = () => document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!;
 
 /** The device's preference. `change` answers as a real one does: only to who is still listening. */
 function mockSystem(dark: boolean) {
@@ -57,12 +59,14 @@ function blockStorage() {
 beforeEach(() => {
   localStorage.clear();
   mockSystem(false);
+  document.head.append(page.querySelector('meta[name=theme-color]')!.cloneNode());
 });
 afterEach(() => {
   stop();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.documentElement.className = '';
+  themeColor().remove();
 });
 
 describe('startTheme', () => {
@@ -99,6 +103,22 @@ describe('startTheme', () => {
     open('sepia');
     expect(currentTheme()).toBe('system');
     expect(isDark()).toBe(true);
+  });
+});
+
+describe('the color of the browser bar', () => {
+  it('follows the theme of the app, not the one of the system', async () => {
+    const { light, dark } = themeColor().dataset;
+    const system = mockSystem(true);
+    mockFetch(saved('light'), saved('system'));
+    open();
+    expect(themeColor().content).toBe(dark);
+    await chooseTheme('light');
+    expect(themeColor().content).toBe(light);
+    await chooseTheme('system');
+    expect(themeColor().content).toBe(dark);
+    system.change(false);
+    expect(themeColor().content).toBe(light);
   });
 });
 
@@ -263,7 +283,7 @@ describe('without localStorage', () => {
 });
 
 describe('the script of index.html', () => {
-  const head = new DOMParser().parseFromString(indexHtml, 'text/html').head;
+  const { head } = page;
   const script = head.querySelector('script:not([src])');
 
   /** The class that the script leaves, before the app starts. */
@@ -290,6 +310,18 @@ describe('the script of index.html', () => {
     open();
     expect(painted).toBe(expected);
     expect(isDark()).toBe(expected);
+  });
+
+  it.each(cases)('with the copy $copy and a dark system $dark, leaves the color of that theme', ({ copy, dark, expected }) => {
+    mockSystem(dark);
+    if (copy !== undefined) localStorage.setItem(COPY, copy);
+    firstFrame();
+    expect(themeColor().content).toBe(themeColor().dataset[expected ? 'dark' : 'light']);
+  });
+
+  it('comes after the color that it changes', () => {
+    const meta = head.querySelector('meta[name=theme-color]')!;
+    expect(meta.compareDocumentPosition(script!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it.each([true, false])('without localStorage follows a dark system %s', (dark) => {

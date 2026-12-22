@@ -41,7 +41,8 @@ export function AppShell() {
         'lg:has-[nav]:max-w-7xl lg:has-[nav]:pr-10 lg:has-[nav]:pb-10 lg:has-[nav]:pl-68',
       )}
     >
-      <header className="flex items-center justify-between gap-4 px-2 pt-11 pb-5 lg:group-has-[nav]/shell:pt-10">
+      {/* The top padding, also in Navigation, never leaves the header under the status bar of an iPhone. */}
+      <header className="flex items-center justify-between gap-4 px-2 pt-[max(44px,env(safe-area-inset-top))] pb-5 lg:group-has-[nav]/shell:pt-10">
         <Link
           to={keep('/')}
           viewTransition
