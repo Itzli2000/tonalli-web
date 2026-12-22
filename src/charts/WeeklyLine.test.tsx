@@ -1,7 +1,17 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { makeSeries } from '@/test/home';
+import { CHARACTER } from './weekly-line-geometry';
 import { WeeklyLine } from './WeeklyLine';
+
+/** The width of the chart, which jsdom does not measure: null is the one of a 390 px phone. */
+const size = vi.hoisted(() => ({ width: null as number | null }));
+vi.mock('./use-size', () => ({
+  useSize: (initial: { width: number; height: number }) => ({ ref: { current: null }, ...initial, width: size.width ?? initial.width }),
+}));
+afterEach(() => {
+  size.width = null;
+});
 
 const falling = [81.7, 81.6, 81.5, 81.2, 81.3, 81, 80.9, 81, 80.6, 80.5, 80.6, 80.2, 80.1];
 const rising = falling.map((value, week) => (week > 10 ? value + 2.4 : value));
@@ -20,6 +30,20 @@ function draw(
   };
 }
 
+/** Where a text of the chart is, with its real anchor and the width that the chart counts for its letters. */
+function boxOf(text: Element) {
+  const width = text.textContent!.length * CHARACTER;
+  const x = Number(text.getAttribute('x'));
+  const left = { start: x, middle: x - width / 2, end: x - width }[text.getAttribute('text-anchor') ?? 'start']!;
+  return { left, right: left + width };
+}
+
+/** The sides of a hatched area. */
+function hatchOf(area: Element) {
+  const left = Number(area.getAttribute('x'));
+  return { left, right: left + Number(area.getAttribute('width')) };
+}
+
 describe('WeeklyLine', () => {
   it('draws the weeks with their scale and names one of every four', () => {
     const { description, pieces, hatched } = draw(falling);
@@ -31,28 +55,67 @@ describe('WeeklyLine', () => {
 
   it.each([
     ['4 weeks, every one', 4, ['20 oct', '27 oct', '3 nov', '10 nov']],
-    ['5 weeks, one of every two: only 7 d names five', 5, ['20 oct', '3 nov', '17 nov']],
+    ['5 weeks, every one', 5, ['20 oct', '27 oct', '3 nov', '10 nov', '17 nov']],
+    ['6 weeks, without room for every one', 6, ['20 oct', '3 nov', '24 nov']],
     ['a year, four spread to its last week', 50, ['20 oct', '16 feb', '15 jun', '28 sep']],
     ['more than a year, with the year but the last', 62, ['oct 2025', 'mar 2026', 'ago 2026', '21 dic']],
     ['a short last stretch, without two dates together', 11, ['20 oct', '17 nov', '29 dic']],
-  ])('names at most four dates: %s', (_, count, dates) => {
+  ])('names at most four dates, or every week: %s', (_, count, dates) => {
     const { container } = draw(Array.from({ length: count }, (_, week) => 81 - week / 100));
     const texts = [...container.querySelectorAll('text')].map((text) => text.textContent).filter((text) => /[a-z]/.test(text ?? ''));
     expect(texts).toEqual(dates);
   });
 
+  it('two dates never touch, with the texts and the anchors that are drawn', () => {
+    for (const width of [270, 300, 326, 370]) {
+      for (const count of [5, 6, 9, 13, 27, 53, 54, 72, 140, 265]) {
+        size.width = width;
+        const { container } = draw(Array.from({ length: count }, (_, week) => 81 - week / 1000));
+        const dates = [...container.querySelectorAll('text')].filter((text) => /[a-z]/.test(text.textContent!)).map(boxOf);
+        expect(dates.length).toBeGreaterThanOrEqual(2);
+        expect(dates.at(-1)!.right).toBeLessThanOrEqual(width);
+        dates.slice(1).forEach(({ left }, i) => expect(left - dates[i].right, `${count} weeks in ${width} px`).toBeGreaterThanOrEqual(4));
+        cleanup();
+      }
+    }
+  });
+
   it('breaks the line at the weeks without data, hatches them and says their dates', () => {
-    const { description, pieces, hatched } = draw(withoutWeeks(5, 6));
+    const { description, pieces, hatched } = draw(withoutWeeks(5, 6, 7, 8));
     expect(pieces).toBe(2);
     expect(hatched).toBe(1);
     expect(screen.getByText('Sin pesajes')).toBeInTheDocument();
-    expect(description).toMatch(/Sin pesajes: 24 de noviembre al 7 de diciembre\.$/);
+    expect(description).toMatch(/Sin pesajes: 24 de noviembre al 21 de diciembre\.$/);
   });
 
-  it('names two gaps next to each other once, so the names do not touch', () => {
+  // The name takes 74.8 px. Three weeks take 75 px in a chart of 340, and 74 in one of 336.
+  it.each([[340, 1], [336, 0]])('the name of a gap is written only if it fits in its hatch: in %d px, %d', (width, names) => {
+    size.width = width;
+    const { container, description, hatched } = draw(withoutWeeks(5, 6, 7));
+    expect(hatched).toBe(1);
+    expect(screen.queryAllByText('Sin pesajes')).toHaveLength(names);
+    expect(description).toMatch(/Sin pesajes: 24 de noviembre al 14 de diciembre\.$/);
+    act(() => screen.getByRole('img').focus());
+    for (let week = 0; week < 5; week++) fireEvent.keyDown(screen.getByRole('img'), { key: 'ArrowRight' });
+    expect(container.querySelector('.recharts-tooltip-wrapper')).toHaveTextContent('24 al 30 de noviembreSin pesajes');
+  });
+
+  it.each([
+    ['at the start', [0, 1, 2]],
+    ['in the middle', [5, 6, 7]],
+    ['at the end', [10, 11, 12]],
+  ])('the name of a gap %s is inside its hatch', (_, gap) => {
+    size.width = 390;
+    const { container } = draw(withoutWeeks(...gap));
+    const name = boxOf(screen.getByText('Sin pesajes'));
+    const hatch = hatchOf(container.querySelector('.recharts-reference-area path')!);
+    expect(name.left).toBeGreaterThanOrEqual(hatch.left);
+    expect(name.right).toBeLessThanOrEqual(hatch.right);
+  });
+
+  it('a week between two gaps has its dot', () => {
     const { hatched } = draw(withoutWeeks(5, 7));
     expect(hatched).toBe(2);
-    expect(screen.getAllByText('Sin pesajes')).toHaveLength(1);
     expect(screen.getByTestId('alone')).toBeInTheDocument();
   });
 
@@ -71,6 +134,18 @@ describe('WeeklyLine', () => {
     expect(hatched).toBe(1);
     expect(description).toMatch(/Límite: 82.25 kg\. Donde sueles estar: de 80.6 kg a 81.3 kg\.$/);
     expect(screen.queryByText(/arriba del límite/)).not.toBeInTheDocument();
+  });
+
+  it('"Donde sueles estar" is not written when the line crosses every place', () => {
+    const { container, description } = draw(Array.from({ length: 13 }, (_, week) => (week % 2 ? 78 : 83)), { band: { low: 80, high: 81 } });
+    expect(screen.queryByText('Donde sueles estar')).not.toBeInTheDocument();
+    expect(container.querySelectorAll('.recharts-reference-area')).toHaveLength(1);
+    expect(description).toMatch(/Donde sueles estar: de 80.0 kg a 81.0 kg\.$/);
+  });
+
+  it('the limit is always written, also when the line crosses every place', () => {
+    draw(Array.from({ length: 13 }, (_, week) => (week % 2 ? 78 : 83)), { limit: 80.5 });
+    expect(screen.getByText('Límite 80.5 kg')).toBeInTheDocument();
   });
 
   it('without them says nothing about them', () => {

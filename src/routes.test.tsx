@@ -53,7 +53,7 @@ describe('routes', () => {
   it('opens the report without marking any section', async () => {
     openAt('/informe?de=actividad');
     await heading('Informe');
-    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: /^Cuerpo:/ })).toBeInTheDocument();
     expect(screen.getAllByRole('link').filter((link) => link.matches('[data-active=true], [aria-current=page]'))).toEqual([]);
   });
 
@@ -171,10 +171,13 @@ describe('routes', () => {
     openAt('/ajustes', { signedIn: false });
     expect(await heading('Inicia sesión')).toBeInTheDocument();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Tu perfil/ })).not.toBeInTheDocument();
   });
 
-  it('signs out from Ajustes', async () => {
+  it.each([['a phone', false], ['a desktop', true]])('signs out from the profile menu on %s', async (_, wide) => {
+    mockWideScreen(wide);
     openAt('/ajustes');
+    await userEvent.click(await screen.findByRole('button', { name: `Tu perfil, ${ME.email}` }));
     await userEvent.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
     expect(await heading('Inicia sesión')).toBeInTheDocument();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();

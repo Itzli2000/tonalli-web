@@ -1,18 +1,20 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Activity } from '@/api/activity';
 import { compared, days, emptyActivity, emptyPeriod, makeActivity, noMonths, notCompared, withComparisons, without } from '../test/activity';
 import { mockFetch } from '../test/mock-fetch';
+import { answerByHand, busyArea } from '../test/period';
 import { paragraph } from '../test/text';
 import { mockWideScreen } from '../test/wide-screen';
 import { ActividadScreen } from './ActividadScreen';
 
 const open = (address = '/actividad') => render(<MemoryRouter initialEntries={[address]}><ActividadScreen /></MemoryRouter>);
 async function show(activity: Activity, address?: string) {
-  mockFetch({ status: 200, body: activity });
+  const fetchMock = mockFetch({ status: 200, body: activity });
   open(address);
   await screen.findByRole('heading', { level: 2, name: 'Pasos' });
+  return fetchMock;
 }
 const card = (name: string) => screen.getByRole('heading', { level: 2, name }).closest<HTMLElement>('[data-slot=card]')!;
 const steps = days(9000, 2500);
@@ -48,22 +50,50 @@ describe('ActividadScreen', () => {
     expect(screen.getByText(text)).toBeInTheDocument();
   });
 
-  it('changing the period shows the skeleton under the selector, and the last answer wins', async () => {
-    const answers = new Map<string, (activity: Activity) => void>();
-    const fetchMock = mockFetch({ status: 200, body: makeActivity() });
-    open();
-    await screen.findByRole('heading', { level: 2, name: 'Pasos' });
-    fetchMock.mockImplementation(
-      (url?: unknown) =>
-        new Promise((resolve) => answers.set(String(url), (body) => resolve(new Response(JSON.stringify(body), { status: 200 })))),
-    );
-    await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Cargando tu actividad…');
+  it('the old figures stay, in an area with aria-busy, until the new ones arrive, and the last choice wins', async () => {
+    const answer = answerByHand(await show(makeActivity({ key: '30d', asOf: '2026-12-20' })));
+    const old = 'Una barra por día, del 21 nov al 20 dic.';
+    await userEvent.click(screen.getByRole('radio', { name: 'Año' }));
     await userEvent.click(screen.getByRole('radio', { name: '7 días' }));
-    await act(async () => answers.get('/activity?period=7d')!(makeActivity({ key: '7d', asOf: '2026-12-20' })));
-    await act(async () => answers.get('/activity?period=30d')!(makeActivity({ key: '30d', asOf: '2026-12-20' })));
-    expect(screen.getByText('Una barra por día, del 14 al 20 dic.')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: '7 días' })).toBeChecked();
+    expect(busyArea()).toContainElement(card('Pasos'));
+    // The line about the bars is of the bars on the screen.
+    expect(screen.getByText(old).parentElement).toHaveClass('opacity-60', 'delay-300');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    await answer('/activity?period=7d', makeActivity({ key: '7d', asOf: '2026-12-20' }));
+    await answer('/activity?period=ytd', makeActivity({ key: 'ytd', asOf: '2026-12-20' }));
+    expect(busyArea()).toBeNull();
+    expect(screen.getByText('Una barra por día, del 14 al 20 dic.').parentElement).not.toHaveClass('opacity-60');
+    expect(screen.queryByText(old)).not.toBeInTheDocument();
+  });
+
+  it('the selector keeps the focus when the new figures arrive', async () => {
+    const answer = answerByHand(await show(makeActivity()));
+    await userEvent.click(screen.getByRole('radio', { name: '7 días' }));
+    await answer('/activity?period=7d', makeActivity({ key: '7d' }));
+    expect(screen.getByRole('radio', { name: '7 días' })).toHaveFocus();
+  });
+
+  it('the compared dates change with the figures', async () => {
+    const withDates = (from: string, to: string) => ({
+      ...withComparisons(makeActivity()),
+      comparison: { kind: 'average' as const, beforeRange: { from: '2026-01-05', to: '2026-01-11' }, nowRange: { from, to } },
+    });
+    const answer = answerByHand(await show(withDates('2026-01-12', '2026-01-18'), '/actividad?comparar=si'));
+    await userEvent.click(screen.getByRole('radio', { name: '7 días' }));
+    expect(screen.getByText(paragraph('5 al 11 ene contra 12 al 18 ene'))).toHaveClass('opacity-60');
+    await answer('/activity?period=7d&compare=previous', withDates('2026-01-13', '2026-01-19'));
+    expect(screen.getByText(paragraph('5 al 11 ene contra 13 al 19 ene'))).toBeInTheDocument();
+  });
+
+  it('an error replaces the content and "Reintentar" shows the skeleton', async () => {
+    const answer = answerByHand(await show(makeActivity()));
+    await userEvent.click(screen.getByRole('radio', { name: '7 días' }));
+    await answer('/activity?period=7d', { error: 'INTERNAL' }, 500);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando tu actividad…');
   });
 
   it('in 7 d keeps the fitness by month and the last 14 days', async () => {
@@ -220,12 +250,11 @@ describe('ActividadScreen', () => {
     expect(['Gasto diario', 'Pasos', 'Sueño'].map(moving)).toEqual([false, false, false]);
   });
 
-  it('moves the first chart once: changing the period does not move it again', async () => {
-    mockFetch({ status: 200, body: makeActivity() }, { status: 200, body: makeActivity({ key: '30d' }) });
-    open();
-    await screen.findByRole('heading', { level: 2, name: 'Pasos' });
+  it('the entrance does not run again when the period changes', async () => {
+    const answer = answerByHand(await show(makeActivity()));
+    expect(moving('Gasto diario')).toBe(true);
     await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
-    await screen.findByRole('heading', { level: 2, name: 'Pasos' });
+    await answer('/activity?period=30d', makeActivity({ key: '30d' }));
     expect(moving('Gasto diario')).toBe(false);
   });
 

@@ -3,8 +3,16 @@
 @import "./theme.css";
 @import "./tonalli-theme.css";
 
-/* The .dark class (set from the system preference) switches the theme. */
+/* The .dark class (set by index.html and src/theme/theme.ts) switches the theme. */
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* Scrollbars and native controls follow the theme too. */
+:root {
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
+}
 
 /* Map the shadcn variables from theme.css to Tailwind utilities (bg-background, text-primary...). */
 @theme inline {
@@ -99,6 +107,10 @@
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-timing-function: var(--ease-tonalli);
+}
+/* Period change (src/crossfade.ts): the same fade, a little slower. */
+html[data-fade="period"]::view-transition-group(root) {
+  animation-duration: 220ms;
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(root),

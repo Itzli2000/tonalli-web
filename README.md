@@ -48,6 +48,8 @@ Requirements: Node 24 (`nvm use` reads `.nvmrc`) and pnpm.
 | `/informe` | The report: the 13 indicators, before and now, by periods or by two stages |
 | `/ajustes` | "Fuentes" (the state of each source and the upload of the scale CSV), the Hevy key, the goals with the weight limit and the weeks of its alert, the stages (add, edit, delete, and solve an overlap), and the deletion of the health data |
 
+The profile menu, on every screen, holds the summary of the stored data, the theme and "Cerrar sesión".
+
 Cuerpo, Actividad and Entrenos have the period selector, the calendar button for two dates, the "Comparar" switch and "Ver informe". Ejercicio and Informe have the selector and the calendar, without the switch.
 
 ## The scale, the alert and the deletion
@@ -77,13 +79,13 @@ The period lives in the address, so a link or a reload keeps it. Nothing is save
 
 ## End to end (local only)
 
-`pnpm test:e2e` runs Playwright against the real API and its Postgres, on this machine. It checks that the period follows from screen to screen, and that a made-up scale CSV goes from Ajustes to Cuerpo. It never runs in CI.
+`pnpm test:e2e` runs Playwright against the real API and its Postgres, on this machine. It checks that the period follows from screen to screen and changes without the skeleton, that the profile menu shows what is stored, keeps the theme and signs out, and that a made-up scale CSV goes from Ajustes to Cuerpo. It never runs in CI.
 
 1. Start `tonalli-api` on port 3000 with the Postgres of its `docker-compose.yml` (port 5433), as its README says.
 2. Create a made-up local user there: `pnpm user:create --email e2e@example.com`, with a password you invent. Never a real account.
 3. Copy `e2e/example.env` to `.env.e2e` (git ignores it) and write that password in it.
 4. Install a browser once with `pnpm exec playwright install chromium`, or set `E2E_CHROMIUM` to one you already have.
-5. Run `pnpm test:e2e`. Before each run `e2e/seed.sql` loads three made-up years of days, Hevy workouts and three stages for that user. It refuses any database that is not that local one. It runs again on every run because a rebuild of the API replaces the rows of `daily_summary`; it also removes what was uploaded from the scale, so `e2e/fixtures/renpho.csv` (made up) uploads as new each time. The API takes 5 sign-ins a minute and one run makes 3: wait a minute before running again.
+5. Run `pnpm test:e2e`. Before each run `e2e/seed.sql` loads three made-up years of days, Hevy workouts and three stages for that user. It refuses any database that is not that local one. It runs again on every run because a rebuild of the API replaces the rows of `daily_summary`; it also removes what was uploaded from the scale, so `e2e/fixtures/renpho.csv` (made up) uploads as new each time. The API takes 5 sign-ins a minute and one run makes 3, because most tests share a session: wait a minute before running again.
 
 ## API contract
 
@@ -107,7 +109,13 @@ If the API renames or removes a field, `pnpm typecheck` fails wherever the web a
 
 `src/styles/theme.css` is generated from the Código Obsidiana shadcn preset (`@codigo-obsidiana/themes`). Do not edit it by hand: after updating that package, run `pnpm theme:generate` and commit the result. CI fails if the file is out of date.
 
-The app follows the system's light or dark preference.
+The theme is light, dark or the one of the system. It is saved in the API (`theme` in `/settings`), so it follows the user, and copied to the browser:
+
+- **First frame.** A script in the `<head>` of `index.html` reads the copy before anything is painted. Without a copy, the app follows the system.
+- **With a session,** the value of the API wins and refreshes the copy, unless the last choice could not be saved: then the copy wins and is saved again.
+- **Signing out** keeps the copy.
+
+`src/theme/theme.ts` has the rule. The script repeats it, and `theme.test.ts` checks that both give the same result.
 
 ## CI
 

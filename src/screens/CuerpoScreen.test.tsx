@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import type { Body } from '@/api/body';
 import { compared, emptyBody, makeBody, makeSevenDays, noWeeks, notCompared, scaleLatest, withComparison } from '../test/body';
 import { mockFetch } from '../test/mock-fetch';
+import { answerByHand, busyArea } from '../test/period';
 import { paragraph } from '../test/text';
 import { mockWideScreen } from '../test/wide-screen';
 import { CuerpoScreen } from './CuerpoScreen';
@@ -179,6 +180,17 @@ describe('CuerpoScreen', () => {
     expect(screen.getByRole('radiogroup', { name: 'Periodo' })).toBeInTheDocument();
   });
 
+  it('the loading cards are not wider than the screen', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    open();
+    const cards = [...screen.getByRole('status').querySelectorAll('[data-slot=card]')];
+    expect(cards[0].parentElement).toHaveClass('grid', 'grid-cols-1');
+    for (const card of cards.slice(0, 2)) {
+      expect(card.firstElementChild!.children).toHaveLength(2);
+      expect(card.firstElementChild).toHaveClass('justify-between', 'gap-4');
+    }
+  });
+
   it('if it fails offers to try again', async () => {
     mockFetch({ status: 500, body: { error: 'INTERNAL' } }, { status: 200, body: makeBody() });
     open();
@@ -196,16 +208,51 @@ describe('CuerpoScreen', () => {
     expect(screen.getByRole('switch', { name: 'Comparar con los 30 días anteriores' })).toBeChecked();
   });
 
-  it('changing the period shows the skeleton under the selector and asks for the new one', async () => {
-    const fetchMock = mockFetch({ status: 200, body: makeBody() });
-    open();
-    await screen.findByRole('heading', { level: 2, name: 'Peso' });
-    fetchMock.mockImplementationOnce(() => new Promise(() => {}));
+  it('the old figures stay, in an area with aria-busy, until the new ones arrive', async () => {
+    const answer = answerByHand(await show(makeBody()));
+    expect(busyArea()).toBeNull();
     await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Cargando tu peso, tu grasa y tu músculo…');
-    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: '30 días' })).toBeChecked();
-    expect(fetchMock).toHaveBeenLastCalledWith('/body?period=30d', expect.anything());
+    expect(busyArea()).toContainElement(card('Peso'));
+    expect(card('Peso')).toHaveTextContent('80.1 kg');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    await answer('/body?period=30d', makeBody({ weight: [...noWeeks.slice(1), 78.4] }));
+    expect(busyArea()).toBeNull();
+    expect(card('Peso')).toHaveTextContent('78.4 kg');
+  });
+
+  it('the content dims after 300 ms of waiting, by itself', async () => {
+    answerByHand(await show(makeBody()));
+    await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
+    expect(busyArea()).toHaveClass('opacity-60', 'transition-opacity', 'delay-300', 'motion-reduce:duration-0');
+  });
+
+  it('the compared dates change with the figures', async () => {
+    const withDates = (from: string, to: string) => ({
+      ...withComparison(makeBody()),
+      comparison: { kind: 'average' as const, beforeRange: { from: '2025-07-21', to: '2025-08-17' }, nowRange: { from, to } },
+    });
+    const answer = answerByHand(await show(withDates('2025-10-20', '2026-01-18'), '/cuerpo?comparar=si'));
+    const dates = (now: string) => screen.queryByText(paragraph(`21 jul al 17 ago 2025 contra ${now}`));
+    await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
+    expect(dates('20 oct 2025 al 18 ene')).toHaveClass('opacity-60');
+    await answer('/body?period=30d&compare=previous', withDates('2026-01-05', '2026-01-18'));
+    expect(dates('5 al 18 ene')).not.toHaveClass('opacity-60');
+    // Without "Comparar" they go away with the compared figures, not before.
+    await userEvent.click(screen.getByRole('switch'));
+    expect(dates('5 al 18 ene')).toBeInTheDocument();
+    await answer('/body?period=30d', makeBody());
+    expect(dates('5 al 18 ene')).not.toBeInTheDocument();
+  });
+
+  it('an error replaces the content and "Reintentar" shows the skeleton', async () => {
+    const answer = answerByHand(await show(makeBody()));
+    await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
+    await answer('/body?period=30d', { error: 'INTERNAL' }, 500);
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando tu peso, tu grasa y tu músculo…');
   });
 
   it('after two quick changes shows the last one, although its answer arrives first', async () => {
@@ -388,13 +435,11 @@ describe('CuerpoScreen', () => {
     expect(moving()).toEqual([false, false]);
   });
 
-  it('moves the first chart once: changing the period does not move it again', async () => {
-    mockFetch({ status: 200, body: makeBody() }, { status: 200, body: makeBody() });
-    open();
-    await screen.findByRole('heading', { level: 2, name: 'Peso' });
+  it('the entrance does not run again when the period changes', async () => {
+    const answer = answerByHand(await show(makeBody()));
     expect(moving()).toEqual([true, false]);
     await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
-    await screen.findByRole('heading', { level: 2, name: 'Peso' });
+    await answer('/body?period=30d', makeBody());
     expect(moving()).toEqual([false, false]);
   });
 });
@@ -472,10 +517,18 @@ describe('CuerpoScreen, dates of your choice', () => {
 describe('CuerpoScreen, dates in Todo', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('in Todo starts the dates with the weeks on the screen', async () => {
+  it('in Todo starts the dates with the weeks on the screen, and not with those of the period before', async () => {
     const body = makeBody();
-    await show(body, '/cuerpo?periodo=todo');
-    await userEvent.click(screen.getByRole('button', { name: 'Elegir fechas' }));
-    expect(screen.getByLabelText('Desde')).toHaveValue(body.period.range!.from);
+    const answer = answerByHand(await show(makeBody()));
+    const from = async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Elegir fechas' }));
+      const { value } = screen.getByLabelText<HTMLInputElement>('Desde');
+      await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+      return value;
+    };
+    await userEvent.click(screen.getByRole('radio', { name: 'Todo' }));
+    expect(await from()).toBe('');
+    await answer('/body?period=all', body);
+    expect(await from()).toBe(body.period.range!.from);
   });
 });

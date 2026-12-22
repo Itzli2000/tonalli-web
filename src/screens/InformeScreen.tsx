@@ -4,11 +4,12 @@ import { Link, useLocation, useSearchParams } from 'react-router';
 import { getReport, type Report } from '@/api/report';
 import { getStages, type Stage } from '@/api/stages';
 import { PeriodBar } from '@/components/PeriodBar';
-import { ReportTable } from '@/components/ReportTable';
+import { PeriodContent } from '@/components/PeriodContent';
+import { ReportCards, ReportCardsLoading } from '@/components/ReportCards';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { StagePicker } from '@/components/StagePicker';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -17,13 +18,10 @@ import { useKeepPeriod, usePeriod } from '@/hooks/use-period';
 import { usePeriodData } from '@/hooks/use-period-data';
 import { apiQuery, FIRST_WEEK, readPeriod, readStages, readView, reportOrigin, writePeriod, writeStages, type ReportView, type StageChoice } from '@/period';
 
-/** Not as wide as the screen at 1280 px: four columns of short figures. */
-const cardClass = 'w-full max-w-2xl';
-
 /** "Back" leaves the screen instead of undoing choices, and the page does not jump. */
 const IN_PLACE = { replace: true, preventScrollReset: true };
 
-/** Informe: the 13 metrics of a period against the one before, or of two stages, in one table. */
+/** Informe: the 13 metrics of a period against the one before, or of two stages, in one card per group. */
 export function InformeScreen() {
   const [params, setParams] = useSearchParams();
   const { search } = useLocation();
@@ -42,7 +40,7 @@ export function InformeScreen() {
   return (
     <>
       <div className="flex flex-col items-start gap-1 px-2 lg:mb-2">
-        <Button asChild variant="link" className="-ml-1 h-11 gap-1 px-1 text-[15px]">
+        <Button asChild variant="link" className="-ml-1 h-11 gap-1 px-1 has-[>svg]:px-1 text-[15px]">
           <Link to={back.to}>
             <ChevronLeft aria-hidden="true" />
             {back.name}
@@ -67,6 +65,9 @@ export function InformeScreen() {
   );
 }
 
+/** The gap of the page, inside the content of a period. */
+const contentClass = 'flex flex-col gap-4';
+
 function PeriodsView() {
   const [period, setPeriod] = usePeriod();
   const { state, retry } = usePeriodData(() => getReport({ period }), apiQuery(period));
@@ -75,7 +76,11 @@ function PeriodsView() {
       <PeriodBar period={period} onChange={setPeriod} comparable={false} />
       {state.kind === 'loading' && <Loading />}
       {state.kind === 'error' && <Failed retry={retry} />}
-      {state.kind === 'ready' && <Periods report={state.data} />}
+      {state.kind === 'ready' && (
+        <PeriodContent of={state} className={contentClass}>
+          <Periods report={state.data} />
+        </PeriodContent>
+      )}
     </>
   );
 }
@@ -102,11 +107,11 @@ function StagesView({ onLeave }: { onLeave: () => void }) {
   return state.data.length === 0 ? <NoStages /> : <Stages stages={state.data} today={today} onLeave={onLeave} />;
 }
 
-/** The same title, and the way to make one, in place of the lists and the table. */
+/** The same title, and the way to make one, in place of the lists and the cards. */
 function NoStages() {
   const keep = useKeepPeriod();
   return (
-    <Card className={cardClass}>
+    <Card>
       <Empty>
         <EmptyHeader>
           <EmptyTitle>Aún no tienes etapas</EmptyTitle>
@@ -132,18 +137,23 @@ function Stages({ stages, today, onLeave }: { stages: Stage[]; today: string; on
     if (wrong) setParams(corrected, IN_PLACE);
   }, [wrong, corrected, setParams]);
 
-  const against = choice.before === FIRST_WEEK ? 'first_week' : choice.before;
+  const twoStages = choice.before !== FIRST_WEEK;
+  const against = twoStages ? choice.before : 'first_week';
   const { state, retry } = usePeriodData(() => getReport({ stage: choice.now, against }), `${choice.now}:${against}`);
+  // While a new choice loads, the figures on the screen are still those of the one before.
+  const averages = state.kind === 'ready' ? state.data.kind === 'average' : twoStages;
   const change = (next: StageChoice) => setParams(writeStages(params, next, stages, today), IN_PLACE);
 
   return (
     <>
-      <StagePicker stages={stages} choice={choice} onChange={change} sides={state.kind === 'ready' ? state.data : null} today={today} />
-      {state.kind === 'loading' && <Loading />}
+      <StagePicker stages={stages} choice={choice} onChange={change} report={state.kind === 'ready' ? state.data : null} today={today} />
+      {averages && <AveragesLine today={today} onLeave={onLeave} />}
+      {state.kind === 'loading' && <Loading dates={false} startEnd={twoStages} />}
       {state.kind === 'error' && <Failed retry={retry} />}
-      {state.kind === 'ready' && state.data.kind === 'average' && <AveragesLine today={today} onLeave={onLeave} />}
       {state.kind === 'ready' && (
-        <ReportCard report={state.data} note={state.data.kind === 'first_last' ? FIRST_LAST_NOTE : 'El cambio de la grasa corporal va en puntos porcentuales.'} />
+        <PeriodContent of={state} className={contentClass}>
+          <ReportWithNote report={state.data} note={state.data.kind === 'first_last' ? FIRST_LAST_NOTE : 'El cambio de la grasa corporal va en puntos porcentuales.'} />
+        </PeriodContent>
       )}
     </>
   );
@@ -171,14 +181,12 @@ function AveragesLine({ today, onLeave }: { today: string; onLeave: () => void }
 
 const FIRST_LAST_NOTE = 'Cada cifra es de una sola semana. Si un dato usa otras, lo dice bajo su nombre. El cambio de la grasa corporal va en puntos porcentuales.';
 
-function ReportCard({ report, note }: { report: Report; note: string }) {
+function ReportWithNote({ report, note }: { report: Report; note: string }) {
   return (
-    <Card className={cardClass}>
-      <CardContent className="flex flex-col gap-3">
-        <ReportTable report={report} caption="Antes, ahora y cambio de cada dato" />
-        <p className="text-xs leading-normal text-muted-foreground">{note}</p>
-      </CardContent>
-    </Card>
+    <>
+      <ReportCards report={report} />
+      <p className="px-2 text-[13px] leading-normal text-muted-foreground">{note}</p>
+    </>
   );
 }
 
@@ -209,23 +217,18 @@ function Periods({ report }: { report: Report }) {
           )
           : 'Aún no hay una semana completa en este periodo.'}
       </p>
-      <ReportCard report={report} note={kind === 'first_last' ? FIRST_LAST_NOTE : 'Promedios de cada periodo. El cambio de la grasa corporal va en puntos porcentuales.'} />
+      <ReportWithNote report={report} note={kind === 'first_last' ? FIRST_LAST_NOTE : 'Promedios de cada periodo. El cambio de la grasa corporal va en puntos porcentuales.'} />
     </>
   );
 }
 
-function Loading() {
+/** `dates` is the line of the two periods, which the stages have in their picker. */
+function Loading({ dates = true, startEnd = false }: { dates?: boolean; startEnd?: boolean }) {
   return (
     <div role="status" className="flex flex-col gap-4">
       <span className="sr-only">Cargando el informe…</span>
-      <Skeleton aria-hidden="true" className="mx-2 h-4 w-64" />
-      <Card aria-hidden="true" className={cardClass}>
-        <CardContent className="flex flex-col gap-3">
-          {Array.from({ length: 13 }, (_, i) => (
-            <Skeleton key={i} className="h-6" />
-          ))}
-        </CardContent>
-      </Card>
+      {dates && <Skeleton aria-hidden="true" className="mx-2 h-[19.5px] w-64 max-[374px]:h-[39px] max-[374px]:w-36" />}
+      <ReportCardsLoading startEnd={startEnd} />
     </div>
   );
 }

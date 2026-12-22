@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { cn } from 'cn';
 import { getBody, type Body } from '@/api/body';
 import { useFirstTime } from '@/charts/first-time';
 import { isDrawn } from '@/charts/is-drawn';
@@ -9,6 +10,7 @@ import { ComparisonFigures } from '@/components/ComparisonFigures';
 import { HollowDotNote } from '@/components/HollowDotNote';
 import { CompositionCard } from '@/components/CompositionCard';
 import { PeriodBar } from '@/components/PeriodBar';
+import { PeriodContent } from '@/components/PeriodContent';
 import { ScaleLatestCard } from '@/components/ScaleLatestCard';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { Button } from '@/components/ui/button';
@@ -45,7 +47,8 @@ export function CuerpoScreen() {
           onChange={setPeriod}
           report="cuerpo"
           dates={state.kind === 'ready' ? comparedDates(state.data.comparison, state.data.asOf) : null}
-          days={state.kind === 'ready' ? state.data.period.range : null}
+          waiting={state.kind === 'ready' && state.waiting}
+          days={state.kind === 'ready' && !state.waiting ? state.data.period.range : null}
         />
       )}
       {state.kind === 'loading' && <Loading />}
@@ -59,7 +62,7 @@ export function CuerpoScreen() {
           </EmptyContent>
         </Empty>
       )}
-      {state.kind === 'ready' && (noData ? <NoData /> : <Report body={state.data} />)}
+      {state.kind === 'ready' && <PeriodContent of={state}>{noData ? <NoData /> : <Report body={state.data} />}</PeriodContent>}
     </>
   );
 }
@@ -235,15 +238,19 @@ function WeeklyCard({ metric, compared, children, ...chart }: WeeklyCardProps) {
   );
 }
 
-/** The same blocks and heights as the report, so nothing jumps when it arrives. */
+/**
+ * The same blocks and heights as the report, so nothing jumps when it arrives. `grid-cols-1` keeps the blocks
+ * of a fixed width from making the column wider than the screen. The report does not have it: at 320 px it
+ * would cut the table of "Último análisis".
+ */
 function Loading() {
   return (
     <div role="status">
       <span className="sr-only">Cargando tu peso, tu grasa y tu músculo…</span>
-      <div aria-hidden="true" className={cardsClass}>
+      <div aria-hidden="true" className={cn('grid-cols-1', cardsClass)}>
         {['Peso', 'Grasa'].map((name) => (
           <Card key={name}>
-            <div className="flex h-10.75 items-start justify-between">
+            <div className="flex h-10.75 items-start justify-between gap-4">
               <Skeleton className="h-10 w-52" />
               <Skeleton className="h-7 w-20" />
             </div>
