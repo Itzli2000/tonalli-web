@@ -121,7 +121,7 @@ The theme is light, dark or the one of the system. It is saved in the API (`them
 
 `public/manifest.webmanifest` and the icons make the app installable from the browser. There is no service worker: it does not work offline.
 
-The PNG icons are drawn from `public/favicon.svg`. Do not edit them by hand: change `VARIANT` in `scripts/generate-icons.mjs` (`light`, `dark` or `primary`), run `pnpm icons:generate` and commit the result. It uses the browser of the end-to-end tests, so `E2E_CHROMIUM` works here too.
+The PNG icons are drawn from `public/favicon.svg`. Do not edit them by hand: change `VARIANT` in `scripts/generate-icons.mjs` (`light`, `dark` or `primary`), run `pnpm icons:generate` and commit the result. It uses the browser of the end-to-end tests, so `E2E_CHROMIUM` works here too, but with a full Chromium: a headless shell draws the edges slightly differently.
 
 ## CI
 

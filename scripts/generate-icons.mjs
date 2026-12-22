@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { VIEW_BOX } from '../src/components/logo-paths.ts';
 
 const VARIANT = 'light';
 
@@ -14,12 +15,11 @@ const VARIANTS = {
   primary: { background: '--color-primary-light-default', mark: '--color-primary-light-content' },
 };
 
-/** The box of the mark: VIEW_BOX in src/components/logo-paths.ts. */
-const MARK = { x: 234, y: 161, width: 614, height: 731 };
+const [, , markWidth, markHeight] = VIEW_BOX.split(' ').map(Number);
 /** The height of the mark, as a part of the icon. */
 const HEIGHT = 0.7;
 /** A launcher can cut a maskable icon down to a circle of 80 %, so the corners of the box touch that circle. */
-const MASKABLE_HEIGHT = (0.8 * MARK.height) / Math.hypot(MARK.width, MARK.height);
+const MASKABLE_HEIGHT = (0.8 * markHeight) / Math.hypot(markWidth, markHeight);
 
 const ICONS = [
   { file: 'apple-touch-icon.png', size: 180, height: HEIGHT },
@@ -36,7 +36,8 @@ const tokens = readFileSync(
 );
 const { background, mark } = VARIANTS[VARIANT];
 
-const browser = await chromium.launch({ executablePath: process.env.E2E_CHROMIUM || undefined });
+// The channel is the full Chromium: the headless shell draws the edges slightly differently.
+const browser = await chromium.launch({ channel: 'chromium', executablePath: process.env.E2E_CHROMIUM || undefined });
 try {
   const page = await browser.newPage();
   for (const { file, size, height } of ICONS) {
@@ -47,7 +48,7 @@ try {
         body { margin: 0; height: 100vh; display: grid; place-items: center; background: var(${background}); }
         svg { height: ${height * 100}vh; fill: var(${mark}); }
       </style>
-      <svg viewBox="${MARK.x} ${MARK.y} ${MARK.width} ${MARK.height}"><path fill-rule="evenodd" d="${path}" /></svg>
+      <svg viewBox="${VIEW_BOX}"><path fill-rule="evenodd" d="${path}" /></svg>
     `);
     await page.screenshot({ path: fileURLToPath(new URL(file, publicDir)) });
     console.log(`${file}: ${size} px, ${VARIANT}`);

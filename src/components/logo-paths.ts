@@ -1,6 +1,7 @@
 /*
  * The mark of Tonalli, a pair of footprints, in parts because the login animates each one.
- * public/favicon.svg has its own copy, since a favicon cannot import code: change both together.
+ * public/favicon.svg has its own copy, since a favicon cannot import code: change both together,
+ * and VIEW_BOX if the box changes. Then run `pnpm icons:generate`, which draws the PNG icons from them.
  */
 interface Foot {
   sole: string;
