@@ -15,14 +15,17 @@ function inAnotherTransition(): boolean {
   }
 }
 
+/** Whether a menu that leaves the rest of the page on is open, as the one of the profile from lg. */
+const isMenuOpen = () => document.querySelector('[data-slot=popover-content]') !== null;
+
 /**
  * Runs a change of state inside a 220 ms fade of the page, or at once without support or with reduced motion.
  * Also at once during the section change: a fade would skip its transition, and the screen is already leaving.
- * And with a dialog or a list open: in a fade a press inside it falls on <html>, outside, and would close it.
+ * And with a dialog, a list or a menu open: in a fade a press inside it falls on <html>, outside, and would close it.
  */
 export function crossfade(update: () => void): void {
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  if (reduced || !document.startViewTransition || inAnotherTransition() || isPageCovered()) {
+  if (reduced || !document.startViewTransition || inAnotherTransition() || isPageCovered() || isMenuOpen()) {
     update();
     return;
   }
