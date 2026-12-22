@@ -11,10 +11,19 @@ import { ScreenTitle } from './ScreenTitle';
 
 type State = { kind: 'checking' } | { kind: 'signedOut' } | { kind: 'signedIn'; me: Me } | { kind: 'unavailable' };
 
-const SignOut = createContext<() => void>(() => {});
+const Session = createContext<{ me: Me; signOut: () => void } | null>(null);
+
+function useSession() {
+  const session = use(Session);
+  if (!session) throw new Error('There is a session only inside AuthGate');
+  return session;
+}
+
+/** The signed-in user. For anything inside AuthGate. */
+export const useMe = (): Me => useSession().me;
 
 /** Ends the session and goes back to the login. For anything inside AuthGate. */
-export const useSignOut = () => use(SignOut);
+export const useSignOut = () => useSession().signOut;
 
 /** React calls it when the login appears. What had the focus is gone, and here a screen reader says what this is. */
 const takeFocus = (title: HTMLElement | null) => title?.focus();
@@ -71,7 +80,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       setState({ kind: 'signedOut' });
       void navigate('/', { replace: true });
     });
-  return <SignOut value={signOut}>{children}</SignOut>;
+  return <Session value={{ me: state.me, signOut }}>{children}</Session>;
 }
 
 function Notice({ children }: { children: ReactNode }) {

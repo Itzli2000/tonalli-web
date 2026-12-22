@@ -200,6 +200,7 @@ describe('a session that expires with the app open', () => {
 describe('signing out', () => {
   it('opens Inicio after signing in again, and not the screen of the button', async () => {
     const { router } = openAt('/ajustes?periodo=30d&comparar=si');
+    await press(`Tu perfil, ${ME.email}`);
     await press('Cerrar sesión');
     await findLogin();
     await signIn();

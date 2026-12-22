@@ -3,10 +3,11 @@ import { matchPath, NavLink, useLocation } from 'react-router';
 import { cn } from 'cn';
 import { Button } from '@/components/ui/button';
 import {
-  Sidebar, SidebarContent, SidebarGroup, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
+  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { useKeepPeriod } from '@/hooks/use-period';
 import { useWideScreen } from '@/hooks/use-wide-screen';
+import { ProfileMenu } from './ProfileMenu';
 
 interface Section {
   label: string;
@@ -27,9 +28,21 @@ const SECTIONS: Section[] = [
   },
 ];
 
-/** The sections of the app: a sidebar from lg and a bar at the bottom below it. AppShell leaves room for them. */
+/**
+ * The sections of the app and the profile: a sidebar from lg; below it, a bar at the bottom and a button
+ * at the top right. AppShell leaves room for them.
+ */
 export function Navigation() {
-  return useWideScreen() ? <DesktopSidebar /> : <BottomBar />;
+  if (useWideScreen()) return <DesktopSidebar />;
+  return (
+    <>
+      {/* Next to the date of AppShell's header, with its padding: the circle ends 24 px from the edge. */}
+      <div className="absolute top-11 right-5">
+        <ProfileMenu />
+      </div>
+      <BottomBar />
+    </>
+  );
 }
 
 /** The wordmark above the sections is the one of AppShell's header. */
@@ -56,6 +69,9 @@ function DesktopSidebar() {
           </nav>
         </SidebarGroup>
       </SidebarContent>
+      <SidebarFooter className="mx-4 border-t border-sidebar-border px-0 py-3">
+        <ProfileMenu />
+      </SidebarFooter>
     </Sidebar>
   );
 }
