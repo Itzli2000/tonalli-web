@@ -180,6 +180,17 @@ describe('CuerpoScreen', () => {
     expect(screen.getByRole('radiogroup', { name: 'Periodo' })).toBeInTheDocument();
   });
 
+  it('the loading cards are not wider than the screen', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    open();
+    const cards = [...screen.getByRole('status').querySelectorAll('[data-slot=card]')];
+    expect(cards[0].parentElement).toHaveClass('grid', 'grid-cols-1');
+    for (const card of cards.slice(0, 2)) {
+      expect(card.firstElementChild!.children).toHaveLength(2);
+      expect(card.firstElementChild).toHaveClass('justify-between', 'gap-4');
+    }
+  });
+
   it('if it fails offers to try again', async () => {
     mockFetch({ status: 500, body: { error: 'INTERNAL' } }, { status: 200, body: makeBody() });
     open();
