@@ -1190,6 +1190,11 @@ export interface components {
              * @description Only in the scale: its latest weigh-in.
              */
             lastMeasuredAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Only in Hevy: the start of its latest workout that is not deleted.
+             */
+            lastWorkoutAt?: string | null;
         };
         StageDto: {
             /** Format: uuid */
