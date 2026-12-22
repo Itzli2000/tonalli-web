@@ -1,14 +1,21 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { cn } from 'cn';
-import { LogOut } from 'lucide-react';
+import { ChevronRight, LogOut } from 'lucide-react';
+import { getDataSummary } from '@/api/data-summary';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { SidebarMenuButton } from '@/components/ui/sidebar';
+import { Skeleton } from '@/components/ui/skeleton';
+import { formatPastDay } from '@/dates';
+import { useKeepPeriod } from '@/hooks/use-period';
+import { usePeriodData } from '@/hooks/use-period-data';
 import { useWideScreen } from '@/hooks/use-wide-screen';
+import { todayInMexicoCity } from '@/period';
 import { useMe, useSignOut } from './AuthGate';
+import { DataSummaryList } from './DataSummaryList';
 
 const TITLE = 'Tu perfil';
 
@@ -54,7 +61,7 @@ function ProfilePopover() {
         }}
         className="max-h-(--radix-popover-content-available-height) w-92 overflow-y-auto rounded-lg border-border p-5 shadow-lg"
       >
-        <MenuContent />
+        <MenuContent onClose={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
   );
@@ -85,26 +92,61 @@ function ProfileSheet() {
         )}
       >
         <SheetTitle className="sr-only">{TITLE}</SheetTitle>
-        <MenuContent />
+        {/* For a touch screen reader, which has no Escape. The keyboard skips it: its focus could not be seen. */}
+        <SheetClose tabIndex={-1} className="sr-only">
+          Cerrar
+        </SheetClose>
+        <MenuContent onClose={() => setOpen(false)} />
       </SheetContent>
     </Sheet>
   );
 }
 
-/** The same in the popover and in the sheet. */
-function MenuContent() {
+/** The same in the popover and in the sheet. It exists only while the menu is open, so each opening asks for the summary. */
+function MenuContent({ onClose }: { onClose: () => void }) {
   const { email } = useMe();
   const signOut = useSignOut();
+  const keep = useKeepPeriod();
+  const { state, retry } = usePeriodData(getDataSummary, 'data');
+  const content = useRef<HTMLDivElement>(null);
+  const firstDay = state.kind === 'ready' ? state.data.firstDay : null;
+
+  function retryFromMenu() {
+    // "Reintentar" goes away: without this, the focus would leave the menu with it.
+    content.current?.closest<HTMLElement>('[role=dialog]')?.focus();
+    retry();
+  }
+
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col">
+    <div ref={content} className="mx-auto flex w-full max-w-xl flex-col">
       <div className="flex items-center gap-3 pb-4">
         <Initial className="size-11 *:text-lg" />
-        <p className="min-w-0 truncate text-[15px] font-medium">{email}</p>
+        <div className="min-w-0">
+          <p className="truncate text-[15px] font-medium">{email}</p>
+          {state.kind === 'loading' && <Skeleton className="mt-1 h-4 w-44" />}
+          {firstDay !== null && (
+            <p className="text-[13px] leading-normal text-muted-foreground">
+              Datos desde el {formatPastDay(firstDay, todayInMexicoCity())}
+            </p>
+          )}
+        </div>
       </div>
-      <Button variant="ghost" className="-ml-3 self-start" onClick={signOut}>
-        <LogOut aria-hidden="true" className="size-4.5 text-muted-foreground" />
-        Cerrar sesión
-      </Button>
+      <DataSummaryList state={state} onRetry={retryFromMenu} />
+      {state.kind !== 'error' && (
+        <Button asChild variant="link" className="self-start px-0 has-[>svg]:px-0">
+          {/* It closes the menu itself: from Ajustes there is no change of screen. */}
+          <Link to={keep('/ajustes')} onClick={onClose}>
+            Administrar o borrar en Ajustes
+            <ChevronRight aria-hidden="true" />
+          </Link>
+        </Button>
+      )}
+      <div className="border-t border-border pt-2">
+        <Button variant="ghost" className="-ml-3" onClick={signOut}>
+          <LogOut aria-hidden="true" className="size-4.5 text-muted-foreground" />
+          Cerrar sesión
+        </Button>
+      </div>
     </div>
   );
 }
@@ -125,7 +167,7 @@ function useOpenOnThisScreen() {
   const { pathname } = useLocation();
   const [openedAt, setOpenedAt] = useState<string | null>(null);
   if (openedAt !== null && openedAt !== pathname) setOpenedAt(null);
-  return [openedAt === pathname, (open: boolean) => setOpenedAt(open ? pathname : null)] as const;
+  return [openedAt !== null, (open: boolean) => setOpenedAt(open ? pathname : null)] as const;
 }
 
 /** The focus goes to the menu itself: on its first button, Enter would sign out. */
