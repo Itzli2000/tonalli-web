@@ -12,7 +12,16 @@ const STORED = makeDataSummary({
   ],
 });
 const show = (data: DataSummary) => render(<DataSummaryList state={{ kind: 'ready', data }} onRetry={vi.fn()} />);
-const rows = () => screen.getAllByRole('listitem').map((row) => [...row.querySelectorAll('p')].map((line) => line.textContent));
+/** The text of each line and of the figure: the boxes with no box inside. */
+const rows = () =>
+  screen.getAllByRole('listitem').map((row) =>
+    [...row.querySelectorAll('div')].filter((box) => !box.querySelector('div')).map((line) => line.textContent),
+  );
+/** The classes of each box of each row, without the bars of the skeleton: what gives a row its height. */
+const boxes = () =>
+  screen.getAllByRole('listitem', { hidden: true }).map((row) =>
+    [row, ...row.querySelectorAll('div:not([data-slot=skeleton])')].map((box) => box.className),
+  );
 
 describe('DataSummaryList', () => {
   beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T18:00:00Z') }));
@@ -52,6 +61,17 @@ describe('DataSummaryList', () => {
     render(<DataSummaryList state={{ kind: 'loading' }} onRetry={vi.fn()} />);
     const loading = within(screen.getByRole('status', { name: 'Cargando tus datos' }));
     expect(loading.getAllByRole('listitem', { hidden: true })).toHaveLength(3);
+  });
+
+  it('while it loads, has the boxes of the real rows, with bars that wrap as their text and are not text', () => {
+    const { unmount } = show(STORED);
+    const real = boxes();
+    unmount();
+    render(<DataSummaryList state={{ kind: 'loading' }} onRetry={vi.fn()} />);
+    expect(boxes()).toEqual(real);
+    const [salud] = screen.getAllByRole('listitem', { hidden: true });
+    expect(salud.querySelector('[data-text="Actividad, sueño, corazón y peso"]')).toBeInTheDocument();
+    expect(salud.textContent?.trim()).toBe('');
   });
 
   it('if it fails, says it and "Reintentar" asks again', async () => {
