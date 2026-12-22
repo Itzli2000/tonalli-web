@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Home } from '@/api/home';
-import { emptyHome, makeHome } from '../test/home';
+import { alertHome, emptyHome, makeHome } from '../test/home';
 import { mockFetch } from '../test/mock-fetch';
 import { InicioScreen } from './InicioScreen';
 
@@ -19,7 +19,10 @@ const weight = (changes: Partial<Home['indicators']['weight']>) =>
   makeHome({ indicators: { weight: { ...makeHome().indicators.weight, ...changes } } });
 
 describe('InicioScreen', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
 
   it('asks the API with the session cookie', async () => {
     const fetchMock = mockFetch({ status: 200, body: makeHome() });
@@ -127,6 +130,29 @@ describe('InicioScreen', () => {
   it('draws nothing about an alert until there is one', async () => {
     await show(makeHome({ weightAlert: null, marginToLimitKg: -0.4 }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cerrar aviso' })).not.toBeInTheDocument();
+  });
+
+  it('puts the alert above everything, before the marks of the sources', async () => {
+    await show({ ...alertHome, staleSources: [{ source: 'health', lastDataAt: null }] });
+    const [alert, source] = screen.getAllByRole('status');
+    expect(alert).toHaveTextContent('Tu promedio semanal lleva 3 semanas arriba de tu límite de 82 kg.');
+    expect(source).toHaveTextContent('Salud no manda datos');
+    expect(alert.parentElement?.firstElementChild).toBe(alert);
+  });
+
+  it('does not show a closed alert again that week, and the source mark stays', async () => {
+    const home = { ...alertHome, staleSources: [{ source: 'health' as const, lastDataAt: null }] };
+    mockFetch({ status: 200, body: home }, { status: 200, body: home });
+    const { unmount } = open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Cerrar aviso' }));
+    expect(screen.queryByText(/arriba de tu límite de/)).not.toBeInTheDocument();
+    expect(screen.getByText('Salud no manda datos')).toBeInTheDocument();
+    unmount();
+    open();
+    await screen.findByText(home.summary);
+    expect(screen.queryByText(/arriba de tu límite de/)).not.toBeInTheDocument();
+    expect(screen.getByText('Salud no manda datos')).toBeInTheDocument();
   });
 
   it('moves everything once until the page reloads, and only if motion is welcome', async () => {
