@@ -13,7 +13,7 @@ import { ProfileMenu } from './ProfileMenu';
 vi.mock('@/theme/theme', async (original) => ({ ...(await original<typeof import('@/theme/theme')>()), syncTheme: vi.fn(async () => {}) }));
 
 const ME = { id: '0b6c7c2e-0000-4000-8000-000000000001', email: 'user@example.com' };
-const SIGNED_IN = { '/auth/me': { status: 200, body: ME }, '/data': { status: 200, body: makeDataSummary({ firstDay: '2025-08-04' }) } };
+const SIGNED_IN = { '/auth/me': { status: 200, body: ME }, '/data': { status: 200, body: makeDataSummary({ firstDay: '2025-10-06' }) } };
 const FAILED = { status: 500, body: { error: 'INTERNAL', message: '' } };
 
 function openApp(address = '/') {
@@ -175,8 +175,8 @@ describe.each([
     await answerWith(0, '2024-02-01');
     expect(menu.getByRole('status', { name: 'Cargando tus datos' })).toBeInTheDocument();
     expect(menu.queryByText(/^Datos desde/)).not.toBeInTheDocument();
-    await answerWith(1, '2025-08-04');
-    expect(menu.getByText('Datos desde el 4 de agosto de 2025')).toBeInTheDocument();
+    await answerWith(1, '2025-10-06');
+    expect(menu.getByText('Datos desde el 6 de octubre de 2025')).toBeInTheDocument();
   });
 
   it('without any data there is no "Datos desde"', async () => {
@@ -196,7 +196,7 @@ describe.each([
     expect(menu.queryByText(/^Datos desde/)).not.toBeInTheDocument();
     await userEvent.click(menu.getByRole('button', { name: 'Reintentar' }));
     expect(screen.getByRole('dialog')).toHaveFocus();
-    expect(await menu.findByText('Datos desde el 4 de agosto de 2025')).toBeInTheDocument();
+    expect(await menu.findByText('Datos desde el 6 de octubre de 2025')).toBeInTheDocument();
     expect(menu.queryByRole('alert')).not.toBeInTheDocument();
     expect(asked(fetchMock)).toBe(2);
   });
