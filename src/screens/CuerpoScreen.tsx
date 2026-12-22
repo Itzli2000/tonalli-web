@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { cn } from 'cn';
 import { getBody, type Body } from '@/api/body';
 import { useFirstTime } from '@/charts/first-time';
 import { isDrawn } from '@/charts/is-drawn';
@@ -237,15 +238,19 @@ function WeeklyCard({ metric, compared, children, ...chart }: WeeklyCardProps) {
   );
 }
 
-/** The same blocks and heights as the report, so nothing jumps when it arrives. */
+/**
+ * The same blocks and heights as the report, so nothing jumps when it arrives. `grid-cols-1` keeps the blocks
+ * of a fixed width from making the column wider than the screen. The report does not have it: at 320 px it
+ * would cut the table of the scale, and in Chromium 145 the lines of the charts were lost after a resize.
+ */
 function Loading() {
   return (
     <div role="status">
       <span className="sr-only">Cargando tu peso, tu grasa y tu músculo…</span>
-      <div aria-hidden="true" className={cardsClass}>
+      <div aria-hidden="true" className={cn('grid-cols-1', cardsClass)}>
         {['Peso', 'Grasa'].map((name) => (
           <Card key={name}>
-            <div className="flex h-10.75 items-start justify-between">
+            <div className="flex h-10.75 items-start justify-between gap-4">
               <Skeleton className="h-10 w-52" />
               <Skeleton className="h-7 w-20" />
             </div>

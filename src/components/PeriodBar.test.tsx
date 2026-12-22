@@ -149,6 +149,13 @@ describe('PeriodBar, "Ver informe"', () => {
     expect(reportButton().parentElement!.children).toHaveLength(1);
   });
 
+  it('from lg does not touch the options over it', () => {
+    showIn('/cuerpo', { option: '90d', compare: false }, { report: 'cuerpo' });
+    const column = reportButton().parentElement!.parentElement!;
+    expect(column).toContainElement(screen.getByRole('radiogroup', { name: 'Periodo' }));
+    expect(column).toHaveClass('flex-col', 'lg:gap-3');
+  });
+
   it('keeps the same line when "Comparar" changes, so the cards do not move', async () => {
     showIn('/cuerpo', { option: '90d', compare: false }, { report: 'cuerpo', dates: DATES });
     const line = reportButton().parentElement!;

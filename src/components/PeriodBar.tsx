@@ -87,7 +87,7 @@ export function PeriodBar({ period, onChange, comparable = true, report, dates, 
     </div>
   );
   return (
-    <div className="flex flex-col px-2">
+    <div className="flex flex-col px-2 lg:gap-3">
       {choose}
       {report && <ReportLine from={report} dates={dates} waiting={waiting} />}
     </div>

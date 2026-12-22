@@ -14,7 +14,7 @@ import { gapsOf } from './horizon-geometry';
 import { chartClass, haloClass, lineShape, lineStyle } from './line-parts';
 import { useSize } from './use-size';
 import {
-  CHARACTER, DATES_ROOM, footHeight, lineScale, namedWeeks, placeLabel, WITH_STAGES_HEIGHT, type Label,
+  CHARACTER, DATES_ROOM, findPlace, footHeight, lineScale, namedWeeks, placeLabel, WITH_STAGES_HEIGHT, type Label,
 } from './weekly-line-geometry';
 
 /** The weeks of a period that has at least one complete week. */
@@ -92,6 +92,9 @@ export function WeeklyLine({
   const x = (week: number) => plotLeft + INSET_LEFT + week * weekWidth;
   const y = (value: number) => plotBottom - ((value - scale.bottom) / (scale.top - scale.bottom)) * (plotBottom - HEAD);
   const edges = [-INSET_LEFT / weekWidth, weeks.length - 1 + INSET_RIGHT / weekWidth];
+  const dates = weeks.map(({ week, date }) =>
+    weeks.length > WEEKS_IN_A_YEAR && week < weeks.length - 1 ? `${formatShortMonth(date)} ${date.slice(0, 4)}` : formatShortDay(date),
+  );
   const placed = placeStages(stages, weeks.map(({ date }) => date), x, [plotLeft, width]);
   const aboutStages = stagesText(stages, placed, series.range.to);
   useEffect(() => onStagesNote?.(aboutStages.note), [onStagesNote, aboutStages.note]);
@@ -102,6 +105,7 @@ export function WeeklyLine({
   const fewReadings = `menos de 3 ${readings}`;
   // The weeks before only break their grey line: they are not hatched.
   const gaps = gapsOf(values.slice(earlier.length)).map(({ from, to }) => ({ from: from + earlier.length, to: to + earlier.length }));
+  const hatches = gaps.map(({ from, to }) => ({ from: Math.max(from - 0.5, edges[0]), to: Math.min(to + 0.5, edges[1]) }));
   const low = weeks.filter(({ value, lowConfidence }) => value !== null && lowConfidence);
   const withUnit = (value: number) => `${oneDecimal.format(value)} ${unit}`;
   const limitText = limit !== null && `${upToTwo.format(limit)} ${unit}`;
@@ -174,31 +178,28 @@ export function WeeklyLine({
     );
   }
 
-  /** The names of the gaps, at the bottom, where the line never goes. One that would touch the previous one is left out. */
+  /** The names of the gaps, at the bottom, where the line never goes. One wider than its hatch is left out. */
   function gapLabels() {
-    const room = missing.length * CHARACTER;
-    let end = 0;
-    return gaps.map(({ from, to }) => {
-      const middle = Math.min(Math.max(x((from + to) / 2), plotLeft + room / 2), width - room / 2);
-      if (middle - room / 2 < end) return null;
-      end = middle + room / 2;
-      return (
-        <text key={from} x={middle} y={plotBottom - 8} textAnchor="middle" className={cn('fill-muted-foreground', haloClass)}>
+    return hatches
+      .filter(({ from, to }) => x(to) - x(from) >= missing.length * CHARACTER)
+      .map(({ from, to }) => (
+        <text key={from} x={x((from + to) / 2)} y={plotBottom - 8} textAnchor="middle" className={cn('fill-muted-foreground', haloClass)}>
           {missing}
         </text>
-      );
-    });
+      ));
   }
 
-  /** The texts about the limit and the band, each one where neither the line nor another text crosses it. */
+  /**
+   * The texts about the limit and the band, each one where neither the line nor another text crosses it.
+   * Without such a place the limit is written anyway, and the band is not: the card explains it.
+   */
   function labels() {
     const taken = weeks.map(({ week, value }) => (value === null ? null : { x: x(week), y: y(value) }));
     const latestWeeks = taken.filter((point) => point && aboveLimit && point.x > width - aboveLimit.length * CHARACTER - 8);
     const start = (baseline: number): Label => ({ x: plotLeft + INSET_LEFT, y: baseline, textAnchor: 'start' });
     const end = (baseline: number): Label => ({ x: width, y: baseline, textAnchor: 'end' });
 
-    function put(text: string, places: Label[], className: ClassValue) {
-      const place = placeLabel(text, places, taken);
+    function put(text: string, place: Label, className: ClassValue) {
       const left = place.textAnchor === 'start' ? place.x : place.x - text.length * CHARACTER;
       taken.push(null, { x: left, y: place.y - 4 }, { x: left + text.length * CHARACTER, y: place.y - 4 });
       return (
@@ -211,16 +212,18 @@ export function WeeklyLine({
     const texts = [];
     if (aboveLimit) {
       const highest = Math.min(...latestWeeks.map((point) => point!.y));
-      texts.push(put(aboveLimit, [end(highest - 12)], ['fill-foreground font-semibold', appear]));
+      texts.push(put(aboveLimit, end(highest - 12), ['fill-foreground font-semibold', appear]));
     }
     if (limit !== null) {
       const [over, under] = [y(limit) - 8, y(limit) + 17];
-      texts.push(put(`Límite ${limitText}`, [start(over), start(under), end(over), end(under)], 'fill-limit font-semibold'));
+      const text = `Límite ${limitText}`;
+      texts.push(put(text, placeLabel(text, [start(over), start(under), end(over), end(under)], taken), 'fill-limit font-semibold'));
       taken.push(null, { x: plotLeft, y: y(limit) }, { x: width, y: y(limit) });
     }
     if (band) {
       const [over, under] = [y(band.high) - 8, y(band.low) + 16];
-      texts.push(put(BAND_LABEL, [end(under), start(under), end(over), start(over)], 'fill-link'));
+      const place = findPlace(BAND_LABEL, [end(under), start(under), end(over), start(over)], taken);
+      if (place) texts.push(put(BAND_LABEL, place, 'fill-link'));
     }
     return texts;
   }
@@ -273,14 +276,8 @@ export function WeeklyLine({
           ))}
           <ReferenceLine y={scale.bottom} stroke="var(--border)" />
           {band && <ReferenceArea y1={band.low - bandRoom} y2={band.high + bandRoom} fill="var(--series)" fillOpacity={0.12} />}
-          {gaps.map(({ from, to }) => (
-            <ReferenceArea
-              key={from}
-              x1={Math.max(from - 0.5, edges[0])}
-              x2={Math.min(to + 0.5, edges[1])}
-              fill={`url(#${id}hatch)`}
-              fillOpacity={1}
-            />
+          {hatches.map(({ from, to }) => (
+            <ReferenceArea key={from} x1={from} x2={to} fill={`url(#${id}hatch)`} fillOpacity={1} />
           ))}
           {limit !== null && <ReferenceLine y={limit} stroke="var(--limit)" strokeWidth={1.5} strokeDasharray="4 5" />}
           <Line
@@ -303,20 +300,17 @@ export function WeeklyLine({
                 {scaleTexts[i]}
               </text>
             ))}
-            {/* The five weeks of 7 d can each have its date, when there is room. */}
-            {namedWeeks(weeks.length, context ? weekWidth : undefined)
-              .map((week) => weeks[week])
-              .map(({ week, date }) => (
-                <text
-                  key={date}
-                  x={x(week)}
-                  y={plotBottom + DATES_ROOM - 6}
-                  textAnchor={week === 0 ? 'start' : week === weeks.length - 1 ? 'end' : 'middle'}
-                  className="fill-muted-foreground"
-                >
-                  {weeks.length > WEEKS_IN_A_YEAR && week < weeks.length - 1 ? `${formatShortMonth(date)} ${date.slice(0, 4)}` : formatShortDay(date)}
-                </text>
-              ))}
+            {namedWeeks(weeks.length, weekWidth, Math.max(...dates.map((date) => date.length))).map((week) => (
+              <text
+                key={week}
+                x={x(week)}
+                y={plotBottom + DATES_ROOM - 6}
+                textAnchor={week === 0 ? 'start' : week === weeks.length - 1 ? 'end' : 'middle'}
+                className="fill-muted-foreground"
+              >
+                {dates[week]}
+              </text>
+            ))}
             {gapLabels()}
             {labels()}
             {withStages && <StageBands stages={placed} top={plotBottom + DATES_ROOM + 4} />}
