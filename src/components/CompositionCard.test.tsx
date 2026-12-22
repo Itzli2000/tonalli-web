@@ -33,11 +33,16 @@ describe('CompositionCard', () => {
     expect(headline('Masa muscular')).toHaveTextContent('Masa muscular0.7 kg másEn 12 semanasAhora 38.9 kg');
   });
 
-  it('says "Igual" without a change, and "Sin datos" without one to say', () => {
+  it('says "Igual" without a change', () => {
     draw({ composition: withChange({ delta: 0, weeks: 1 }, null) });
     expect(headline('Masa grasa')).toHaveTextContent('IgualEn 1 semanaAhora 16.1 kg');
-    expect(headline('Masa muscular')).toHaveTextContent('Masa muscularSin datosAhora 38.9 kg');
-    expect(headline('Masa muscular')).not.toHaveTextContent('semana');
+  });
+
+  it('with one week of data has its value as the headline, and says why there is no change', () => {
+    draw({ composition: withChange(null, null) });
+    expect(headline('Masa grasa')).toHaveTextContent(/^Masa grasa16\.1 kgUna sola semana con datos en este periodo$/);
+    expect(headline('Masa muscular')).toHaveTextContent(/^Masa muscular38\.9 kgUna sola semana con datos en este periodo$/);
+    expect(screen.queryByText('Sin datos')).not.toBeInTheDocument();
   });
 
   it('says where each mass comes from, and names the stages only with them', () => {

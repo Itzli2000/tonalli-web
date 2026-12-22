@@ -72,6 +72,14 @@ export function formatAgo(instant: Date, now: Date): string {
 
 const sameYear = (day: string, other: string) => day.slice(0, 4) === other.slice(0, 4);
 
+/** "hoy a la 1:05", "ayer a las 4:10" or "el 12 de enero a las 4:10", with the year in another one. */
+export function formatPastMoment(instant: Date, now: Date): string {
+  const { day, time } = inMexicoCity(instant);
+  const today = inMexicoCity(now).day;
+  const date = day === today ? 'hoy' : day === addDays(today, -1) ? 'ayer' : `el ${formatPastDay(day, today)}`;
+  return `${date} ${time.startsWith('1:') ? 'a la' : 'a las'} ${time}`;
+}
+
 /** "10 de agosto", or "10 de agosto de 2025" in another year. */
 export function formatPastDay(day: string, today: string): string {
   return sameYear(day, today) ? formatDay(day) : `${formatDay(day)} de ${day.slice(0, 4)}`;

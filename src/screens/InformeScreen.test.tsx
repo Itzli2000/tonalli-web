@@ -51,7 +51,7 @@ describe('InformeScreen', () => {
     expect(figures('HRV \\(SDNN\\)')).toEqual(['47 ms', '49 ms', '+2 ms']);
     expect(figures('Sesiones de fuerza')).toEqual(['2.4', '3.2', '+0.8']);
     expect(figures('Series')).toEqual(['38', '41', '+3']);
-    expect(screen.getByText('Promedios de cada periodo. El cambio de la grasa va en puntos porcentuales.')).toBeInTheDocument();
+    expect(screen.getByText('Promedios de cada periodo. El cambio de la grasa corporal va en puntos porcentuales.')).toBeInTheDocument();
   });
 
   it('a row without enough data says so, and the others compare', async () => {
@@ -188,7 +188,7 @@ describe('InformeScreen', () => {
       expect(screen.getByText('13 may al 27 oct 2024, 24 semanas')).toBeInTheDocument();
       expect(screen.getByText('4 nov 2024 a hoy, 110 semanas')).toBeInTheDocument();
       expect(screen.queryByRole('radiogroup', { name: 'Periodo' })).not.toBeInTheDocument();
-      expect(screen.getByText('El cambio de la grasa va en puntos porcentuales.')).toBeInTheDocument();
+      expect(screen.getByText('El cambio de la grasa corporal va en puntos porcentuales.')).toBeInTheDocument();
     });
 
     it('the first option of Antes compares a stage with its own first week, and the stage of Ahora is disabled there', async () => {
@@ -313,8 +313,22 @@ describe('InformeScreen', () => {
       expect(screen.getByRole('radio', { name: 'Periodos' })).toBeChecked();
       expect(screen.getByRole('radio', { name: 'Todo' })).toBeChecked();
       expect(reportCalls(fetchMock).at(-1)).toBe('/report?period=all');
+      // The link is gone: the focus goes to the choice it made, not to the page.
+      expect(screen.getByRole('radio', { name: 'Periodos' })).toHaveFocus();
       // As the toggle: "Back" leaves the report.
       expect(router.state.historyAction).toBe('REPLACE');
+    });
+
+    it('moves the focus from its link without scrolling the page', async () => {
+      answer();
+      open('/informe?vista=etapas');
+      await screen.findByRole('table');
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+      await userEvent.click(toAll()!);
+      const periods = screen.getByRole('radio', { name: 'Periodos' });
+      const moved = focus.mock.contexts.indexOf(periods);
+      expect(focus.mock.calls[moved]).toEqual([{ preventScroll: true }]);
+      focus.mockRestore();
     });
 
     it('a name of 60 characters fits in its list: it is cut, and the list keeps the width of the screen', async () => {

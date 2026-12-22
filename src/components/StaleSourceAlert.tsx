@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import type { Home } from '@/api/home';
 import { Alert, AlertTitle } from '@/components/ui/alert';
-import { addDays, formatDay, inMexicoCity } from '@/dates';
+import { formatPastMoment } from '@/dates';
 import { useKeepPeriod } from '@/hooks/use-period';
 
 type StaleSource = Home['staleSources'][number];
@@ -10,11 +10,7 @@ function message({ source, lastDataAt }: StaleSource, now: Date): string {
   // Hevy's last data is the last workout, which can be old only because of rest.
   if (source === 'hevy') return 'Hevy no se está sincronizando';
   if (lastDataAt === null) return 'Salud no manda datos';
-  const last = inMexicoCity(new Date(lastDataAt));
-  const today = inMexicoCity(now).day;
-  const day =
-    last.day === today ? 'hoy' : last.day === addDays(today, -1) ? 'ayer' : `el ${formatDay(last.day)}`;
-  return `Salud no manda datos desde ${day} ${last.time.startsWith('1:') ? 'a la' : 'a las'} ${last.time}`;
+  return `Salud no manda datos desde ${formatPastMoment(new Date(lastDataAt), now)}`;
 }
 
 /** Says that a source is behind and leads to Ajustes, where the sources are. */

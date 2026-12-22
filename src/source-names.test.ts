@@ -25,6 +25,7 @@ describe('the words of the sources', () => {
 
   it.each([
     ['2026-01-15T07:10:00.000Z', 'Último dato hoy a la 1:10'],
+    ['2026-01-14T07:05:00.000Z', 'Último dato ayer a la 1:05'],
     ['2026-01-13T10:10:00.000Z', 'Último dato el 13 de enero a las 4:10'],
     ['2025-12-20T10:10:00.000Z', 'Último dato el 20 de diciembre de 2025 a las 4:10'],
   ])('says when a late Health last sent data: %s', (lastDataAt, line) => {

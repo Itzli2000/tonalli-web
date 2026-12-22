@@ -1,5 +1,5 @@
 import { ChevronLeft } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { getReport, type Report } from '@/api/report';
 import { getStages, type Stage } from '@/api/stages';
@@ -30,6 +30,7 @@ export function InformeScreen() {
   const back = reportOrigin(search);
   useCorrectOrigin(back.from);
   const view = readView(params);
+  const periodsItem = useRef<HTMLButtonElement>(null);
 
   function changeView(next: ReportView) {
     const address = new URLSearchParams(params);
@@ -58,10 +59,10 @@ export function InformeScreen() {
         onValueChange={(value) => (value === 'periodos' || value === 'etapas') && changeView(value)}
         className="mx-2 w-fit"
       >
-        <ToggleGroupItem value="periodos" className="h-11 px-4 text-[15px] font-normal">Periodos</ToggleGroupItem>
+        <ToggleGroupItem ref={periodsItem} value="periodos" className="h-11 px-4 text-[15px] font-normal">Periodos</ToggleGroupItem>
         <ToggleGroupItem value="etapas" className="h-11 px-4 text-[15px] font-normal">Etapas</ToggleGroupItem>
       </ToggleGroup>
-      {view === 'periodos' ? <PeriodsView /> : <StagesView />}
+      {view === 'periodos' ? <PeriodsView /> : <StagesView onLeave={() => periodsItem.current?.focus({ preventScroll: true })} />}
     </>
   );
 }
@@ -92,12 +93,13 @@ function Failed({ retry, what = 'el informe' }: { retry: () => void; what?: stri
   );
 }
 
-function StagesView() {
+/** `onLeave` runs when a link of the view leaves it: the link goes away, so the focus must move. */
+function StagesView({ onLeave }: { onLeave: () => void }) {
   const [today] = useState(() => inMexicoCity(new Date()).day);
   const { state, retry } = usePeriodData(getStages, 'stages');
   if (state.kind === 'loading') return <Loading />;
   if (state.kind === 'error') return <Failed retry={retry} what="tus etapas" />;
-  return state.data.length === 0 ? <NoStages /> : <Stages stages={state.data} today={today} />;
+  return state.data.length === 0 ? <NoStages /> : <Stages stages={state.data} today={today} onLeave={onLeave} />;
 }
 
 /** The same title, and the way to make one, in place of the lists and the table. */
@@ -120,7 +122,7 @@ function NoStages() {
   );
 }
 
-function Stages({ stages, today }: { stages: Stage[]; today: string }) {
+function Stages({ stages, today, onLeave }: { stages: Stage[]; today: string; onLeave: () => void }) {
   const [params, setParams] = useSearchParams();
   const choice = readStages(params, stages, today);
   // A stage that no longer exists, or a default written, is corrected in the address.
@@ -139,16 +141,16 @@ function Stages({ stages, today }: { stages: Stage[]; today: string }) {
       <StagePicker stages={stages} choice={choice} onChange={change} sides={state.kind === 'ready' ? state.data : null} today={today} />
       {state.kind === 'loading' && <Loading />}
       {state.kind === 'error' && <Failed retry={retry} />}
-      {state.kind === 'ready' && state.data.kind === 'average' && <AveragesLine today={today} />}
+      {state.kind === 'ready' && state.data.kind === 'average' && <AveragesLine today={today} onLeave={onLeave} />}
       {state.kind === 'ready' && (
-        <ReportCard report={state.data} note={state.data.kind === 'first_last' ? FIRST_LAST_NOTE : 'El cambio de la grasa va en puntos porcentuales.'} />
+        <ReportCard report={state.data} note={state.data.kind === 'first_last' ? FIRST_LAST_NOTE : 'El cambio de la grasa corporal va en puntos porcentuales.'} />
       )}
     </>
   );
 }
 
 /** What two stages compare, and the way to the start against today: "Periodos" in "Todo". */
-function AveragesLine({ today }: { today: string }) {
+function AveragesLine({ today, onLeave }: { today: string; onLeave: () => void }) {
   const [params] = useSearchParams();
   const periods = new URLSearchParams(params);
   ['vista', 'ahora', 'antes'].forEach((name) => periods.delete(name));
@@ -158,7 +160,7 @@ function AveragesLine({ today }: { today: string }) {
       Compara el promedio de cada etapa. Para ver tu inicio contra hoy, usa{' '}
       {/* A link inside a sentence: the invisible strip over and under it makes it 44 px to the finger. */}
       <Button asChild variant="link" className="relative h-auto p-0 text-[13px] font-normal after:absolute after:inset-x-0 after:-inset-y-3.5">
-        <Link to={{ search }} replace preventScrollReset>
+        <Link to={{ search }} replace preventScrollReset onClick={onLeave}>
           Periodos → Todo
         </Link>
       </Button>
@@ -167,7 +169,7 @@ function AveragesLine({ today }: { today: string }) {
   );
 }
 
-const FIRST_LAST_NOTE = 'Cada cifra es de una sola semana. Si un dato usa otras, lo dice bajo su nombre. El cambio de la grasa va en puntos porcentuales.';
+const FIRST_LAST_NOTE = 'Cada cifra es de una sola semana. Si un dato usa otras, lo dice bajo su nombre. El cambio de la grasa corporal va en puntos porcentuales.';
 
 function ReportCard({ report, note }: { report: Report; note: string }) {
   return (
@@ -207,7 +209,7 @@ function Periods({ report }: { report: Report }) {
           )
           : 'Aún no hay una semana completa en este periodo.'}
       </p>
-      <ReportCard report={report} note={kind === 'first_last' ? FIRST_LAST_NOTE : 'Promedios de cada periodo. El cambio de la grasa va en puntos porcentuales.'} />
+      <ReportCard report={report} note={kind === 'first_last' ? FIRST_LAST_NOTE : 'Promedios de cada periodo. El cambio de la grasa corporal va en puntos porcentuales.'} />
     </>
   );
 }

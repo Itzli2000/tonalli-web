@@ -20,6 +20,13 @@ describe('WeightAlertBanner', () => {
     expect(banner.textContent?.match(/\d+(\.\d+)?/g)).toEqual(['4', '77.5']);
   });
 
+  it('once closed tells the screen, which moves the focus', async () => {
+    const onClose = vi.fn();
+    render(<WeightAlertBanner alert={alert} now={inMexico('2026-01-18T23:00:00')} onClose={onClose} />);
+    await close();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('closes, and stays closed the rest of the week', async () => {
     const { unmount } = open();
     await close();

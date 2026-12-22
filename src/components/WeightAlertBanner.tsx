@@ -6,14 +6,22 @@ import { Button } from '@/components/ui/button';
 import { upToTwo } from '@/numbers';
 import { closeAlert, isAlertClosed } from '@/weight-alert-closed';
 
+interface Props {
+  alert: NonNullable<Home['weightAlert']>;
+  now?: Date;
+  /** The button goes away with the banner: the screen moves the focus. */
+  onClose?: () => void;
+}
+
 /** Says that the weekly weight has been above the limit for some weeks. Closed, it is gone until Monday. */
-export function WeightAlertBanner({ alert, now = new Date() }: { alert: NonNullable<Home['weightAlert']>; now?: Date }) {
+export function WeightAlertBanner({ alert, now = new Date(), onClose }: Props) {
   const [closed, setClosed] = useState(() => isAlertClosed(now));
   if (closed) return null;
 
   function close() {
     closeAlert(now);
     setClosed(true);
+    onClose?.();
   }
 
   return (

@@ -155,6 +155,18 @@ describe('InicioScreen', () => {
     expect(screen.getByText('Salud no manda datos')).toBeInTheDocument();
   });
 
+  it('after closing the alert moves the focus to the title of the screen, without scrolling', async () => {
+    mockFetch({ status: 200, body: alertHome });
+    open();
+    const button = await screen.findByRole('button', { name: 'Cerrar aviso' });
+    const title = screen.getByRole('heading', { level: 1, name: 'Inicio' });
+    const focus = vi.spyOn(title, 'focus');
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(title).toHaveFocus();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
   it('moves everything once until the page reloads, and only if motion is welcome', async () => {
     const moving = () => document.querySelectorAll('[class*="motion-safe:"]').length;
     mockFetch({ status: 200, body: makeHome() }, { status: 200, body: makeHome() });

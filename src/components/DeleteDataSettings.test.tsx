@@ -54,7 +54,7 @@ describe('DeleteDataSettings', () => {
     expect(cancel()).toHaveFocus();
   });
 
-  it.each(['', 'BORRAR', 'borrar todo', 'Borrar Todo', 'BORRAR TODO ', ' BORRAR TODO'])(
+  it.each(['', 'BORRAR', 'borrar todo', 'borrar todo ', 'Borrar Todo', 'BORRAR  TODO'])(
     'keeps "Borrar todo" disabled with %j, and sends nothing',
     async (text) => {
       const { fetchMock } = await ready();
@@ -70,6 +70,31 @@ describe('DeleteDataSettings', () => {
     await userEvent.type(field(), 'BORRAR TODO');
     expect(confirm()).toBeEnabled();
     expect(confirm()).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  // Phone keyboards add a space after the last word.
+  it.each(['BORRAR TODO ', ' BORRAR TODO'])('takes %j, and sends exactly the confirmation', async (text) => {
+    const { fetchMock, onDeleted } = await ready({ status: 204 });
+    await userEvent.type(field(), text);
+    await userEvent.click(confirm());
+    expect(onDeleted).toHaveBeenCalledTimes(1);
+    expect(JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ confirm: 'BORRAR TODO' });
+  });
+
+  it.each<[string, FakeAnswer, number]>([
+    ['the network fails', new Error('offline'), 1],
+    ['the answer has no code of the API', { status: 502, body: {} }, 1],
+    ['the API says it is busy', { status: 409, body: { error: 'SYNC_IN_PROGRESS', message: '' } }, 0],
+    ['the API answers an error', { status: 500, body: { error: 'INTERNAL', message: '' } }, 0],
+  ])('tells the screen that the data may be gone only when the answer was lost: %s', async (_, answer, times) => {
+    const onUnconfirmed = vi.fn();
+    mockRoutes({ '/data': answer });
+    render(<DeleteDataSettings onUnconfirmed={onUnconfirmed} />);
+    await open();
+    await userEvent.type(field(), 'BORRAR TODO');
+    await userEvent.click(confirm());
+    await screen.findByRole('alert');
+    expect(onUnconfirmed).toHaveBeenCalledTimes(times);
   });
 
   it('sends one request when tapped twice before the screen changes', async () => {

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Body } from '@/api/body';
@@ -174,7 +174,7 @@ describe('CuerpoScreen', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
     open();
     expect(screen.getByRole('heading', { level: 1, name: 'Cuerpo' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Cargando tu peso y tu grasa…');
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando tu peso, tu grasa y tu músculo…');
     expect(screen.getByRole('status').querySelectorAll('[data-slot=card]')).toHaveLength(4);
     expect(screen.getByRole('radiogroup', { name: 'Periodo' })).toBeInTheDocument();
   });
@@ -182,7 +182,7 @@ describe('CuerpoScreen', () => {
   it('if it fails offers to try again', async () => {
     mockFetch({ status: 500, body: { error: 'INTERNAL' } }, { status: 200, body: makeBody() });
     open();
-    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar tu peso y tu grasa');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar tu peso, tu grasa y tu músculo');
     expect(screen.getByRole('radiogroup', { name: 'Periodo' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Peso' })).toBeInTheDocument();
@@ -202,7 +202,7 @@ describe('CuerpoScreen', () => {
     await screen.findByRole('heading', { level: 2, name: 'Peso' });
     fetchMock.mockImplementationOnce(() => new Promise(() => {}));
     await userEvent.click(screen.getByRole('radio', { name: '30 días' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Cargando tu peso y tu grasa…');
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando tu peso, tu grasa y tu músculo…');
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: '30 días' })).toBeChecked();
     expect(fetchMock).toHaveBeenLastCalledWith('/body?period=30d', expect.anything());
@@ -257,6 +257,8 @@ describe('CuerpoScreen', () => {
       expect(grey('Grasa')).toHaveLength(4);
       expect(within(card('Peso')).getByText(NOTE)).toBeInTheDocument();
       expect(screen.getAllByText(NOTE)).toHaveLength(1);
+      expect(within(card('Composición')).getAllByText('Una sola semana con datos en este periodo')).toHaveLength(2);
+      expect(card('Composición')).not.toHaveTextContent(/kg (más|menos)/);
       expect(screen.queryByText(/Promedio de las|franja/)).not.toBeInTheDocument();
     });
 
@@ -298,8 +300,13 @@ describe('CuerpoScreen', () => {
   });
 
   it.each(['/cuerpo?periodo=30d', '/cuerpo?periodo=todo'])('the latest analysis is the same in any period (%s)', async (address) => {
+    const rows = () => within(card('Último análisis')).getAllByRole('row').map((row) => row.textContent);
+    await show(makeBody());
+    const inDefaultPeriod = rows();
+    expect(inDefaultPeriod).toHaveLength(8);
+    cleanup();
     await show(makeBody({ weight: noWeeks, usualRange: null, bodyFat: noWeeks, change: null }), address);
-    expect(within(card('Último análisis')).getAllByRole('row')).toHaveLength(8);
+    expect(rows()).toEqual(inDefaultPeriod);
   });
 
   it('with "Comparar" the composition has its table', async () => {
