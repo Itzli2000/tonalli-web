@@ -3,11 +3,13 @@ import { Link } from 'react-router';
 import type { Body } from '@/api/body';
 import { comparedWeeks, type ComparisonKind } from '@/change';
 import { CompositionLines } from '@/charts/CompositionLines';
+import { isDrawn } from '@/charts/is-drawn';
 import { ComparisonTable } from '@/components/ComparisonTable';
+import { HollowDotNote } from '@/components/HollowDotNote';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty';
-import { formatShortPastDay } from '@/dates';
+import { formatShortPastDay, weekStart } from '@/dates';
 import { useKeepPeriod } from '@/hooks/use-period';
 import { oneDecimal } from '@/numbers';
 
@@ -21,6 +23,8 @@ interface CompositionCardProps {
   asOf: string;
   /** Whether the CSV of the scale was ever uploaded. */
   uploaded: boolean;
+  /** The first day with muscle mass in the whole history; null without any. */
+  muscleMassSince: string | null;
   animate: boolean;
   /** Notes of the screen that go with these charts. */
   children?: ReactNode;
@@ -55,11 +59,9 @@ function Invitation() {
   );
 }
 
-function Masses({ composition: { fatMass, muscleMass }, stages, comparisonKind, asOf, animate, children }: Omit<CompositionCardProps, 'uploaded'>) {
+function Masses({ composition: { fatMass, muscleMass }, stages, comparisonKind, asOf, muscleMassSince, animate, children }: Omit<CompositionCardProps, 'uploaded'>) {
   const [stagesNote, setStagesNote] = useState<string | null>(null);
-  const points = muscleMass.series?.points ?? [];
-  // Weeks without data before the first one with it: the CSV starts there.
-  const start = points.findIndex(({ value }) => value !== null);
+  const csvStart = weekTheCsvStarts(muscleMass.series, muscleMassSince);
   const hollow = [fatMass, muscleMass].some(({ series }) => series?.points.some(({ value, lowConfidence }) => value !== null && lowConfidence));
   return (
     <CardContent>
@@ -71,29 +73,31 @@ function Masses({ composition: { fatMass, muscleMass }, stages, comparisonKind, 
       {comparisonKind && <Compared fatMass={fatMass} muscleMass={muscleMass} kind={comparisonKind} asOf={asOf} />}
       <div className="flex flex-col gap-1.5 text-[13px] leading-normal text-muted-foreground">
         <p>La masa grasa sale de tu peso y tu grasa en Salud; la muscular, del CSV de tu báscula.</p>
-        {start > 0 && <p>Tu CSV empieza la semana del {formatShortPastDay(points[start].date, asOf)}: antes no hay masa muscular.</p>}
-        {stages.length > 0 && <p>{['Abajo, tus etapas.', stagesNote].filter(Boolean).join(' ')}</p>}
+        {csvStart && <p>Tu CSV empieza la semana del {formatShortPastDay(csvStart, asOf)}: antes no hay masa muscular.</p>}
+        {/* The bands are under the muscle chart: without it there are none. */}
+        {stages.length > 0 && isDrawn(muscleMass) && <p>{['Abajo, tus etapas.', stagesNote].filter(Boolean).join(' ')}</p>}
         {children}
-        {hollow && (
-          <p className="flex items-center gap-2">
-            <svg aria-hidden="true" width={10} height={10} className="shrink-0">
-              <circle cx={5} cy={5} r={4} strokeWidth={2} className="fill-card stroke-series" />
-            </svg>
-            Semana con menos de 3 pesajes.
-          </p>
-        )}
+        {hollow && <HollowDotNote readings="pesajes" />}
       </div>
     </CardContent>
   );
 }
 
-/** The change of one mass in the period, in words: not signs or colors. */
-function Headline({ name, metric: { latest, change } }: { name: string; metric: Mass }) {
+/** The Monday of the week of the first day with muscle mass, when the chart has weeks before it; null otherwise. */
+function weekTheCsvStarts(series: Mass['series'], since: string | null): string | null {
+  if (!series || !since || since > series.range.to) return null;
+  const monday = weekStart(since);
+  return monday > series.range.from ? monday : null;
+}
+
+/** The change of one mass in the period, in words: not signs or colors. Without a week with data, its latest is older. */
+function Headline({ name, metric }: { name: string; metric: Mass }) {
+  const { latest, change } = metric;
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <dt className="text-[13px] text-muted-foreground">{name}</dt>
       <dd className="text-[22px] leading-tight font-semibold tabular-nums">{change ? changeWords(change.delta) : 'Sin datos'}</dd>
-      {latest && (
+      {latest && isDrawn(metric) && (
         <dd className="text-[13px] leading-normal text-muted-foreground tabular-nums">
           {change && (
             <span className="block">

@@ -2,9 +2,11 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { getBody, type Body } from '@/api/body';
 import { useFirstTime } from '@/charts/first-time';
+import { isDrawn } from '@/charts/is-drawn';
 import { WeeklyLine } from '@/charts/WeeklyLine';
 import { CardFigure } from '@/components/CardFigure';
 import { ComparisonFigures } from '@/components/ComparisonFigures';
+import { HollowDotNote } from '@/components/HollowDotNote';
 import { CompositionCard } from '@/components/CompositionCard';
 import { PeriodBar } from '@/components/PeriodBar';
 import { ScreenTitle } from '@/components/ScreenTitle';
@@ -23,7 +25,7 @@ import { apiQuery } from '@/period';
 /** One column, or two from xl, where the title and the figure of a card fit in a line. */
 const cardsClass = 'grid gap-4 lg:px-2 xl:grid-cols-2 xl:gap-5';
 
-/** Cuerpo: weight and body fat, week by week, in the period of the address. */
+/** Cuerpo: weight, body fat and composition, week by week, in the period of the address. */
 export function CuerpoScreen() {
   const [period, setPeriod] = usePeriod();
   const { state, retry } = usePeriodData(() => getBody(period), apiQuery(period));
@@ -87,8 +89,8 @@ function Report({ body: { weight, bodyFat, composition, scaleLatest, comparison,
   const [stagesNote, setStagesNote] = useState<string | null>(null);
   // In 7 d one note explains the grey weeks: in the first card that draws them.
   const greyNote = <p>{GREY_WEEKS}</p>;
-  const notedInWeight = isDrawn(weight) && weight.context !== null;
-  const notedInFat = !notedInWeight && isDrawn(bodyFat) && bodyFat.context !== null;
+  const notedInWeight = hasChart(weight) && weight.context !== null;
+  const notedInFat = !notedInWeight && hasChart(bodyFat) && bodyFat.context !== null;
   return (
     <div className={cardsClass}>
       <WeeklyCard
@@ -141,9 +143,10 @@ function Report({ body: { weight, bodyFat, composition, scaleLatest, comparison,
         comparisonKind={comparison?.kind ?? null}
         asOf={asOf}
         uploaded={scaleLatest !== null}
+        muscleMassSince={scaleLatest?.muscleMassSince ?? null}
         animate={animate && inOneRow}
       >
-        {!notedInWeight && !notedInFat && composition.muscleMass.context !== null && greyNote}
+        {!notedInWeight && !notedInFat && [composition.fatMass, composition.muscleMass].some(hasGreyPoints) && greyNote}
       </CompositionCard>
     </div>
   );
@@ -153,8 +156,12 @@ const GREY_WEEKS = 'Una semana es un solo punto. Las cuatro anteriores van en gr
 
 type Metric = Pick<Body['weight'], 'latest' | 'average' | 'series' | 'context'>;
 
-/** Whether a card has its chart: a week of the period with data. The latest week can be before the period. */
-const isDrawn = ({ latest, series }: Metric) => latest !== null && series !== null && series.points.some(({ value }) => value !== null);
+/** Whether a card has its chart. The latest week can be before the period. */
+const hasChart = (metric: Metric) => metric.latest !== null && isDrawn(metric);
+
+/** Whether the chart of a mass is there and has a week before the period to draw in grey. */
+const hasGreyPoints = ({ series, context }: Body['composition']['fatMass']) =>
+  isDrawn({ series }) && context !== null && context.points.some(({ value }) => value !== null);
 
 /** "0.6 puntos menos que hace 12 semanas.": words, not signs or colors. */
 function changeText({ delta, weeks }: NonNullable<Body['bodyFat']['change']>): string {
@@ -199,7 +206,7 @@ function WeeklyCard({ metric, compared, children, ...chart }: WeeklyCardProps) {
           )}
         </CardAction>
       </CardHeader>
-      {latest && series && isDrawn(metric) ? (
+      {latest && series && hasChart(metric) ? (
         <CardContent>
           <WeeklyLine series={series} context={context} {...chart} />
           {compared}
@@ -212,14 +219,7 @@ function WeeklyCard({ metric, compared, children, ...chart }: WeeklyCardProps) {
               </p>
             )}
             {children}
-            {series.points.some(({ value, lowConfidence }) => value !== null && lowConfidence) && (
-              <p className="flex items-center gap-2">
-                <svg aria-hidden="true" width={10} height={10} className="shrink-0">
-                  <circle cx={5} cy={5} r={4} strokeWidth={2} className="fill-card stroke-series" />
-                </svg>
-                Semana con menos de 3 {readings}.
-              </p>
-            )}
+            {series.points.some(({ value, lowConfidence }) => value !== null && lowConfidence) && <HollowDotNote readings={readings} />}
           </div>
         </CardContent>
       ) : (
@@ -251,6 +251,16 @@ function Loading() {
             </CardContent>
           </Card>
         ))}
+        {/* Composición: the headline, its two charts and their notes. */}
+        <Card>
+          <Skeleton className="h-10.75 w-52" />
+          <CardContent>
+            <Skeleton className="h-23" />
+            <Skeleton className="h-46" />
+            <Skeleton className="h-58" />
+            <Skeleton className="h-11.25 w-3/4" />
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

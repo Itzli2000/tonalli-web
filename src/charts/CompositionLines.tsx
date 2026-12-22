@@ -1,5 +1,6 @@
 import type { Body } from '@/api/body';
 import { Empty, EmptyDescription } from '@/components/ui/empty';
+import { isDrawn } from './is-drawn';
 import { WeeklyLine } from './WeeklyLine';
 
 type Mass = Body['composition']['fatMass'];
@@ -37,7 +38,7 @@ function MassLine({ name, metric: { series, context }, missing, ...chart }: Mass
   return (
     <div className="flex flex-col gap-1">
       <h3 className="text-[13px] font-medium">{name}</h3>
-      {series?.points.some(({ value }) => value !== null) ? (
+      {series && isDrawn({ series }) ? (
         <WeeklyLine name={name} unit="kg" readings="pesajes" series={series} context={context} missingText={missing} short {...chart} />
       ) : (
         <Empty>

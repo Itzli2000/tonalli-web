@@ -844,6 +844,11 @@ export interface components {
             lastMeasuredAt: string;
             /** @description More than 45 days without an upload, even if a later one failed (GET /sources answers error then). */
             behind: boolean;
+            /**
+             * Format: date
+             * @description The first day with muscle mass in the whole history, whatever the period; null without any.
+             */
+            muscleMassSince: string | null;
             /** @description The 7 metrics of the scale, always in the same order. */
             metrics: components["schemas"]["ScaleMetricDto"][];
         };

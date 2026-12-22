@@ -10,7 +10,7 @@ type Change = Composition['fatMass']['change'];
 const draw = (props: Partial<Parameters<typeof CompositionCard>[0]> = {}, address = '/cuerpo') =>
   render(
     <MemoryRouter initialEntries={[address]}>
-      <CompositionCard composition={composition} stages={[]} comparisonKind={null} asOf="2026-01-18" uploaded animate={false} {...props} />
+      <CompositionCard composition={composition} stages={[]} comparisonKind={null} asOf="2026-01-18" uploaded muscleMassSince="2025-06-02" animate={false} {...props} />
     </MemoryRouter>,
   );
 const headline = (name: string) => screen.getByText(name, { selector: 'dt' }).parentElement!;
@@ -61,15 +61,36 @@ describe('CompositionCard', () => {
     expect(screen.getByText('Semana con menos de 3 pesajes.')).toBeInTheDocument();
   });
 
-  it('says in which week the CSV starts when muscle mass starts after the period does', () => {
-    const body = makeBody({ muscleMass: [...Array<null>(8).fill(null), 38.6, 38.7, 38.8, 38.8, 38.9] });
-    draw({ composition: body.composition });
-    expect(screen.getByText('Tu CSV empieza la semana del 15 dic 2025: antes no hay masa muscular.')).toBeInTheDocument();
+  /** Muscle mass only in the last five of the 13 weeks, which start on 2025-10-20. */
+  const partial = makeBody({ muscleMass: [...Array<null>(8).fill(null), 38.6, 38.7, 38.8, 38.8, 38.9] }).composition;
+  const NOTE = /Tu CSV empieza/;
+
+  it('says in which week the CSV starts when its first day is inside the period', () => {
+    draw({ composition: partial, muscleMassSince: '2025-11-05' });
+    expect(screen.getByText('Tu CSV empieza la semana del 3 nov 2025: antes no hay masa muscular.')).toBeInTheDocument();
   });
 
-  it('a later gap of the scale is not its start', () => {
-    draw({ composition: makeBody({ muscleMass: [38.6, null, ...Array<number>(11).fill(38.9)] }).composition });
-    expect(screen.queryByText(/Tu CSV empieza/)).not.toBeInTheDocument();
+  it.each([
+    ['older than the period, whatever its empty weeks', '2025-06-02'],
+    ['in the first week of the chart, with none before it', '2025-10-22'],
+    ['after the period', '2026-01-19'],
+    ['none', null],
+  ])('does not say where the CSV starts with a first day %s', (_, muscleMassSince) => {
+    draw({ composition: partial, muscleMassSince });
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+  });
+
+  it('a mass without a value in the period says only "Sin datos": its latest week is older', () => {
+    const { muscleMass } = makeBody({ muscleMass: Array<null>(13).fill(null) }).composition;
+    const older = { value: 38.1, weekStart: '2025-10-13', lowConfidence: false };
+    draw({ composition: { ...composition, muscleMass: { ...muscleMass, latest: older } } });
+    expect(headline('Masa muscular')).toHaveTextContent(/^Masa muscularSin datos$/);
+  });
+
+  it('does not say the stages are below when the muscle chart is not drawn', () => {
+    const { muscleMass } = makeBody({ muscleMass: Array<null>(13).fill(null) }).composition;
+    draw({ composition: { ...composition, muscleMass }, stages: [{ id: 'a', name: 'Etapa A', kind: 'other', startsOn: '2025-09-01', endsOn: null }] });
+    expect(screen.queryByText(/tus etapas/)).not.toBeInTheDocument();
   });
 
   it('before any upload shows only the invitation, with a link that keeps the period', () => {

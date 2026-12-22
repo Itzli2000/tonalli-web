@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Body } from '@/api/body';
-import { compared, emptyBody, makeBody, makeSevenDays, noWeeks, notCompared, withComparison } from '../test/body';
+import { compared, emptyBody, makeBody, makeSevenDays, noWeeks, notCompared, scaleLatest, withComparison } from '../test/body';
 import { mockFetch } from '../test/mock-fetch';
 import { paragraph } from '../test/text';
 import { mockWideScreen } from '../test/wide-screen';
@@ -170,12 +170,12 @@ describe('CuerpoScreen', () => {
     expect(screen.queryByText('Aún no hay datos')).not.toBeInTheDocument();
   });
 
-  it('while it loads says so, under the title and with the place of both cards', () => {
+  it('while it loads says so, under the title and with the place of the three cards', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
     open();
     expect(screen.getByRole('heading', { level: 1, name: 'Cuerpo' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Cargando tu peso y tu grasa…');
-    expect(screen.getByRole('status').querySelectorAll('[data-slot=card]')).toHaveLength(2);
+    expect(screen.getByRole('status').querySelectorAll('[data-slot=card]')).toHaveLength(3);
     expect(screen.getByRole('radiogroup', { name: 'Periodo' })).toBeInTheDocument();
   });
 
@@ -315,6 +315,30 @@ describe('CuerpoScreen', () => {
     body.bodyFat.context = null;
     await show(body, '/cuerpo?periodo=7d');
     expect(within(card('Composición')).getByText(note)).toBeInTheDocument();
+  });
+
+  it('takes the week where the CSV starts from the latest analysis', async () => {
+    const body = makeBody({ scaleLatest: { ...scaleLatest, muscleMassSince: '2025-12-17' } });
+    await show(body);
+    expect(within(card('Composición')).getByText(/Tu CSV empieza la semana del 15 dic 2025/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['only its fat mass has grey points', 'fatMass', 1],
+    ['only its muscle mass has them', 'muscleMass', 1],
+    ['its weeks before are all empty', null, 0],
+  ] as const)('in 7 d, when no card above explains the grey weeks and %s', async (_, grey, notes) => {
+    const body = makeSevenDays();
+    const before = body.bodyFat.context!;
+    const empty = { ...before, points: before.points.map((point) => ({ ...point, value: null })) };
+    body.composition = {
+      fatMass: { ...body.composition.fatMass, context: grey === 'fatMass' ? before : empty },
+      muscleMass: { ...body.composition.muscleMass, context: grey === 'muscleMass' ? before : empty },
+    };
+    body.weight.context = null;
+    body.bodyFat.context = null;
+    await show(body, '/cuerpo?periodo=7d');
+    expect(screen.queryAllByText(/Las cuatro anteriores van en gris/)).toHaveLength(notes);
   });
 
   it('the composition moves with the second card, side by side only', async () => {
