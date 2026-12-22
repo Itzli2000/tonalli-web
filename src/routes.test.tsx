@@ -53,7 +53,7 @@ describe('routes', () => {
   it('opens the report without marking any section', async () => {
     openAt('/informe?de=actividad');
     await heading('Informe');
-    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: /^Cuerpo:/ })).toBeInTheDocument();
     expect(screen.getAllByRole('link').filter((link) => link.matches('[data-active=true], [aria-current=page]'))).toEqual([]);
   });
 
