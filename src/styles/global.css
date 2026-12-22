@@ -3,8 +3,16 @@
 @import "./theme.css";
 @import "./tonalli-theme.css";
 
-/* The .dark class (set from the system preference) switches the theme. */
+/* The .dark class (set by index.html and src/theme/theme.ts) switches the theme. */
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* Scrollbars and native controls follow the theme too. */
+:root {
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
+}
 
 /* Map the shadcn variables from theme.css to Tailwind utilities (bg-background, text-primary...). */
 @theme inline {

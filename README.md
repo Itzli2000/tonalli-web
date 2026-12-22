@@ -107,7 +107,13 @@ If the API renames or removes a field, `pnpm typecheck` fails wherever the web a
 
 `src/styles/theme.css` is generated from the Código Obsidiana shadcn preset (`@codigo-obsidiana/themes`). Do not edit it by hand: after updating that package, run `pnpm theme:generate` and commit the result. CI fails if the file is out of date.
 
-The app follows the system's light or dark preference.
+The theme is light, dark or the one of the system. It is saved in the API (`theme` in `/settings`), so it follows the user, and copied to the browser:
+
+- **First frame.** A script in the `<head>` of `index.html` reads the copy before anything is painted. Without a copy, the app follows the system.
+- **With a session,** the value of the API wins and refreshes the copy, unless the last choice could not be saved: then the copy wins and is saved again.
+- **Signing out** keeps the copy.
+
+`src/theme/theme.ts` has the rule. The script repeats it, and `theme.test.ts` checks that both give the same result.
 
 ## CI
 
