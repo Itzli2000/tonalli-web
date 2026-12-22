@@ -1,7 +1,8 @@
 import type { Report } from '@/api/report';
 import { duration, oneDecimal, upToOne, whole } from '@/numbers';
 
-export type ReportKey = Report['metrics'][number]['key'];
+/** The metrics that the table shows: the API also answers these three, which have no row yet. */
+export type ReportKey = Exclude<Report['metrics'][number]['key'], 'muscleMass' | 'fatMass' | 'visceralFat'>;
 
 /** How a metric of the report is named and written (design 6.1). */
 export interface ReportMetric {

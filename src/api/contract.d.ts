@@ -273,6 +273,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SourcesController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stages": {
         parameters: {
             query?: never;
@@ -303,6 +319,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["StagesController_update"];
+        trace?: never;
+    };
+    "/renpho/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RenphoController_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["DataController_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -349,10 +397,12 @@ export interface components {
         };
         ApiErrorDto: {
             /** @enum {string} */
-            error: "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "INVALID_INGEST_TOKEN" | "FORBIDDEN_ORIGIN" | "NOT_FOUND" | "RATE_LIMITED" | "PAYLOAD_TOO_LARGE" | "INVALID_PAYLOAD" | "INVALID_PERIOD" | "INVALID_HEVY_KEY" | "HEVY_UNAVAILABLE" | "HEVY_NOT_CONFIGURED" | "SYNC_IN_PROGRESS" | "STAGE_OVERLAP" | "INGEST_USER_UNRESOLVED" | "INTERNAL";
+            error: "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "INVALID_INGEST_TOKEN" | "FORBIDDEN_ORIGIN" | "NOT_FOUND" | "RATE_LIMITED" | "PAYLOAD_TOO_LARGE" | "INVALID_PAYLOAD" | "INVALID_PERIOD" | "INVALID_HEVY_KEY" | "HEVY_UNAVAILABLE" | "HEVY_NOT_CONFIGURED" | "SYNC_IN_PROGRESS" | "STAGE_OVERLAP" | "CONFIRMATION_REQUIRED" | "INGEST_USER_UNRESOLVED" | "INTERNAL";
             message: string;
             /** @description Only with STAGE_OVERLAP. */
             stage?: components["schemas"]["OverlappedStageDto"];
+            /** @description Only with INVALID_PAYLOAD of the scale CSV: the missing headers. */
+            details?: string[];
         };
         IngestReceiptDto: {
             /** @description True when this body was cleaned into the Health tables now. */
@@ -420,6 +470,8 @@ export interface components {
             stepsGoal: number;
             /** @description null when no limit is set. */
             weightLimitKg: number | null;
+            /** @description Weeks above the limit before the alert. */
+            alertWeeks: number;
             /** @enum {string} */
             theme: "system" | "light" | "dark";
         };
@@ -430,6 +482,8 @@ export interface components {
             stepsGoal?: number;
             /** @description null when no limit is set. */
             weightLimitKg?: number | null;
+            /** @description Weeks above the limit before the alert. */
+            alertWeeks?: number;
             /** @enum {string} */
             theme?: "system" | "light" | "dark";
         };
@@ -539,9 +593,13 @@ export interface components {
             gaps: components["schemas"]["GapDto"][];
         };
         WeightAlertDto: {
+            /** @description Complete weeks in a row above the limit, skipping those without weigh-ins. */
             weeksAbove: number;
             limitKg: number;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Monday of the first of those weeks.
+             */
             since: string;
         };
         StaleSourceDto: {
@@ -564,8 +622,9 @@ export interface components {
             weightSeries: components["schemas"]["SeriesDto"];
             /** @description Text for the user, in Spanish. */
             summary: string;
-            /** @description Always null until the alert exists (M8). */
+            /** @description null when the alert does not apply. */
             weightAlert: components["schemas"]["WeightAlertDto"] | null;
+            /** @description Health after 36 h without data; Hevy when its sync fails or has not run in 24 h. Never the scale. */
             staleSources: components["schemas"]["StaleSourceDto"][];
         };
         PeriodDto: {
@@ -737,6 +796,57 @@ export interface components {
             /** @description null with fewer than 2 weeks with data. */
             change: components["schemas"]["BodyFatChangeDto"] | null;
         };
+        CompositionMetricDto: {
+            /** @description The last complete week with data. */
+            latest: components["schemas"]["LatestWeekDto"] | null;
+            /** @description Average of the days with data in the weeks of the period. */
+            average: number | null;
+            /** @description The complete weeks of the period; null without any. */
+            series: components["schemas"]["SeriesDto"] | null;
+            /** @description Only in 7d: the four weeks before, to draw in grey. They count for nothing else. */
+            context: components["schemas"]["SeriesDto"] | null;
+            /** @description null without compare=previous. */
+            comparison: components["schemas"]["MetricComparisonDto"] | null;
+            /** @description null with fewer than 2 weeks with data. */
+            change: components["schemas"]["BodyFatChangeDto"] | null;
+        };
+        CompositionDto: {
+            /** @description Weight times body fat of the morning weigh-in, in kg. */
+            fatMass: components["schemas"]["CompositionMetricDto"];
+            /** @description From the scale, in kg. Same weeks as fatMass, null where there is no data. */
+            muscleMass: components["schemas"]["CompositionMetricDto"];
+        };
+        ScaleMetricDto: {
+            /** @enum {string} */
+            key: "visceral_fat" | "body_water_pct" | "muscle_mass_kg" | "bone_mass_kg" | "protein_pct" | "bmr_kcal" | "metabolic_age";
+            /** @description Of the latest day with a morning value; whole for BMR and metabolic age. */
+            value: number | null;
+            /** Format: date */
+            day: string | null;
+            /** @description value minus the one of previousDay. */
+            change: number | null;
+            /**
+             * Format: date
+             * @description The day closest to 30 days before, from 15 to 45; null without one.
+             */
+            previousDay: string | null;
+        };
+        ScaleLatestDto: {
+            /**
+             * Format: date-time
+             * @description The last upload of the scale CSV.
+             */
+            uploadedAt: string | null;
+            /**
+             * Format: date-time
+             * @description The last weigh-in in the uploads, of any hour.
+             */
+            lastMeasuredAt: string;
+            /** @description More than 45 days without an upload, even if a later one failed (GET /sources answers error then). */
+            behind: boolean;
+            /** @description The 7 metrics of the scale, always in the same order. */
+            metrics: components["schemas"]["ScaleMetricDto"][];
+        };
         StageSummaryDto: {
             /** Format: uuid */
             id: string;
@@ -765,6 +875,9 @@ export interface components {
             comparison: components["schemas"]["PeriodComparisonDto"] | null;
             weight: components["schemas"]["BodyWeightDto"];
             bodyFat: components["schemas"]["BodyFatDto"];
+            composition: components["schemas"]["CompositionDto"];
+            /** @description The latest analysis of the scale up to asOf, the same in every period; null before any upload. */
+            scaleLatest: components["schemas"]["ScaleLatestDto"] | null;
             /** @description The stages that touch the weeks of the period, oldest first, with their real dates. Empty in 7d and without a complete week. */
             stages: components["schemas"]["StageSummaryDto"][];
         };
@@ -1032,7 +1145,7 @@ export interface components {
              * @description sets is "Todas" of Entrenos: each set once.
              * @enum {string}
              */
-            key: "weight" | "bodyFat" | "steps" | "totalKcal" | "sleepMin" | "vo2max" | "restingHr" | "hrvSdnn" | "strengthSessions" | "sets";
+            key: "weight" | "bodyFat" | "muscleMass" | "fatMass" | "visceralFat" | "steps" | "totalKcal" | "sleepMin" | "vo2max" | "restingHr" | "hrvSdnn" | "strengthSessions" | "sets";
         };
         ReportDto: {
             /**
@@ -1046,8 +1159,37 @@ export interface components {
             before: components["schemas"]["ReportSideDto"];
             /** @description Ahora. */
             now: components["schemas"]["ReportSideDto"];
-            /** @description Always the 10, in this order: weight, bodyFat, steps, totalKcal, sleepMin, vo2max, restingHr, hrvSdnn, strengthSessions, sets. */
+            /** @description Always the 13, in this order: weight, bodyFat, muscleMass, fatMass, visceralFat, steps, totalKcal, sleepMin, vo2max, restingHr, hrvSdnn, strengthSessions, sets. */
             metrics: components["schemas"]["ReportMetricDto"][];
+        };
+        SourceDto: {
+            /** @enum {string} */
+            source: "health" | "hevy" | "renpho";
+            /**
+             * Format: date-time
+             * @description For the scale, its last upload.
+             */
+            lastDataAt: string | null;
+            /**
+             * Format: date-time
+             * @description Last sync that worked; only Hevy has one.
+             */
+            lastRunAt: string | null;
+            /**
+             * Format: date-time
+             * @description Last failure, even if a success came after.
+             */
+            lastErrorAt: string | null;
+            /**
+             * @description behind: Health 36 h without data, Hevy 24 h without a sync, the scale 45 days without an upload.
+             * @enum {string}
+             */
+            state: "ok" | "behind" | "error" | "never";
+            /**
+             * Format: date-time
+             * @description Only in the scale: its latest weigh-in.
+             */
+            lastMeasuredAt?: string | null;
         };
         StageDto: {
             /** Format: uuid */
@@ -1107,6 +1249,27 @@ export interface components {
              */
             endsOn?: string | null;
             note?: string | null;
+        };
+        RenphoUploadDto: {
+            rowsRead: number;
+            /** @description Rows without a readable date, time or value. */
+            rowsSkipped: number;
+            /** @description New weigh-ins. */
+            stored: number;
+            /** @description Weigh-ins already stored, plus rows that repeat one of the file. */
+            duplicate: number;
+            /**
+             * Format: date
+             * @description Local day of the first weigh-in of the file.
+             */
+            from: string | null;
+            /**
+             * Format: date
+             * @description Local day of the last one.
+             */
+            to: string | null;
+            /** @description The same file was already uploaded: it was not read again, so the counts are 0. */
+            duplicateFile: boolean;
         };
     };
     responses: never;
@@ -1900,7 +2063,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The 10 metrics, before and now. Without data, 200 with no_data_to_compare. */
+            /** @description The 13 metrics, before and now. Without data, 200 with no_data_to_compare. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1929,6 +2092,35 @@ export interface operations {
             };
             /** @description stage or against is not a stage of the user (NOT_FOUND). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    SourcesController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Always the three: health, hevy, renpho. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceDto"][];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2116,6 +2308,111 @@ export interface operations {
             };
             /** @description INVALID_PAYLOAD; nothing changes. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    RenphoController_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenphoUploadDto"];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description PAYLOAD_TOO_LARGE: more than 2 MB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description INVALID_PAYLOAD: not one text file, or headers are missing (in `details`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    DataController_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    confirm: "BORRAR TODO";
+                };
+            };
+        };
+        responses: {
+            /** @description All the health data of the user is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CONFIRMATION_REQUIRED; nothing is deleted. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+            /** @description SYNC_IN_PROGRESS: a Hevy sync is running; nothing is deleted. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -3,10 +3,11 @@ import type { Report } from '@/api/report';
 type Metric = Report['metrics'][number];
 type Key = Metric['key'];
 
-/** Made-up figures of the 10 metrics, before and now, in the order of the API. */
+/** Made-up figures of every metric, before and now, in the order of the API. */
 const FIGURES: [Key, number, number][] = [
-  ['weight', 82.3, 80.9], ['bodyFat', 21.9, 20.5], ['steps', 9450, 10210], ['totalKcal', 2410, 2440],
-  ['sleepMin', 399, 412], ['vo2max', 41.2, 42.3], ['restingHr', 59, 57], ['hrvSdnn', 47, 49],
+  ['weight', 82.3, 80.9], ['bodyFat', 21.9, 20.5], ['muscleMass', 38.2, 38.9], ['fatMass', 18, 16.6],
+  ['visceralFat', 9, 8], ['steps', 9450, 10210], ['totalKcal', 2410, 2440], ['sleepMin', 399, 412],
+  ['vo2max', 41.2, 42.3], ['restingHr', 59, 57], ['hrvSdnn', 47, 49],
   ['strengthSessions', 2.4, 3.2], ['sets', 38, 41],
 ];
 
