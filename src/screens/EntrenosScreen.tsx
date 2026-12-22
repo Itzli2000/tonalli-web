@@ -15,6 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { formatMonth } from '@/dates';
 import { ComparisonTable } from '@/components/ComparisonTable';
 import { PeriodBar } from '@/components/PeriodBar';
+import { PeriodContent } from '@/components/PeriodContent';
 import { comparedDates } from '@/change';
 import { upToOne } from '@/numbers';
 import { useKeepPeriod, usePeriod } from '@/hooks/use-period';
@@ -33,11 +34,14 @@ type SessionsState = { kind: 'loading' } | { kind: 'error' } | ({ kind: 'ready' 
 /** One column, or two from lg. min-w-0 lets a long name wrap instead of widening its card. */
 const cardsClass = 'grid gap-4 *:min-w-0 lg:grid-cols-2 lg:gap-5 lg:px-2';
 
+/** The two cards of the period, which take the first row of the others. */
+const periodCardsClass = 'grid gap-4 *:min-w-0 lg:col-span-2 lg:grid-cols-2 lg:gap-5';
+
 const hasMonths = ({ months }: Training) => months.some(({ total }) => total !== null);
 
 /**
  * Entrenos: workouts per month, sets per muscle group and every session. The cards follow the period;
- * the sessions are the same in every period, so they load once and stay while the cards load again.
+ * the sessions are the same in every period, so they load once and stay as they are.
  */
 export function EntrenosScreen() {
   const [period, setPeriod] = usePeriod();
@@ -89,7 +93,7 @@ export function EntrenosScreen() {
   const failed = sessions.kind === 'error' || (training.state.kind === 'error' && hevy === null);
   const dates = training.state.kind === 'ready' ? comparedDates(training.state.data.comparison, training.state.data.asOf) : null;
   // Until it is known there is no data at all, the period can be changed and the report opened.
-  const days = training.state.kind === 'ready' ? training.state.data.period.range : null;
+  const days = training.state.kind === 'ready' && !training.state.waiting ? training.state.data.period.range : null;
   const bar = !noData && <PeriodBar period={period} onChange={setPeriod} report="entrenos" dates={dates} days={days} />;
 
   return (
@@ -154,10 +158,7 @@ interface ReportProps {
 }
 
 function Report({ training, sessions: { page, synced }, hevy, onRetry, onMore, onSynced }: ReportProps) {
-  const animate = useFirstTime('entrenos');
-  // In one column only the first card is on the screen on arrival; the others are already drawn.
   const wide = useWideScreen();
-  const [inOneRow] = useState(wide);
 
   // The open session lives in the address, so it is still open on coming back to the screen. Without
   // one it is the newest of Hevy. Empty means closed, which only the list of a phone can do.
@@ -176,14 +177,9 @@ function Report({ training, sessions: { page, synced }, hevy, onRetry, onMore, o
       {training.kind === 'loading' && <CardsLoading />}
       {training.kind === 'error' && <Failed onRetry={onRetry} className="lg:col-span-2" />}
       {training.kind === 'ready' && (
-        <>
-          <MonthsCard training={training.data} animate={animate} />
-          <MuscleSetsCard
-            muscles={training.data.muscles}
-            comparison={setsComparisonOf(training.data)}
-            animate={animate && inOneRow}
-          />
-        </>
+        <PeriodContent of={training} className={periodCardsClass}>
+          <PeriodCards training={training.data} />
+        </PeriodContent>
       )}
       {ownCard && !wide && <SessionCard key={openId} id={openId} synced={synced} />}
       <SessionsCard
@@ -198,6 +194,19 @@ function Report({ training, sessions: { page, synced }, hevy, onRetry, onMore, o
       />
       {ownCard && wide && <SessionCard key={openId} id={openId} synced={synced} />}
     </div>
+  );
+}
+
+function PeriodCards({ training }: { training: Training }) {
+  const animate = useFirstTime('entrenos');
+  // In one column only the first card is on the screen on arrival; the others are already drawn.
+  const wide = useWideScreen();
+  const [inOneRow] = useState(wide);
+  return (
+    <>
+      <MonthsCard training={training} animate={animate} />
+      <MuscleSetsCard muscles={training.muscles} comparison={setsComparisonOf(training)} animate={animate && inOneRow} />
+    </>
   );
 }
 
@@ -262,7 +271,7 @@ function CardSkeletons() {
   ));
 }
 
-/** A new period: its two cards load, and the sessions next to them stay. */
+/** After an error: the two cards of the period load, and the sessions next to them stay. */
 function CardsLoading() {
   return (
     <div role="status" className="contents">

@@ -8,6 +8,7 @@ import { useFirstTime } from '@/charts/first-time';
 import { HatchPattern } from '@/charts/HatchPattern';
 import { FitnessCard } from '@/components/FitnessCard';
 import { PeriodBar } from '@/components/PeriodBar';
+import { PeriodContent } from '@/components/PeriodContent';
 import { hasDayData } from '@/last-days';
 import { LastDaysCard } from '@/components/LastDaysCard';
 import { ScreenTitle } from '@/components/ScreenTitle';
@@ -45,16 +46,26 @@ const rowClass = 'min-w-0 xl:col-span-3';
 export function ActividadScreen() {
   const [period, setPeriod] = usePeriod();
   const { state, retry } = usePeriodData(() => getActivity(period), apiQuery(period));
-  const dates = state.kind === 'ready' ? comparedDates(state.data.comparison, state.data.asOf) : null;
-  const days = state.kind === 'ready' ? state.data.period.range : null;
-  const bar = <PeriodBar period={period} onChange={setPeriod} report="actividad" dates={dates} days={days} />;
+  // Without any data the only step is Ajustes. The monthly figures can come without a first day of the period.
+  const noData = state.kind === 'ready' && state.data.period.firstDay === null && !hasAnyData(state.data);
 
-  if (state.kind === 'loading') return <Loading bar={bar} />;
-  if (state.kind === 'error') {
-    return (
-      <>
-        <Heading />
-        {bar}
+  return (
+    <>
+      <Heading>
+        {state.kind === 'loading' && <Skeleton className="h-10 w-full max-w-90 lg:h-5" />}
+        {state.kind === 'ready' && !noData && <AboutEveryCard activity={state.data} />}
+      </Heading>
+      {!noData && (
+        <PeriodBar
+          period={period}
+          onChange={setPeriod}
+          report="actividad"
+          dates={state.kind === 'ready' ? comparedDates(state.data.comparison, state.data.asOf) : null}
+          days={state.kind === 'ready' && !state.waiting ? state.data.period.range : null}
+        />
+      )}
+      {state.kind === 'loading' && <Loading />}
+      {state.kind === 'error' && (
         <Empty role="alert">
           <EmptyHeader>
             <EmptyTitle>No se pudo cargar tu actividad</EmptyTitle>
@@ -63,12 +74,10 @@ export function ActividadScreen() {
             <Button onClick={retry}>Reintentar</Button>
           </EmptyContent>
         </Empty>
-      </>
-    );
-  }
-  // Without any data the only step is Ajustes. The monthly figures can come without a first day of the period.
-  const noData = state.data.period.firstDay === null && !hasAnyData(state.data);
-  return noData ? <NoData /> : <Report activity={state.data} bar={bar} />;
+      )}
+      {state.kind === 'ready' && <PeriodContent of={state}>{noData ? <NoData /> : <Report activity={state.data} />}</PeriodContent>}
+    </>
+  );
 }
 
 /** The title and the lines that are about every card. */
@@ -86,20 +95,17 @@ function Heading({ children }: { children?: ReactNode }) {
 function NoData() {
   const keep = useKeepPeriod();
   return (
-    <>
-      <Heading />
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>Aún no hay datos</EmptyTitle>
-          <EmptyDescription>Tu actividad aparece aquí cuando llega el primer día completo.</EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          <Button asChild variant="outline">
-            <Link to={keep('/ajustes')}>Ir a Ajustes</Link>
-          </Button>
-        </EmptyContent>
-      </Empty>
-    </>
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>Aún no hay datos</EmptyTitle>
+        <EmptyDescription>Tu actividad aparece aquí cuando llega el primer día completo.</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button asChild variant="outline">
+          <Link to={keep('/ajustes')}>Ir a Ajustes</Link>
+        </Button>
+      </EmptyContent>
+    </Empty>
   );
 }
 
@@ -112,7 +118,28 @@ function groupingText({ stepsBars, period, steps, asOf }: Activity): string {
   return `Una barra por ${UNIT_NAMES[stepsBars[0].unit]}, del ${formatShortPastRange(period.range ?? steps.range, asOf)}.`;
 }
 
-function Report({ activity, bar }: { activity: Activity; bar: ReactNode }) {
+/** Without the watch there are neither calories nor steps. The rest are gaps of one card. */
+function daysWithoutWatch({ activeKcal, steps }: Activity): string[] {
+  const noSteps = new Set(daysOf(steps.gaps));
+  return daysOf(activeKcal.gaps).filter((day) => noSteps.has(day));
+}
+
+function AboutEveryCard({ activity }: { activity: Activity }) {
+  const noWatch = daysWithoutWatch(activity);
+  return (
+    <>
+      <p>{groupingText(activity)}</p>
+      {noWatch.length > 0 && (
+        <p className="flex gap-2">
+          <HatchKey />
+          Sin datos del reloj: {describeDays(noWatch)}
+        </p>
+      )}
+    </>
+  );
+}
+
+function Report({ activity }: { activity: Activity }) {
   const { activeKcal, steps, sleep, stepsGoalDays, sleepGoalNights, comparison, comparisons } = activity;
   // With "Comparar", the figures go under the chart of each card.
   const compare = (key: 'totalKcal' | 'steps' | 'sleepMin', unit?: string, format: (value: number) => string = whole.format) =>
@@ -122,9 +149,7 @@ function Report({ activity, bar }: { activity: Activity; bar: ReactNode }) {
   // In one column only the first chart is on the screen on arrival; the others are already drawn.
   const [inOneRow] = useState(() => window.matchMedia?.('(min-width: 80rem)').matches ?? false);
 
-  // Without the watch there are neither calories nor steps. The rest are gaps of one card.
-  const noSteps = new Set(daysOf(steps.gaps));
-  const noWatch = daysOf(activeKcal.gaps).filter((day) => noSteps.has(day));
+  const noWatch = daysWithoutWatch(activity);
   const ownGaps = (gaps: Activity['steps']['gaps'], label: string, unit?: string) => {
     const days = daysOf(gaps).filter((day) => !noWatch.includes(day));
     return days.length > 0 && `${label}: ${describeDays(days, { unit, more: noWatch.length > 0 })}.`;
@@ -132,84 +157,72 @@ function Report({ activity, bar }: { activity: Activity; bar: ReactNode }) {
   const under = sleepGoalNights.withData - sleepGoalNights.reached;
 
   return (
-    <>
-      <Heading>
-        <p>{groupingText(activity)}</p>
-        {noWatch.length > 0 && (
-          <p className="flex gap-2">
-            <HatchKey />
-            Sin datos del reloj: {describeDays(noWatch)}
-          </p>
-        )}
-      </Heading>
-      {bar}
-      <div className={cardsClass}>
-        <DailyCard
-          name="Gasto diario"
-          description="Total, promedio de 7 días"
-          missing="Sin datos de calorías activas"
-          bars={activity.activeKcalBars}
-          averages={activity.totalKcalAvg7}
-          barName="Activas"
-          averageName="Total, promedio de 7 días"
-          lineLabel="Total"
-          format={whole.format}
-          unit=" kcal"
-          animate={animate}
-          asOf={activity.asOf}
-          compared={compare('totalKcal', 'kcal')}
-          notes={['Barras: calorías activas. Total = basal + activas.', ownGaps(activeKcal.gaps, 'Sin datos de calorías activas')]}
-        />
-        <DailyCard
-          name="Pasos"
-          description="Promedio de 7 días"
-          missing="Sin datos de pasos"
-          bars={activity.stepsBars}
-          averages={activity.stepsAvg7}
-          barName="Pasos"
-          averageName="Promedio de 7 días"
-          averageOfBars
-          lineLabel="Promedio"
-          goal={activity.stepsGoal}
-          format={whole.format}
-          animate={animate && inOneRow}
-          asOf={activity.asOf}
-          compared={compare('steps')}
-          notes={[
-            stepsGoalDays.withData > 0 &&
-              `${stepsGoalDays.reached} de ${stepsGoalDays.withData} ${stepsGoalDays.withData === 1 ? 'día' : 'días'} ${stepsGoalDays.reached === 1 ? 'llegó' : 'llegaron'} a la meta.`,
-            ownGaps(steps.gaps, 'Sin datos de pasos'),
-          ]}
-        />
-        <DailyCard
-          name="Sueño"
-          description="Promedio de 7 noches"
-          missing="Sin datos de sueño"
-          bars={activity.sleepBars}
-          averages={activity.sleepAvg7}
-          barName="Sueño"
-          averageName="Promedio de 7 noches"
-          averageOfBars
-          goal={activity.sleepGoalMin}
-          scaleSteps={hoursSteps}
-          format={duration}
-          animate={animate && inOneRow}
-          asOf={activity.asOf}
-          compared={compare('sleepMin', undefined, duration)}
-          notes={[
-            sleepGoalNights.withData > 0 &&
-              `${under} de ${sleepGoalNights.withData} ${sleepGoalNights.withData === 1 ? 'noche' : 'noches'} bajo la meta.`,
-            ownGaps(sleep.gaps, 'Sin datos de sueño', 'noches'),
-          ]}
-        />
-        <FitnessCard
-          months={activity.fitnessMonthly}
-          compared={comparison && comparisons && { ...comparisons, kind: comparison.kind, key: activity.period.key, asOf: activity.asOf }}
-          className={rowClass}
-        />
-        <LastDaysCard days={activity.last14} className={rowClass} />
-      </div>
-    </>
+    <div className={cardsClass}>
+      <DailyCard
+        name="Gasto diario"
+        description="Total, promedio de 7 días"
+        missing="Sin datos de calorías activas"
+        bars={activity.activeKcalBars}
+        averages={activity.totalKcalAvg7}
+        barName="Activas"
+        averageName="Total, promedio de 7 días"
+        lineLabel="Total"
+        format={whole.format}
+        unit=" kcal"
+        animate={animate}
+        asOf={activity.asOf}
+        compared={compare('totalKcal', 'kcal')}
+        notes={['Barras: calorías activas. Total = basal + activas.', ownGaps(activeKcal.gaps, 'Sin datos de calorías activas')]}
+      />
+      <DailyCard
+        name="Pasos"
+        description="Promedio de 7 días"
+        missing="Sin datos de pasos"
+        bars={activity.stepsBars}
+        averages={activity.stepsAvg7}
+        barName="Pasos"
+        averageName="Promedio de 7 días"
+        averageOfBars
+        lineLabel="Promedio"
+        goal={activity.stepsGoal}
+        format={whole.format}
+        animate={animate && inOneRow}
+        asOf={activity.asOf}
+        compared={compare('steps')}
+        notes={[
+          stepsGoalDays.withData > 0 &&
+            `${stepsGoalDays.reached} de ${stepsGoalDays.withData} ${stepsGoalDays.withData === 1 ? 'día' : 'días'} ${stepsGoalDays.reached === 1 ? 'llegó' : 'llegaron'} a la meta.`,
+          ownGaps(steps.gaps, 'Sin datos de pasos'),
+        ]}
+      />
+      <DailyCard
+        name="Sueño"
+        description="Promedio de 7 noches"
+        missing="Sin datos de sueño"
+        bars={activity.sleepBars}
+        averages={activity.sleepAvg7}
+        barName="Sueño"
+        averageName="Promedio de 7 noches"
+        averageOfBars
+        goal={activity.sleepGoalMin}
+        scaleSteps={hoursSteps}
+        format={duration}
+        animate={animate && inOneRow}
+        asOf={activity.asOf}
+        compared={compare('sleepMin', undefined, duration)}
+        notes={[
+          sleepGoalNights.withData > 0 &&
+            `${under} de ${sleepGoalNights.withData} ${sleepGoalNights.withData === 1 ? 'noche' : 'noches'} bajo la meta.`,
+          ownGaps(sleep.gaps, 'Sin datos de sueño', 'noches'),
+        ]}
+      />
+      <FitnessCard
+        months={activity.fitnessMonthly}
+        compared={comparison && comparisons && { ...comparisons, kind: comparison.kind, key: activity.period.key, asOf: activity.asOf }}
+        className={rowClass}
+      />
+      <LastDaysCard days={activity.last14} className={rowClass} />
+    </div>
   );
 }
 
@@ -275,38 +288,32 @@ function DailyCard({ description, missing, notes, compared, ...chart }: DailyCar
 }
 
 /** The same blocks and heights as the report, so nothing jumps when it arrives. */
-function Loading({ bar }: { bar: ReactNode }) {
+function Loading() {
   return (
-    <>
-      <Heading>
-        <Skeleton className="h-10 w-full max-w-90 lg:h-5" />
-      </Heading>
-      {bar}
-      <div role="status">
-        <span className="sr-only">Cargando tu actividad…</span>
-        <div aria-hidden="true" className={cardsClass}>
-          {['Gasto', 'Pasos', 'Sueño'].map((name) => (
-            <Card key={name}>
-              <div className="flex h-11 items-start justify-between">
-                <Skeleton className="h-9 w-32" />
-                <Skeleton className="h-7 w-24" />
-              </div>
-              <CardContent>
-                <Skeleton className="h-45.5 xl:h-50" />
-                <Skeleton className="h-4.5 w-3/4" />
-              </CardContent>
-            </Card>
-          ))}
-          <Card className={rowClass}>
-            <Skeleton className="h-5 w-48" />
-            <Skeleton className="h-117 xl:h-38" />
+    <div role="status">
+      <span className="sr-only">Cargando tu actividad…</span>
+      <div aria-hidden="true" className={cardsClass}>
+        {['Gasto', 'Pasos', 'Sueño'].map((name) => (
+          <Card key={name}>
+            <div className="flex h-11 items-start justify-between">
+              <Skeleton className="h-9 w-32" />
+              <Skeleton className="h-7 w-24" />
+            </div>
+            <CardContent>
+              <Skeleton className="h-45.5 xl:h-50" />
+              <Skeleton className="h-4.5 w-3/4" />
+            </CardContent>
           </Card>
-          <Card className={rowClass}>
-            <Skeleton className="h-5 w-32" />
-            <Skeleton className="h-140" />
-          </Card>
-        </div>
+        ))}
+        <Card className={rowClass}>
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-117 xl:h-38" />
+        </Card>
+        <Card className={rowClass}>
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="h-140" />
+        </Card>
       </div>
-    </>
+    </div>
   );
 }

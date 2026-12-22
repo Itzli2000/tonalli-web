@@ -9,6 +9,7 @@ import { ComparisonFigures } from '@/components/ComparisonFigures';
 import { HollowDotNote } from '@/components/HollowDotNote';
 import { CompositionCard } from '@/components/CompositionCard';
 import { PeriodBar } from '@/components/PeriodBar';
+import { PeriodContent } from '@/components/PeriodContent';
 import { ScaleLatestCard } from '@/components/ScaleLatestCard';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { Button } from '@/components/ui/button';
@@ -45,7 +46,7 @@ export function CuerpoScreen() {
           onChange={setPeriod}
           report="cuerpo"
           dates={state.kind === 'ready' ? comparedDates(state.data.comparison, state.data.asOf) : null}
-          days={state.kind === 'ready' ? state.data.period.range : null}
+          days={state.kind === 'ready' && !state.waiting ? state.data.period.range : null}
         />
       )}
       {state.kind === 'loading' && <Loading />}
@@ -59,7 +60,7 @@ export function CuerpoScreen() {
           </EmptyContent>
         </Empty>
       )}
-      {state.kind === 'ready' && (noData ? <NoData /> : <Report body={state.data} />)}
+      {state.kind === 'ready' && <PeriodContent of={state}>{noData ? <NoData /> : <Report body={state.data} />}</PeriodContent>}
     </>
   );
 }
