@@ -35,6 +35,11 @@ SELECT :'user_id' <> '' AS has_user \gset
 DELETE FROM daily_summary WHERE user_id = :'user_id';
 DELETE FROM workouts WHERE user_id = :'user_id';
 DELETE FROM stages WHERE user_id = :'user_id';
+DELETE FROM body_measurements WHERE user_id = :'user_id';
+-- The scale: without its raw file the same CSV uploads again as new.
+DELETE FROM renpho_measurements WHERE user_id = :'user_id';
+DELETE FROM raw_payloads WHERE user_id = :'user_id' AND source = 'renpho_csv';
+DELETE FROM source_status WHERE user_id = :'user_id' AND source = 'renpho';
 
 -- Days in Mexico City; yesterday is the last complete one.
 CREATE TEMP TABLE e2e_days AS
@@ -102,6 +107,15 @@ CROSS JOIN LATERAL (
   SELECT CASE WHEN d.i BETWEEN 700 AND 713 THEN NULL ELSE 300 + (d.i * 53) % 400 END::numeric AS active,
          CASE WHEN d.i BETWEEN 700 AND 713 THEN NULL ELSE 6000 + (d.i * 977) % 7000 END AS steps
 ) AS w;
+
+-- The same body data as Health would send it: the upload of the scale CSV rebuilds daily_summary
+-- from the source tables, and without these rows weight and fat mass would be gone after it.
+INSERT INTO body_measurements (user_id, metric, measured_at, local_day, value, source_name)
+SELECT s.user_id, m.metric, (s.day + time '07:00') AT TIME ZONE 'America/Mexico_City', s.day, m.value, 'e2e'
+FROM daily_summary s
+CROSS JOIN LATERAL (VALUES ('weight_kg', s.weight_kg), ('body_fat_pct', s.body_fat_pct),
+                           ('lean_mass_kg', s.lean_mass_kg)) AS m(metric, value)
+WHERE s.user_id = :'user_id' AND m.value IS NOT NULL;
 
 -- Three stages with generic names; the last one is open.
 INSERT INTO stages (user_id, name, kind, starts_on, ends_on)

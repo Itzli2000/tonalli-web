@@ -1,18 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
+import { signIn } from './sign-in';
 
 const sections = (page: Page) => page.locator('nav[aria-label="Secciones"]:visible');
 /** The way back of the report, not the link of the same name in the navigation. */
 const back = (page: Page, name: string) => page.getByRole('main').getByRole('link', { name });
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
-
-/** Signs in as the made-up user of .env.e2e and waits for Inicio. */
-async function signIn(page: Page) {
-  await page.goto('/');
-  await page.getByLabel('Correo').fill(process.env.E2E_EMAIL!);
-  await page.getByLabel('Contraseña').fill(process.env.E2E_PASSWORD!);
-  await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(title(page, 'Inicio')).toBeVisible();
-}
 
 /** The period of the address shows in the selector and in "Comparar". */
 async function expectThirtyDaysCompared(page: Page) {
