@@ -76,7 +76,7 @@ The period lives in the address, so a link or a reload keeps it. Nothing is save
 2. Create a made-up local user there: `pnpm user:create --email e2e@example.com`, with a password you invent. Never a real account.
 3. Copy `e2e/example.env` to `.env.e2e` (git ignores it) and write that password in it.
 4. Install a browser once with `pnpm exec playwright install chromium`, or set `E2E_CHROMIUM` to one you already have.
-5. Run `pnpm test:e2e`. Before each run `e2e/seed.sql` loads three made-up years of days, Hevy workouts and three stages for that user. It refuses any database that is not that local one. It runs again on every run because a rebuild of the API replaces the rows of `daily_summary`.
+5. Run `pnpm test:e2e`. Before each run `e2e/seed.sql` loads three made-up years of days, Hevy workouts and three stages for that user. It refuses any database that is not that local one. It runs again on every run because a rebuild of the API replaces the rows of `daily_summary`; it also removes what was uploaded from the scale, so `e2e/fixtures/renpho.csv` (made up) uploads as new each time. The API takes 5 sign-ins a minute and one run makes 3: wait a minute before running again.
 
 ## API contract
 

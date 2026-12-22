@@ -1,0 +1,14 @@
+Fecha,Hora,Peso(kg),Grasa corporal(%),Grasa visceral,Porcentaje de agua corporal(%),Masa muscular(kg),Masa ósea(kg),Porcentaje de proteína(%),Tasa Metabólica Basal(kcal),Edad metabólica,Columna inventada,Nota de prueba
+2026.10.05,07:10:00,70.0,22.0,9,53.0,50.2,2.8,17.0,1590,33,x,dato inventado
+2026.10.12,07:05:00,70.0,22.0,9,53.2,50.5,2.8,17.1,1592,33,x,dato inventado
+2026.10.19,07:20:00,70.0,22.0,9,53.4,50.4,2.8,17.1,1591,33,x,dato inventado
+2026.10.26,07:15:00,70.0,22.0,8,53.7,50.9,2.9,17.2,1596,32,x,dato inventado
+2026.11.02,07:00:00,70.0,22.0,8,53.9,51.1,2.9,17.3,1598,32,x,dato inventado
+2026.11.09,07:25:00,70.0,22.0,8,54.0,51.0,2.9,17.3,1597,32,x,dato inventado
+2026.11.16,07:10:00,70.0,22.0,8,54.2,51.4,2.9,17.4,1601,32,x,dato inventado
+2026.11.23,07:05:00,70.0,22.0,8,54.5,51.7,2.9,17.5,1604,31,x,dato inventado
+2026.11.30,07:30:00,70.0,22.0,7,54.6,--,2.9,17.5,1603,31,x,dato inventado
+2026.12.07,07:15:00,70.0,22.0,7,54.9,52.1,3.0,17.6,1608,31,x,dato inventado
+2026.12.14,07:10:00,70.0,22.0,7,55.1,52.4,3.0,17.7,1611,30,x,dato inventado
+2026.12.14,20:40:00,70.0,22.0,7,54.0,51.0,3.0,17.2,1598,31,x,dato inventado
+sin fecha,07:00:00,70.0,22.0,7,55.0,52.0,3.0,17.6,1605,30,x,dato inventado
