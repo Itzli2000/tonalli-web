@@ -23,7 +23,7 @@ const cardClass = 'w-full max-w-2xl';
 /** "Back" leaves the screen instead of undoing choices, and the page does not jump. */
 const IN_PLACE = { replace: true, preventScrollReset: true };
 
-/** Informe: the 10 metrics of a period against the one before, or of two stages, in one table. */
+/** Informe: the 13 metrics of a period against the one before, or of two stages, in one table. */
 export function InformeScreen() {
   const [params, setParams] = useSearchParams();
   const { search } = useLocation();
@@ -198,7 +198,7 @@ function Loading() {
       <Skeleton aria-hidden="true" className="mx-2 h-4 w-64" />
       <Card aria-hidden="true" className={cardClass}>
         <CardContent className="flex flex-col gap-3">
-          {Array.from({ length: 10 }, (_, i) => (
+          {Array.from({ length: 13 }, (_, i) => (
             <Skeleton key={i} className="h-6" />
           ))}
         </CardContent>
