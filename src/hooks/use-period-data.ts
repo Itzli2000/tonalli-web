@@ -5,9 +5,9 @@ import { crossfade } from '@/crossfade';
  * What a screen has of its period: still loading, failed, or an answer. `key` is the period the answer is
  * of, and `waiting` is true from a new choice until its own answer: meanwhile the screen has the old one.
  */
-export type PeriodData<T> = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; data: T; key: string; waiting: boolean };
+export type PeriodData<T> = { kind: 'loading' } | { kind: 'error'; error: unknown } | { kind: 'ready'; data: T; key: string; waiting: boolean };
 
-type Stored<T> = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; data: T; key: string };
+type Stored<T> = { kind: 'loading' } | { kind: 'error'; error: unknown } | { kind: 'ready'; data: T; key: string };
 
 /**
  * Loads the data of a screen again whenever `key` (its period) changes. The answer on the screen stays
@@ -45,7 +45,7 @@ export function usePeriodData<T>(
         if (last && hasAnotherPeriod()) crossfade(() => put(data));
         else put(data);
       },
-      () => last && setStored({ kind: 'error' }),
+      (error: unknown) => last && setStored({ kind: 'error', error }),
     );
     return () => {
       last = false;
