@@ -59,6 +59,27 @@ describe('crossfade', () => {
     expect(fade()).toBeUndefined();
   });
 
+  it('while another transition runs, as the one of the section change, updates at once and leaves it alone', () => {
+    const transitions = mockViewTransitions();
+    const matches = vi.spyOn(document.documentElement, 'matches').mockImplementation((selector) => selector === ':active-view-transition');
+    const update = vi.fn();
+    crossfade(update);
+    matches.mockRestore();
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(transitions).toHaveLength(0);
+    expect(fade()).toBeUndefined();
+  });
+
+  it('its own fade gives way to the next one', async () => {
+    const transitions = mockViewTransitions();
+    crossfade(() => {});
+    const matches = vi.spyOn(document.documentElement, 'matches').mockReturnValue(true);
+    crossfade(() => {});
+    matches.mockRestore();
+    expect(transitions).toHaveLength(2);
+    await transitions[1].finish();
+  });
+
   it('a tap that the browser gives to the page during the fade reaches its element', () => {
     mockViewTransitions();
     const button = document.createElement('button');
@@ -66,7 +87,9 @@ describe('crossfade', () => {
     button.addEventListener('click', chosen);
     Object.assign(document, { elementFromPoint: () => button });
     crossfade(() => {});
-    document.documentElement.dispatchEvent(Object.assign(new MouseEvent('pointerup', { bubbles: true }), { isPrimary: true }));
+    for (const type of ['pointerdown', 'pointerup']) {
+      document.documentElement.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true }), { isPrimary: true }));
+    }
     expect(chosen).toHaveBeenCalledTimes(1);
     Reflect.deleteProperty(document, 'elementFromPoint');
   });
