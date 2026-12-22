@@ -49,8 +49,8 @@ export interface Label extends Point {
   textAnchor: 'start' | 'end';
 }
 
-/** The first of these places where no line passes through the text; null breaks a line. */
-export function placeLabel(text: string, places: Label[], lines: (Point | null)[]): Label {
+/** The first of these places where no line passes through the text, or null without any; a null point breaks a line. */
+export function findPlace(text: string, places: Label[], lines: (Point | null)[]): Label | null {
   const width = text.length * CHARACTER;
   const isFree = ({ x, y, textAnchor }: Label) => {
     const left = (textAnchor === 'start' ? x : x - width) - MARGIN;
@@ -65,29 +65,38 @@ export function placeLabel(text: string, places: Label[], lines: (Point | null)[
       return Math.max(...heights) > y - 10 - MARGIN && Math.min(...heights) < y + 3 + MARGIN;
     });
   };
-  return places.find(isFree) ?? places[0];
+  return places.find(isFree) ?? null;
 }
 
-/** At most this many dates under a chart by weeks: more would touch at 320 px. */
-const DATES = 4;
+/** The same for a text that is always written: without a free place it takes the first one. */
+export function placeLabel(text: string, places: Label[], lines: (Point | null)[]): Label {
+  return findPlace(text, places, lines) ?? places[0];
+}
 
-/** What a date like "16 nov" needs between its week and the next one. */
-const DATE_ROOM = 6 * CHARACTER * 1.5;
+/** At most this many dates under a chart by weeks, unless every week has room for its own. */
+const DATES = 4;
+/** Between two dates. */
+const DATE_SPACE = 6;
 
 /**
- * The weeks that have their date: evenly spread from the first, and the last one always.
- * A spread week too close to the last is left out, so two dates never touch.
- * With `weekWidth`, as in 7 d, every week has its date when there is room for it.
+ * The weeks that have their date: the first, the last and as many between them as fit, evenly spread.
+ * `longestDate` is in characters. Two dates need one and a half between their weeks, and not one,
+ * because the first starts at its week and the last ends at its own, while the others are centered.
  */
-export function namedWeeks(count: number, weekWidth?: number): number[] {
-  return spreadIndexes(count, weekWidth !== undefined && weekWidth >= DATE_ROOM ? count : DATES);
+export function namedWeeks(count: number, weekWidth: number, longestDate: number): number[] {
+  const room = (longestDate * CHARACTER * 1.5 + DATE_SPACE) / weekWidth;
+  if (room <= 1) return spreadIndexes(count, count);
+  return spreadIndexes(count, Math.min(DATES, Math.floor((count - 1) / room) + 1), room);
 }
 
-/** At most `most` of `count` places, evenly spread from the first, and the last one always; none too close to the last. */
-export function spreadIndexes(count: number, most: number): number[] {
+/**
+ * At most `most` of `count` places, evenly spread from the first, and the last one always; none too
+ * close to the last, or closer to it than `room` places.
+ */
+export function spreadIndexes(count: number, most: number, room = 0): number[] {
   const last = count - 1;
   const step = Math.max(1, Math.ceil(last / Math.max(most - 1, 1)));
-  const spread = Array.from({ length: Math.ceil(last / step) }, (_, i) => i * step).filter((index) => index === 0 || last - index >= step * 0.6);
+  const spread = Array.from({ length: Math.ceil(last / step) }, (_, i) => i * step).filter((index) => index === 0 || last - index >= Math.max(step * 0.6, room));
   return last > 0 ? [...spread, last] : [0];
 }
 

@@ -1,17 +1,49 @@
-import { footHeight, lineScale, namedWeeks, placeLabel, type Label } from './weekly-line-geometry';
+import { CHARACTER, findPlace, footHeight, lineScale, namedWeeks, placeLabel, type Label } from './weekly-line-geometry';
 
 describe('namedWeeks', () => {
+  /** What a chart draws: the first date starts at its week, the last one ends at its own, and the others are centered. */
+  function drawnBoxes(weeks: number[], count: number, weekWidth: number, longestDate: number) {
+    const width = longestDate * CHARACTER;
+    return weeks.map((week) => {
+      const left = week * weekWidth - (week === 0 ? 0 : week === count - 1 ? width : width / 2);
+      return { left, right: left + width };
+    });
+  }
+
   it('names at most four weeks, spread to the last one', () => {
-    expect(namedWeeks(13)).toEqual([0, 4, 8, 12]);
-    expect(namedWeeks(5)).toEqual([0, 2, 4]);
+    expect(namedWeeks(13, 24, 6)).toEqual([0, 4, 8, 12]);
+    expect(namedWeeks(50, 6, 6)).toEqual([0, 17, 34, 49]);
   });
 
-  it('names every week when each one has room for its date, as the five of 7 d at 390 px', () => {
-    expect(namedWeeks(5, 62)).toEqual([0, 1, 2, 3, 4]);
+  it('names fewer when four do not fit, as a year with its months at 320 px', () => {
+    expect(namedWeeks(72, 4, 8)).toEqual([0, 24, 48, 71]);
+    expect(namedWeeks(72, 3, 8)).toEqual([0, 36, 71]);
   });
 
-  it('without that room names one week of every two, as at 320 px', () => {
-    expect(namedWeeks(5, 55)).toEqual([0, 2, 4]);
+  it('names every week when each one has room for its date, as the five of 7 d', () => {
+    expect(namedWeeks(5, 68, 6)).toEqual([0, 1, 2, 3, 4]);
+    expect(namedWeeks(5, 67, 6)).toEqual([0, 2, 4]);
+  });
+
+  it('a single week has its date', () => {
+    expect(namedWeeks(1, 300, 6)).toEqual([0]);
+  });
+
+  it('two dates never touch', () => {
+    for (let count = 5; count <= 265; count++) {
+      for (let plot = 230; plot <= 330; plot += 5) {
+        for (const longestDate of [6, 8]) {
+          const weekWidth = plot / (count - 1);
+          const weeks = namedWeeks(count, weekWidth, longestDate);
+          const at = `${count} weeks in ${plot} px, dates of ${longestDate}`;
+          expect(weeks[0], at).toBe(0);
+          expect(weeks.at(-1), at).toBe(count - 1);
+          if (weeks.length !== count) expect(weeks.length, at).toBeLessThanOrEqual(4);
+          const boxes = drawnBoxes(weeks, count, weekWidth, longestDate);
+          boxes.slice(1).forEach(({ left }, i) => expect(left - boxes[i].right, at).toBeGreaterThanOrEqual(4));
+        }
+      }
+    }
   });
 });
 
@@ -93,6 +125,18 @@ describe('placeLabel', () => {
 
   it('keeps the first place when all are taken', () => {
     expect(placeLabel('Límite', [left], [{ x: 10, y: 16 }])).toEqual(left);
+  });
+});
+
+describe('findPlace', () => {
+  const place: Label = { x: 0, y: 20, textAnchor: 'start' };
+
+  it('is the first free place', () => {
+    expect(findPlace('Límite', [place], [{ x: 150, y: 20 }])).toEqual(place);
+  });
+
+  it('without a free place is null', () => {
+    expect(findPlace('Límite', [place], [{ x: 10, y: 16 }])).toBeNull();
   });
 });
 
