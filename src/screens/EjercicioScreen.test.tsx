@@ -1,9 +1,11 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import type { Exercise } from '@/api/exercise';
 import { makeProgress } from '@/test/exercise';
 import { mockFetch, type FakeAnswer } from '@/test/mock-fetch';
+import { answerByHand, busyArea } from '@/test/period';
+import { mockViewTransitions, removeViewTransitions } from '@/test/view-transition';
 import { mockWideScreen } from '@/test/wide-screen';
 import { EjercicioScreen } from './EjercicioScreen';
 
@@ -26,6 +28,10 @@ async function show(exercise: Exercise, address?: string) {
 }
 const card = (name: string) => screen.getByRole('heading', { level: 2, name }).closest<HTMLElement>('[data-slot=card]')!;
 const records = () => screen.getAllByRole('term').map((term) => term.parentElement!.textContent);
+
+/** The answer to a period: its key and its days, as the API sends them. */
+const inPeriod = (key: Exercise['period']['key'], options: Parameters<typeof makeProgress>[0] = {}, range = { from: '2025-10-18', to: '2026-01-15' }) =>
+  makeProgress({ range, period: { key, range, firstDay: null }, ...options });
 
 describe('EjercicioScreen', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -174,16 +180,101 @@ describe('EjercicioScreen', () => {
       expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     });
 
-    it('a new period loads the charts again, while the title and the records stay', async () => {
-      const { fetchMock } = serve({ '/exercises/T-1': makeProgress() });
-      open(null, '/entrenos/ejercicios/T-1');
-      await screen.findByRole('heading', { level: 1, name: 'Demo Press' });
+    /** The screen with its 90 days; from then on the test answers each request. */
+    async function openByHand(first = makeProgress()) {
+      const fetchMock = mockFetch({ status: 200, body: first });
+      render(
+        <MemoryRouter initialEntries={['/entrenos/ejercicios/T-1']}>
+          <Link to="/entrenos/ejercicios/T-2">Otro</Link>
+          <Routes>
+            <Route path="/entrenos/ejercicios/:templateId" element={<EjercicioScreen />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      await screen.findByRole('heading', { level: 1, name: first.title });
+      return answerByHand(fetchMock);
+    }
+
+    it('the charts of the old period stay, with aria-busy, until the new ones arrive', async () => {
+      const answer = await openByHand();
+      expect(busyArea()).toBeNull();
       await choose('Año');
+      expect(screen.getByRole('radio', { name: 'Año' })).toHaveAttribute('aria-checked', 'true');
+      expect(busyArea()).toContainElement(card('Progresión'));
+      expect(busyArea()).toContainElement(card('Tonelaje por sesión'));
+      // The title, the selector and the records are not of the period.
+      expect(busyArea()).not.toContainElement(screen.getByRole('heading', { level: 1, name: 'Demo Press' }));
+      expect(busyArea()).not.toContainElement(screen.getByRole('radio', { name: 'Año' }));
+      expect(busyArea()).not.toContainElement(screen.getAllByRole('term')[0]);
+      expect(screen.queryByText('Cargando el ejercicio…')).not.toBeInTheDocument();
+      expect(card('Tonelaje por sesión')).toHaveTextContent('6 sesiones en este periodo');
+      await answer('/exercises/T-1?period=ytd', inPeriod('ytd', { oneRepMax: [50, 49], recordsAt: [] }));
+      expect(busyArea()).toBeNull();
+      expect(within(card('Progresión')).getByText('2 sesiones en este periodo')).toBeInTheDocument();
+      expect(records()).toHaveLength(3);
+    });
+
+    it('fades to the charts of the new period, which do not enter again', async () => {
+      const transitions = mockViewTransitions();
+      try {
+        // A wide screen, without reduced motion.
+        vi.stubGlobal('matchMedia', (query: string) => ({ matches: !query.includes('reduced-motion'), addEventListener() {}, removeEventListener() {} }));
+        const answer = await openByHand();
+        expect(transitions).toHaveLength(0);
+        await choose('Año');
+        await answer('/exercises/T-1?period=ytd', inPeriod('ytd', { oneRepMax: [50, 49], recordsAt: [] }));
+        expect(transitions).toHaveLength(1);
+        act(() => transitions[0].update());
+        expect(within(card('Progresión')).getByText('2 sesiones en este periodo')).toBeInTheDocument();
+        expect(document.querySelectorAll('[data-testid=bar][class*="animate-"]')).toHaveLength(0);
+        await transitions[0].finish();
+      } finally {
+        removeViewTransitions();
+      }
+    });
+
+    it('the text without sessions names the period of the data, not the one just chosen', async () => {
+      const answer = await openByHand(makeProgress({ oneRepMax: [], lastDay: '2025-08-10' }));
+      expect(within(card('Progresión')).getByText('Últimos 90 días')).toBeInTheDocument();
+      await choose('7 días');
+      expect(within(card('Progresión')).getByText('Últimos 90 días')).toBeInTheDocument();
+      await answer('/exercises/T-1?period=7d', inPeriod('7d', { oneRepMax: [], lastDay: '2025-08-10' }));
+      expect(within(card('Progresión')).getByText('Últimos 7 días')).toBeInTheDocument();
+    });
+
+    it('going to another exercise starts from the skeleton', async () => {
+      const answer = await openByHand();
+      await choose('Año');
+      await userEvent.click(screen.getByRole('link', { name: 'Otro' }));
+      expect(screen.getByRole('heading', { level: 1, name: 'Cargando el ejercicio…' })).toBeInTheDocument();
+      expect(screen.queryByRole('term')).not.toBeInTheDocument();
+      // The late answer of the exercise left behind.
+      await answer('/exercises/T-1?period=ytd', inPeriod('ytd'));
+      expect(screen.getByRole('heading', { level: 1, name: 'Cargando el ejercicio…' })).toBeInTheDocument();
+      await answer('/exercises/T-2', makeProgress({ templateId: 'T-2', title: 'Demo Row' }));
+      expect(screen.getByRole('heading', { level: 1, name: 'Demo Row' })).toBeInTheDocument();
+    });
+
+    it('an unknown exercise still says so', async () => {
+      const answer = await openByHand();
+      await choose('Año');
+      await answer('/exercises/T-1?period=ytd', { error: 'NOT_FOUND', message: '' }, 404);
+      expect(screen.getByRole('heading', { level: 1, name: 'No encontramos este ejercicio' })).toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    it('a period that fails replaces the screen, and "Reintentar" keeps the title over the skeleton of the charts', async () => {
+      const answer = await openByHand();
+      await choose('Año');
+      await answer('/exercises/T-1?period=ytd', {}, 500);
+      expect(screen.getByRole('alert')).toHaveTextContent('No se pudo cargar este ejercicio');
+      expect(screen.queryByRole('img')).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
       expect(screen.getByRole('heading', { level: 1, name: 'Demo Press' })).toBeInTheDocument();
       expect(records()).toHaveLength(3);
       expect(screen.getByText('Cargando el ejercicio…').closest('[role=status]')!.querySelectorAll('[data-slot=card]')).toHaveLength(2);
-      expect(screen.queryByRole('img')).not.toBeInTheDocument();
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await answer('/exercises/T-1?period=ytd', inPeriod('ytd', { oneRepMax: [50, 49], recordsAt: [] }));
+      expect(within(card('Progresión')).getByText('2 sesiones en este periodo')).toBeInTheDocument();
     });
 
     it('the answer of the last period chosen wins', async () => {
@@ -198,7 +289,7 @@ describe('EjercicioScreen', () => {
     });
 
     it('an empty period of your dates names them, as the API sends them', async () => {
-      serve({ '/exercises/T-1?period=custom&from=2025-10-18&to=2026-01-15': makeProgress({ oneRepMax: [], lastDay: '2025-08-10' }) });
+      serve({ '/exercises/T-1?period=custom&from=2025-10-18&to=2026-01-15': inPeriod('custom', { oneRepMax: [], lastDay: '2025-08-10' }) });
       open(null, '/entrenos/ejercicios/T-1?periodo=fechas&desde=2025-10-18&hasta=2026-01-15');
       expect(await screen.findByText('Sin sesiones en este periodo')).toBeInTheDocument();
       expect(within(card('Progresión')).getByText('Del 18 de octubre al 15 de enero')).toBeInTheDocument();
@@ -206,13 +297,13 @@ describe('EjercicioScreen', () => {
     });
 
     it('an empty period names its days', async () => {
-      serve({ '/exercises/T-1?period=7d': makeProgress({ oneRepMax: [], lastDay: '2026-01-05' }) });
+      serve({ '/exercises/T-1?period=7d': inPeriod('7d', { oneRepMax: [], lastDay: '2026-01-05' }) });
       open(null, '/entrenos/ejercicios/T-1?periodo=7d');
       expect(await within(await screen.findByRole('heading', { level: 2, name: 'Progresión' }).then((h) => h.closest<HTMLElement>('[data-slot=card]')!)).findByText('Últimos 7 días')).toBeInTheDocument();
     });
 
     it('an empty period says the day of the last session', async () => {
-      serve({ '/exercises/T-1?period=7d': makeProgress({ oneRepMax: [], lastDay: '2026-01-05' }) });
+      serve({ '/exercises/T-1?period=7d': inPeriod('7d', { oneRepMax: [], lastDay: '2026-01-05' }) });
       open(null, '/entrenos/ejercicios/T-1?periodo=7d');
       expect(await screen.findByText('Sin sesiones en este periodo')).toBeInTheDocument();
       expect(screen.getByText('La última fue el 5 de enero. Tus récords cuentan todo tu historial.')).toBeInTheDocument();

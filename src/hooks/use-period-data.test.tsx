@@ -28,7 +28,7 @@ describe('usePeriodData', () => {
   it('says when it failed, and tries again from loading', async () => {
     const load = vi.fn().mockRejectedValueOnce(new Error('caída')).mockResolvedValueOnce('datos');
     const { result } = renderHook(() => usePeriodData(load, '30d'));
-    await waitFor(() => expect(result.current.state).toEqual({ kind: 'error' }));
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'error', error: new Error('caída') }));
     act(() => result.current.retry());
     expect(result.current.state).toEqual({ kind: 'loading' });
     await waitFor(() => expect(result.current.state).toEqual(ready('datos', '30d')));
@@ -53,7 +53,7 @@ describe('usePeriodData', () => {
     rerender({ key: 'b' });
     expect(result.current.state).toEqual({ kind: 'loading' });
     await act(async () => answers.b.reject(new Error('caída')));
-    expect(result.current.state).toEqual({ kind: 'error' });
+    expect(result.current.state).toEqual({ kind: 'error', error: new Error('caída') });
     rerender({ key: 'c' });
     expect(result.current.state).toEqual({ kind: 'loading' });
   });
@@ -64,7 +64,7 @@ describe('usePeriodData', () => {
     const { result, rerender } = renderHook(({ key }) => usePeriodData<string>(load, key), { initialProps: { key: '30d' } });
     await waitFor(() => expect(result.current.state).toEqual(ready('antes', '30d')));
     rerender({ key: '7d' });
-    await waitFor(() => expect(result.current.state).toEqual({ kind: 'error' }));
+    await waitFor(() => expect(result.current.state).toEqual({ kind: 'error', error: new Error('caída') }));
     act(() => result.current.retry());
     expect(result.current.state).toEqual({ kind: 'loading' });
     await waitFor(() => expect(result.current.state).toEqual(ready('después', '7d')));

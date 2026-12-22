@@ -76,7 +76,7 @@ describe('DataSummaryList', () => {
 
   it('if it fails, says it and "Reintentar" asks again', async () => {
     const onRetry = vi.fn();
-    render(<DataSummaryList state={{ kind: 'error' }} onRetry={onRetry} />);
+    render(<DataSummaryList state={{ kind: 'error', error: new Error('offline') }} onRetry={onRetry} />);
     expect(screen.getByRole('alert')).toHaveTextContent('No se pudieron cargar tus datos');
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(onRetry).toHaveBeenCalledOnce();

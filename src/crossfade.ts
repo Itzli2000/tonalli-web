@@ -1,5 +1,5 @@
 import { flushSync } from 'react-dom';
-import { letTapsThrough } from './tap-through-fade';
+import { isPageCovered, letTapsThrough } from './tap-through-fade';
 
 /** The fade that is running. The end of one that another skipped must not take the mark off the new one. */
 let running: ViewTransition | null = null;
@@ -18,10 +18,11 @@ function inAnotherTransition(): boolean {
 /**
  * Runs a change of state inside a 220 ms fade of the page, or at once without support or with reduced motion.
  * Also at once during the section change: a fade would skip its transition, and the screen is already leaving.
+ * And with a dialog or a list open: in a fade a press inside it falls on <html>, outside, and would close it.
  */
 export function crossfade(update: () => void): void {
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  if (reduced || !document.startViewTransition || inAnotherTransition()) {
+  if (reduced || !document.startViewTransition || inAnotherTransition() || isPageCovered()) {
     update();
     return;
   }

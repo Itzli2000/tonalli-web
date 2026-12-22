@@ -70,6 +70,18 @@ describe('crossfade', () => {
     expect(fade()).toBeUndefined();
   });
 
+  it('while a dialog or a list is open updates at once, so a press inside it is not lost', () => {
+    const transitions = mockViewTransitions();
+    // Both turn off the rest of the page this way.
+    document.body.style.pointerEvents = 'none';
+    const update = vi.fn();
+    crossfade(update);
+    document.body.style.pointerEvents = '';
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(transitions).toHaveLength(0);
+    expect(fade()).toBeUndefined();
+  });
+
   it('its own fade gives way to the next one', async () => {
     const transitions = mockViewTransitions();
     crossfade(() => {});

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ChevronLeftIcon } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { getExercise, type Exercise } from '@/api/exercise';
@@ -16,16 +16,14 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatPastDay, formatRange, formatShortPastDay } from '@/dates';
 import { useKeepPeriod, usePeriod } from '@/hooks/use-period';
-import { apiQuery, type PeriodOption } from '@/period';
+import { usePeriodData } from '@/hooks/use-period-data';
+import { apiQuery } from '@/period';
 import { PeriodBar } from '@/components/PeriodBar';
+import { PeriodContent } from '@/components/PeriodContent';
 import { pointLabel, pointWhen, slotsOf, type ExercisePoint } from '@/charts/exercise-points';
 import { fitsTwoCharts } from '@/hooks/use-wide-screen';
 import { describeMuscles } from '@/muscle-names';
 import { upToOne } from '@/numbers';
-
-type Failure = 'unavailable' | 'missing';
-/** The last answer and the key it answers; a key that does not match is still loading. */
-type Answer = { key: string } & ({ kind: 'failed'; failure: Failure } | { kind: 'ready'; exercise: Exercise });
 
 /** One column, or two from xl, where the title and the figure of a card fit in a line. */
 const cardsClass = 'grid gap-4 *:min-w-0 lg:px-2 xl:grid-cols-2 xl:gap-5';
@@ -53,39 +51,22 @@ export function EjercicioScreen() {
 
 function Progress({ templateId }: { templateId: string }) {
   const [period, setPeriod] = usePeriod();
-  const [attempt, setAttempt] = useState(0);
-  const key = `${apiQuery({ ...period, compare: false })}#${attempt}`;
-  const [answer, setAnswer] = useState<Answer | null>(null);
-  // The title and the records stay while the charts of a new period load.
+  const { state, retry } = usePeriodData(() => getExercise(templateId, period), apiQuery({ ...period, compare: false }));
+  // The title and the records are the same in every period: they stay also when the charts start over after an error.
   const [shown, setShown] = useState<Exercise | null>(null);
-  if (answer?.kind === 'ready' && answer.key === key && answer.exercise !== shown) setShown(answer.exercise);
+  if (state.kind === 'ready' && state.data !== shown) setShown(state.data);
 
-  useEffect(() => {
-    let active = true;
-    getExercise(templateId, period)
-      .then((exercise) => active && setAnswer({ key, kind: 'ready', exercise }))
-      .catch((error) => {
-        const missing = error instanceof ApiCallError && error.code === 'NOT_FOUND';
-        if (active) setAnswer({ key, kind: 'failed', failure: missing ? 'missing' : 'unavailable' });
-      });
-    return () => {
-      active = false;
-    };
-    // The key has the period and the attempt.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [templateId, key]);
-
-  const failure = answer?.key === key && answer.kind === 'failed' ? answer.failure : null;
-  if (failure) return <Failed failure={failure} onRetry={() => setAttempt((n) => n + 1)} />;
+  if (state.kind === 'error') return <Failed error={state.error} onRetry={retry} />;
   if (shown === null) return <Loading />;
-  const ready = answer?.key === key && answer.kind === 'ready' ? answer.exercise : null;
   return (
     <>
       <Header exercise={shown} />
       <PeriodBar period={period} onChange={setPeriod} comparable={false} />
       <ExerciseRecords records={shown.records} today={shown.range.to} />
-      {ready ? (
-        <Charts exercise={ready} option={period.option} />
+      {state.kind === 'ready' ? (
+        <PeriodContent of={state} className={cardsClass}>
+          <Charts exercise={state.data} />
+        </PeriodContent>
       ) : (
         <div role="status" className={cardsClass}>
           <span className="sr-only">Cargando el ejercicio…</span>
@@ -98,8 +79,8 @@ function Progress({ templateId }: { templateId: string }) {
   );
 }
 
-function Failed({ failure, onRetry }: { failure: Failure; onRetry: () => void }) {
-  const missing = failure === 'missing';
+function Failed({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const missing = error instanceof ApiCallError && error.code === 'NOT_FOUND';
   return (
     <Empty role={missing ? undefined : 'alert'}>
       <EmptyHeader>
@@ -128,31 +109,29 @@ function Header({ exercise: { title, primaryMuscle, secondaryMuscles } }: { exer
   );
 }
 
-/** The days of each option, for the card without sessions. Your dates are named. */
-const SPANS: Record<Exclude<PeriodOption, 'fechas'>, string> = {
+/** The days of each period, as the API calls it, for the card without sessions. Your dates are named. */
+const SPANS: Record<Exclude<Exercise['period']['key'], 'custom'>, string> = {
   '7d': 'Últimos 7 días',
   '30d': 'Últimos 30 días',
   '90d': 'Últimos 90 días',
-  anio: 'Este año',
-  todo: 'Todo tu historial',
+  ytd: 'Este año',
+  all: 'Todo tu historial',
 };
 
-function Charts({ exercise, option }: { exercise: Exercise; option: PeriodOption }) {
-  const { sessions, lastDay, range } = exercise;
+function Charts({ exercise }: { exercise: Exercise }) {
+  const { sessions, lastDay, range, period } = exercise;
   const animate = useFirstTime('ejercicio');
   // In one column only the first chart is on the screen on arrival; the other is already drawn.
   const [inOneRow] = useState(fitsTwoCharts);
+  if (sessions.length === 0) {
+    const span = period.key === 'custom' ? `Del ${formatRange(range.from, range.to)}` : SPANS[period.key];
+    return <NoSessions span={span} lastDay={formatPastDay(lastDay, range.to)} />;
+  }
   return (
-    <div className={cardsClass}>
-      {sessions.length > 0 ? (
-        <>
-          <ProgressCard exercise={exercise} animate={animate} />
-          <TonnageCard exercise={exercise} animate={animate && inOneRow} />
-        </>
-      ) : (
-        <NoSessions span={option === 'fechas' ? `Del ${formatRange(range.from, range.to)}` : SPANS[option]} lastDay={formatPastDay(lastDay, range.to)} />
-      )}
-    </div>
+    <>
+      <ProgressCard exercise={exercise} animate={animate} />
+      <TonnageCard exercise={exercise} animate={animate && inOneRow} />
+    </>
   );
 }
 

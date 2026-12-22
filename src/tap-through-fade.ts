@@ -33,11 +33,13 @@ document.addEventListener('pointerdown', onPress, true);
 document.addEventListener('pointerup', onRelease, true);
 document.addEventListener('click', onClick, true);
 
+/** Whether a list or a dialog is open: it turns off the rest of the page. */
+export const isPageCovered = () => getComputedStyle(document.body).pointerEvents === 'none';
+
 function onPress({ target, clientX: x, clientY: y }: PointerEvent) {
   givenAt = null;
-  // An open list or dialog turns off the rest of the page: this press closes it, and is not for what is behind.
-  const covered = getComputedStyle(document.body).pointerEvents === 'none';
-  press = covered ? null : { target: target as Element, x, y, inFade: fade !== null };
+  // With a list or a dialog open this press closes it, and is not for what is behind.
+  press = isPageCovered() ? null : { target: target as Element, x, y, inFade: fade !== null };
 }
 
 function onRelease(event: PointerEvent) {
