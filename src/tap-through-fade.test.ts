@@ -4,6 +4,7 @@ const root = document.documentElement;
 const chosen = vi.fn();
 let button: HTMLButtonElement;
 let under: Element | null;
+let endLast = async () => {};
 
 /** Starts a fade that the test ends. Skipping it ends it too, as in a browser. */
 function startFade() {
@@ -11,7 +12,11 @@ function startFade() {
   const finished = new Promise<void>((resolve) => (end = resolve));
   const skipTransition = vi.fn(() => end());
   letTapsThrough({ finished, skipTransition } as unknown as ViewTransition);
-  return { skipTransition, end: async () => { end(); await finished; } };
+  endLast = async () => {
+    end();
+    await finished;
+  };
+  return { skipTransition, end: endLast };
 }
 
 /** A pointer event, which jsdom may not have with its position. */
@@ -27,7 +32,9 @@ describe('letTapsThrough', () => {
     under = button;
     Object.assign(document, { elementFromPoint: (x: number, y: number) => (x === 30 && y === 40 ? under : null) });
   });
-  afterEach(() => {
+  afterEach(async () => {
+    // The next test starts with no fade.
+    await endLast();
     button.remove();
     document.body.style.pointerEvents = '';
     Reflect.deleteProperty(document, 'elementFromPoint');
