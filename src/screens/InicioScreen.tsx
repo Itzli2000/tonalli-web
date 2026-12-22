@@ -6,6 +6,7 @@ import { useFirstTime } from '@/charts/first-time';
 import { Horizon } from '@/charts/Horizon';
 import { IndicatorGroup, IndicatorItem, IndicatorSkeleton } from '@/components/IndicatorItem';
 import { StaleSourceAlert } from '@/components/StaleSourceAlert';
+import { WeightAlertBanner } from '@/components/WeightAlertBanner';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -91,6 +92,7 @@ export function InicioScreen() {
       )}
       {state.kind === 'ready' && (
         <div className="flex flex-col gap-5 px-2 lg:gap-6">
+          {state.home.weightAlert && <WeightAlertBanner alert={state.home.weightAlert} />}
           {state.home.staleSources.map((source) => (
             <StaleSourceAlert key={source.source} source={source} />
           ))}

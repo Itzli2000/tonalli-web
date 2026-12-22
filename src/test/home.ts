@@ -23,9 +23,6 @@ export function makeSeries(values: (number | null)[], lowConfidence: number[] = 
   };
 }
 
-/** A made-up alert: three weeks above the limit of `makeHome`. */
-export const weightAlert: NonNullable<Home['weightAlert']> = { weeksAbove: 3, limitKg: 82, since: '2025-12-22' };
-
 /** A made-up answer of GET /home: Thursday 2026-01-15 seen from the 16th. */
 export function makeHome(changes: Partial<Omit<Home, 'indicators'>> & { indicators?: Partial<Home['indicators']> } = {}): Home {
   const { indicators, ...rest } = changes;
@@ -55,6 +52,23 @@ export function makeHome(changes: Partial<Omit<Home, 'indicators'>> & { indicato
     ...rest,
   };
 }
+
+/**
+ * The same day for someone whose weekly weight has been above the limit for the three complete weeks
+ * since 2025-12-22. The series ends in the week of `asOf`, which the alert does not count.
+ */
+export const alertHome = makeHome({
+  indicators: {
+    weight: {
+      value: 82.6, unit: 'kg', asOf: '2026-01-15', stale: false,
+      comparison: { status: 'ok', previous: 81.9, delta: 0.7, window: '4w' },
+    },
+  },
+  marginToLimitKg: -0.6,
+  weightSeries: makeSeries([80.6, 80.7, 80.9, 81, 81.2, 81.4, 81.7, 81.9, 82.2, 82.4, 82.7, 82.6], [], '2025-10-27'),
+  summary: 'Subiste 0.7 kg en cuatro semanas.',
+  weightAlert: { weeksAbove: 3, limitKg: 82, since: '2025-12-22' },
+});
 
 const noComparison = (window: '4w' | '30d' | 'month') =>
   ({ status: 'no_data_to_compare', previous: null, delta: null, window }) as const;
