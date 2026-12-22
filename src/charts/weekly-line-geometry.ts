@@ -13,7 +13,7 @@ const NEAR_LIMIT = 1 / 8;
 const NEAR_AXIS = 1 / 20;
 const STEPS = [0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200];
 
-/** The widest a character of the 12 px text gets. */
+/** The width counted for a character of the 12 px text. A few dates are a little wider, as "may 2030" with 7.13: the space between dates absorbs it. */
 export const CHARACTER = 6.8;
 /** Between a text and the line. */
 const MARGIN = 4;
