@@ -82,4 +82,9 @@ describe('index.html', () => {
     expect(meta.dataset).toMatchObject({ light: LIGHT, dark: DARK });
     expect(meta.content).toBe(LIGHT);
   });
+
+  it('asks the browser not to turn emails, dates or figures into links', () => {
+    const content = head.querySelector('meta[name=format-detection]')?.getAttribute('content');
+    expect(content?.split(', ')).toEqual(['telephone=no', 'date=no', 'email=no', 'address=no', 'unit=no']);
+  });
 });
