@@ -6,9 +6,9 @@ import { DataSummaryList } from './DataSummaryList';
 
 const STORED = makeDataSummary({
   sources: [
-    { source: 'health', count: 498, firstDay: '2025-08-04', lastDay: '2026-12-22' },
-    { source: 'hevy', count: 146, firstDay: '2025-08-11', lastDay: '2026-12-20' },
-    { source: 'renpho', count: 212, firstDay: '2025-09-01', lastDay: '2026-12-21' },
+    { source: 'health', count: 300, firstDay: '2025-10-06', lastDay: '2026-12-15' },
+    { source: 'hevy', count: 90, firstDay: '2025-10-13', lastDay: '2026-12-13' },
+    { source: 'renpho', count: 120, firstDay: '2025-11-03', lastDay: '2026-12-14' },
   ],
 });
 const show = (data: DataSummary) => render(<DataSummaryList state={{ kind: 'ready', data, key: 'data', waiting: false }} onRetry={vi.fn()} />);
@@ -30,9 +30,9 @@ describe('DataSummaryList', () => {
   it('shows the three sources: what each one stores, its first and last day, and how much', () => {
     show(STORED);
     expect(rows()).toEqual([
-      ['Salud', 'Actividad, sueño, corazón y peso', '4 ago 2025 al 22 dic', '498 días'],
-      ['Hevy', 'Entrenos con sus series', '11 ago 2025 al 20 dic', '146 entrenos'],
-      ['Báscula', 'Composición corporal', '1 sep 2025 al 21 dic', '212 pesajes'],
+      ['Salud', 'Actividad, sueño, corazón y peso', '6 oct 2025 al 15 dic', '300 días'],
+      ['Hevy', 'Entrenos con sus series', '13 oct 2025 al 13 dic', '90 entrenos'],
+      ['Báscula', 'Composición corporal', '3 nov 2025 al 14 dic', '120 pesajes'],
     ]);
   });
 
@@ -53,7 +53,7 @@ describe('DataSummaryList', () => {
 
   it('a source without data says "Aún no hay datos" in place of its dates and count', () => {
     show({ ...STORED, sources: [...STORED.sources.slice(0, 2), { source: 'renpho', count: 0, firstDay: null, lastDay: null }] });
-    expect(rows()[0]).toContain('498 días');
+    expect(rows()[0]).toContain('300 días');
     expect(rows()[2]).toEqual(['Báscula', 'Composición corporal', 'Aún no hay datos']);
   });
 
