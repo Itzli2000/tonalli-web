@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { getMe, logout, type Me } from '@/api/auth';
 import { SESSION_EXPIRED } from '@/api/http';
 import { Card } from '@/components/ui/card';
+import { syncTheme } from '@/theme/theme';
 import { AnimatedLogo } from './AnimatedLogo';
 import { LoginForm } from './LoginForm';
 import { Main } from './Main';
@@ -42,6 +43,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
     window.addEventListener(SESSION_EXPIRED, showLogin);
     return () => window.removeEventListener(SESSION_EXPIRED, showLogin);
   }, []);
+
+  const signedIn = state.kind === 'signedIn';
+  useEffect(() => {
+    if (signedIn) void syncTheme();
+  }, [signedIn]);
 
   if (state.kind === 'checking') return <Notice>Comprobando tu sesión…</Notice>;
   if (state.kind === 'unavailable') return <Notice>API no disponible</Notice>;
