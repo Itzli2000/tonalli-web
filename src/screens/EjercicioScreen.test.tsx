@@ -185,6 +185,7 @@ describe('EjercicioScreen', () => {
       const fetchMock = mockFetch({ status: 200, body: first });
       render(
         <MemoryRouter initialEntries={['/entrenos/ejercicios/T-1']}>
+          <Link to="/entrenos/ejercicios/T-1">Primero</Link>
           <Link to="/entrenos/ejercicios/T-2">Otro</Link>
           <Routes>
             <Route path="/entrenos/ejercicios/:templateId" element={<EjercicioScreen />} />
@@ -253,6 +254,20 @@ describe('EjercicioScreen', () => {
       expect(screen.getByRole('heading', { level: 1, name: 'Cargando el ejercicio…' })).toBeInTheDocument();
       await answer('/exercises/T-2', makeProgress({ templateId: 'T-2', title: 'Demo Row' }));
       expect(screen.getByRole('heading', { level: 1, name: 'Demo Row' })).toBeInTheDocument();
+    });
+
+    it('coming back to the first exercise asks for it again and shows its own content', async () => {
+      const answer = await openByHand();
+      await userEvent.click(screen.getByRole('link', { name: 'Otro' }));
+      await answer('/exercises/T-2', makeProgress({ templateId: 'T-2', title: 'Demo Row', oneRepMax: [80, 81], recordsAt: [] }));
+      expect(within(card('Progresión')).getByText('2 sesiones en este periodo')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('link', { name: 'Primero' }));
+      expect(screen.getByRole('heading', { level: 1, name: 'Cargando el ejercicio…' })).toBeInTheDocument();
+      expect(screen.queryByRole('term')).not.toBeInTheDocument();
+      await answer('/exercises/T-1', makeProgress({ oneRepMax: [50, 51, 52], recordsAt: [] }));
+      expect(screen.getByRole('heading', { level: 1, name: 'Demo Press' })).toBeInTheDocument();
+      expect(card('Progresión')).toHaveTextContent('52 kg');
+      expect(within(card('Progresión')).getByText('3 sesiones en este periodo')).toBeInTheDocument();
     });
 
     it('an unknown exercise still says so', async () => {
