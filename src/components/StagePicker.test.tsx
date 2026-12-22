@@ -68,4 +68,13 @@ describe('StagePicker', () => {
     expect(before).toHaveClass('max-lg:gap-1', 'max-lg:pr-1', 'max-lg:pl-2');
     expect(before).toHaveClass('px-3', 'gap-2', 'data-[size=default]:min-h-11');
   });
+
+  it('the first week has up to four lines, for a larger font, and the name of a stage only two', () => {
+    render(picker(FIRST_WEEK, null));
+    const [two, four] = [2, 4].map((lines) => `*:data-[slot=select-value]:line-clamp-${lines}`);
+    expect(screen.getByRole('combobox', { name: 'Antes' })).toHaveClass(four);
+    expect(screen.getByRole('combobox', { name: 'Antes' })).not.toHaveClass(two);
+    expect(screen.getByRole('combobox', { name: 'Ahora' })).toHaveClass(two);
+    expect(screen.getByRole('combobox', { name: 'Ahora' })).not.toHaveClass(four);
+  });
 });

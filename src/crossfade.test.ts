@@ -82,6 +82,20 @@ describe('crossfade', () => {
     expect(fade()).toBeUndefined();
   });
 
+  it('while a menu that leaves the page on is open updates at once, so a press inside it does not close it', () => {
+    const transitions = mockViewTransitions();
+    // The menu of the profile from lg: it does not turn off the rest of the page.
+    const menu = document.createElement('div');
+    menu.dataset.slot = 'popover-content';
+    document.body.append(menu);
+    const update = vi.fn();
+    crossfade(update);
+    menu.remove();
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(transitions).toHaveLength(0);
+    expect(fade()).toBeUndefined();
+  });
+
   it('its own fade gives way to the next one', async () => {
     const transitions = mockViewTransitions();
     crossfade(() => {});

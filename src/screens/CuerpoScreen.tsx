@@ -241,7 +241,7 @@ function WeeklyCard({ metric, compared, children, ...chart }: WeeklyCardProps) {
 /**
  * The same blocks and heights as the report, so nothing jumps when it arrives. `grid-cols-1` keeps the blocks
  * of a fixed width from making the column wider than the screen. The report does not have it: at 320 px it
- * would cut the table of the scale, and in Chromium 145 the lines of the charts were lost after a resize.
+ * would cut the table of "Último análisis".
  */
 function Loading() {
   return (

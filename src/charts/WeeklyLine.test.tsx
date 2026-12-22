@@ -30,7 +30,7 @@ function draw(
   };
 }
 
-/** Where a text of the chart is, with its real anchor and the widest its letters get. */
+/** Where a text of the chart is, with its real anchor and the width that the chart counts for its letters. */
 function boxOf(text: Element) {
   const width = text.textContent!.length * CHARACTER;
   const x = Number(text.getAttribute('x'));

@@ -39,6 +39,7 @@ afterEach(() => {
 describe('ThemePicker', () => {
   it('marks the current theme', () => {
     localStorage.setItem('tonalli-theme', 'light');
+    stop();
     stop = startTheme();
     render(<ThemePicker />);
     expect(screen.getByRole('radiogroup', { name: 'Tema' })).toBeInTheDocument();

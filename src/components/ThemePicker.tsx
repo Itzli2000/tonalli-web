@@ -30,7 +30,7 @@ export function ThemePicker() {
         <p id={labelId} className="text-[13px] leading-normal text-muted-foreground">
           Tema
         </p>
-        {/* Over the options: the menu grows upwards, so they stay under the finger. Always here, to be announced. */}
+        {/* Over the options: the menu grows upwards, so while it has room they do not move. Always here, to be announced. */}
         <div role="status">
           {notSaved && (
             <p className="mt-2 rounded-field bg-muted px-3 py-2 text-sm">
