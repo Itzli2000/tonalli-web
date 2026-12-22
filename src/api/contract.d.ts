@@ -344,7 +344,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["DataController_summary"];
         put?: never;
         post?: never;
         delete: operations["DataController_delete"];
@@ -1137,6 +1137,18 @@ export interface components {
             /** @description null by periods. */
             stage: components["schemas"]["StageSummaryDto"] | null;
         };
+        StartEndDto: {
+            /** @description The average of the first week with data of the stage. */
+            start: number;
+            /** @description That of the last one. */
+            end: number;
+        };
+        StagesStartEndDto: {
+            /** @description null without two different weeks with data. */
+            before: components["schemas"]["StartEndDto"] | null;
+            /** @description null without two different weeks with data. */
+            now: components["schemas"]["StartEndDto"] | null;
+        };
         ReportMetricDto: {
             /** @enum {string} */
             status: "ok" | "no_data_to_compare";
@@ -1151,6 +1163,8 @@ export interface components {
              * @enum {string}
              */
             key: "weight" | "bodyFat" | "muscleMass" | "fatMass" | "visceralFat" | "steps" | "totalKcal" | "sleepMin" | "vo2max" | "restingHr" | "hrvSdnn" | "strengthSessions" | "sets";
+            /** @description null unless two stages are compared and the metric is one of the five of Cuerpo (weight, bodyFat, muscleMass, fatMass, visceralFat) with status ok. */
+            startEnd: components["schemas"]["StagesStartEndDto"] | null;
         };
         ReportDto: {
             /**
@@ -1280,6 +1294,31 @@ export interface components {
             to: string | null;
             /** @description The same file was already uploaded: it was not read again, so the counts are 0. */
             duplicateFile: boolean;
+        };
+        DataSourceSummaryDto: {
+            /** @enum {string} */
+            source: "health" | "hevy" | "renpho";
+            /** @description Health: days with data. Hevy: workouts that are not deleted. The scale: weigh-ins. */
+            count: number;
+            /**
+             * Format: date
+             * @description In Mexico City; null without data.
+             */
+            firstDay: string | null;
+            /**
+             * Format: date
+             * @description In Mexico City; null without data.
+             */
+            lastDay: string | null;
+        };
+        DataSummaryDto: {
+            /**
+             * Format: date
+             * @description The earliest of the three; null without data.
+             */
+            firstDay: string | null;
+            /** @description Always the three: health, hevy, renpho. */
+            sources: components["schemas"]["DataSourceSummaryDto"][];
         };
     };
     responses: never;
@@ -2371,6 +2410,35 @@ export interface operations {
             };
             /** @description INVALID_PAYLOAD: not one text file, or headers are missing (in `details`). */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDto"];
+                };
+            };
+        };
+    };
+    DataController_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What is stored of each source. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataSummaryDto"];
+                };
+            };
+            /** @description No session (UNAUTHENTICATED). */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
