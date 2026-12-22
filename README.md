@@ -34,21 +34,28 @@ Requirements: Node 24 (`nvm use` reads `.nvmrc`) and pnpm.
    pnpm build
    ```
 
-   `pnpm test:e2e` runs the end-to-end test; see "End to end" below.
+   `pnpm test:e2e` runs the end-to-end tests; see "End to end" below.
 
 ## Screens
 
 | Address | Screen |
 |---|---|
-| `/` | Inicio |
-| `/cuerpo` | Weight and body fat by period, with the stages in a row under the weight chart |
+| `/` | Inicio: the six indicators, the weekly weight, the weight limit alert, and a mark when Health or Hevy is behind |
+| `/cuerpo` | Weight, body fat and body composition (fat mass and muscle mass) by period, with the stages in a row under the weight and muscle charts, and "Último análisis": the latest value of the 7 metrics of the scale |
 | `/actividad` | Energy, steps, sleep and fitness by period |
 | `/entrenos` | Workouts per month, sets per muscle group and the sessions |
 | `/entrenos/ejercicios/:templateId` | One exercise by period, with its records |
-| `/informe` | The report: the 10 indicators, before and now, by periods or by two stages |
-| `/ajustes` | Sources, goals, theme and the stages: add, edit, delete, and solve an overlap |
+| `/informe` | The report: the 13 indicators, before and now, by periods or by two stages |
+| `/ajustes` | "Fuentes" (the state of each source and the upload of the scale CSV), the Hevy key, the goals with the weight limit and the weeks of its alert, the stages (add, edit, delete, and solve an overlap), and the deletion of the health data |
 
 Cuerpo, Actividad and Entrenos have the period selector, the calendar button for two dates, the "Comparar" switch and "Ver informe". Ejercicio and Informe have the selector and the calendar, without the switch.
+
+## The scale, the alert and the deletion
+
+- **Upload.** "Subir CSV", in "Fuentes", sends the file exported from the scale's app to the API as it is. The API reads it; the web only says in words what was stored, or why it was not. Before the first upload, "Composición" is an invitation with a link to Ajustes, and "Último análisis" is not there.
+- **State of the sources.** The API decides it: "Al día", "Atrasada", "Con error" or "Sin datos todavía". The scale is behind after 45 days without an upload. It shows in Ajustes and in Cuerpo, never in Inicio.
+- **Weight limit alert.** Inicio shows it first when the weekly average has been above the limit for the chosen weeks in a row. Closing it is remembered in this browser until Monday, Mexico City time.
+- **Deletion.** "Borrar datos de salud" asks to type `BORRAR TODO`. The dialog says what is deleted, what stays, and what does not come back on its own.
 
 ## The address
 
@@ -70,7 +77,7 @@ The period lives in the address, so a link or a reload keeps it. Nothing is save
 
 ## End to end (local only)
 
-`pnpm test:e2e` runs Playwright against the real API and its Postgres, on this machine. It never runs in CI.
+`pnpm test:e2e` runs Playwright against the real API and its Postgres, on this machine. It checks that the period follows from screen to screen, and that a made-up scale CSV goes from Ajustes to Cuerpo. It never runs in CI.
 
 1. Start `tonalli-api` on port 3000 with the Postgres of its `docker-compose.yml` (port 5433), as its README says.
 2. Create a made-up local user there: `pnpm user:create --email e2e@example.com`, with a password you invent. Never a real account.
