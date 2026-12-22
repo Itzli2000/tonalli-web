@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 type State = { kind: 'loading' } | { kind: 'unavailable' } | { kind: 'ready'; settings: UserSettings };
-type Goal = 'sleepGoalMin' | 'stepsGoal' | 'weightLimitKg';
+type Goal = 'sleepGoalMin' | 'stepsGoal' | 'weightLimitKg' | 'alertWeeks';
 type Texts = Record<Goal, string>;
 
 const number = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
@@ -23,6 +23,9 @@ interface GoalField {
   unit: string;
   inputMode: 'decimal' | 'numeric';
   placeholder?: string;
+  hint?: string;
+  /** Whether a number is one the API would refuse, to say so before sending it. */
+  refuses?: (value: number) => boolean;
   toText: (settings: UserSettings) => string;
   /** The value for the API; NaN when the text is not a number. */
   parse: (text: string) => number | null;
@@ -53,6 +56,16 @@ const FIELDS: GoalField[] = [
     placeholder: 'Sin límite',
     toText: (s) => (s.weightLimitKg === null ? '' : number.format(s.weightLimitKg)),
     parse: (text) => (text ? decimal(text) : null),
+  },
+  {
+    goal: 'alertWeeks',
+    label: 'Semanas para la alerta',
+    unit: 'semanas',
+    inputMode: 'numeric',
+    hint: 'De 2 a 8. Inicio te avisa cuando tu promedio semanal pasa tu límite esas semanas seguidas.',
+    refuses: (value) => !Number.isInteger(value) || value < 2 || value > 8,
+    toText: (s) => String(s.alertWeeks),
+    parse: (text) => (text ? decimal(text) : NaN),
   },
 ];
 
@@ -112,13 +125,18 @@ function GoalsForm({ initial }: { initial: UserSettings }) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const patch: Partial<Record<Goal, number | null>> = {};
-    for (const { goal, label, parse } of FIELDS) {
+    for (const { goal, label, parse, refuses } of FIELDS) {
       if (texts[goal].trim() === saved[goal]) continue;
       const value = parse(texts[goal].trim());
       // JSON would turn NaN into null, and a null limit deletes the saved one.
       if (Number.isNaN(value)) {
         setInvalid(goal);
         setError(`Escribe un número en ${label}`);
+        return;
+      }
+      if (value !== null && refuses?.(value)) {
+        setInvalid(goal);
+        setError(OUT_OF_RANGE);
         return;
       }
       patch[goal] = value;
@@ -141,27 +159,34 @@ function GoalsForm({ initial }: { initial: UserSettings }) {
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
       <div>
-        {FIELDS.map(({ goal, label, unit, inputMode, placeholder }) => (
-          <div key={goal} className="flex min-h-15 items-center justify-between gap-3 border-t border-border">
-            <Label htmlFor={goal} className="text-[15px] font-normal">
-              {label}
-            </Label>
-            <span className="flex items-center gap-2">
-              <Input
-                id={goal}
-                inputMode={inputMode}
-                autoComplete="off"
-                placeholder={placeholder}
-                value={texts[goal]}
-                onChange={(event) => change(goal, event.target.value)}
-                aria-invalid={invalid === goal}
-                aria-describedby={`${goal}-unit`}
-                className="w-26 text-right tabular-nums"
-              />
-              <span id={`${goal}-unit`} className="w-11 text-[13px] text-muted-foreground">
-                {unit}
+        {FIELDS.map(({ goal, label, unit, inputMode, placeholder, hint }) => (
+          <div key={goal} className="border-t border-border">
+            <div className="flex min-h-15 items-center justify-between gap-3 py-1.5">
+              <Label htmlFor={goal} className="text-[15px] font-normal">
+                {label}
+              </Label>
+              <span className="flex items-center gap-2">
+                <Input
+                  id={goal}
+                  inputMode={inputMode}
+                  autoComplete="off"
+                  placeholder={placeholder}
+                  value={texts[goal]}
+                  onChange={(event) => change(goal, event.target.value)}
+                  aria-invalid={invalid === goal}
+                  aria-describedby={hint ? `${goal}-unit ${goal}-hint` : `${goal}-unit`}
+                  className="w-26 text-right tabular-nums"
+                />
+                <span id={`${goal}-unit`} className="w-14 text-[13px] text-muted-foreground">
+                  {unit}
+                </span>
               </span>
-            </span>
+            </div>
+            {hint && (
+              <p id={`${goal}-hint`} className="pb-1 text-[13px] leading-normal text-muted-foreground">
+                {hint}
+              </p>
+            )}
           </div>
         ))}
       </div>
