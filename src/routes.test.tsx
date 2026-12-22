@@ -22,7 +22,7 @@ const ANSWERS: Record<string, unknown> = {
   '/exercises/T-1': makeProgress(),
   '/health': { status: 'ok', db: 'up' },
   '/report': makeReport(),
-  '/settings': { sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme: 'system' },
+  '/settings': { sleepGoalMin: 420, stepsGoal: 10000, weightLimitKg: null, theme: 'system', alertWeeks: 3 },
   '/settings/hevy': { configured: false, last4: null, hevyUsername: null },
 };
 
