@@ -163,7 +163,8 @@ describe('InformeScreen', () => {
     const stageReport = (before: string | null, now: string) =>
       ({
         ...makeReport(),
-        before: { range: { from: '2024-05-13', to: '2024-10-27' }, weeks: 24, stage: before ? { ...stages.find(({ id }) => id === before)!, note: undefined } : null },
+        // Against its first week, both sides have the same stage.
+        before: { range: { from: '2024-05-13', to: '2024-10-27' }, weeks: 24, stage: { ...stages.find(({ id }) => id === (before ?? now))! } },
         now: { range: { from: '2024-11-04', to: '2026-12-20' }, weeks: 110, stage: { ...stages.find(({ id }) => id === now)! } },
       }) as Report;
 
@@ -176,6 +177,9 @@ describe('InformeScreen', () => {
       return fetchMock;
     }
     const reportCalls = (fetchMock: ReturnType<typeof answer>) => fetchMock.mock.calls.map(([url]) => url).filter((url) => url.startsWith('/report'));
+    /** The two lines under a list: its dates and its weeks. */
+    const under = (name: string) =>
+      [...screen.getByRole('combobox', { name }).parentElement!.querySelectorAll('p')].map((line) => line.textContent);
     beforeEach(allowSelect);
 
     it('compares the latest stage with the one before, and says their dates and weeks', async () => {
@@ -185,8 +189,8 @@ describe('InformeScreen', () => {
       expect(reportCalls(fetchMock)).toEqual(['/report?stage=c&against=b']);
       expect(screen.getByRole('combobox', { name: 'Antes' })).toHaveTextContent('Etapa B');
       expect(screen.getByRole('combobox', { name: 'Ahora' })).toHaveTextContent('Etapa C');
-      expect(screen.getByText('13 may al 27 oct 2024, 24 semanas')).toBeInTheDocument();
-      expect(screen.getByText('4 nov 2024 a hoy, 110 semanas')).toBeInTheDocument();
+      expect(under('Antes')).toEqual(['13 may al 27 oct 2024', '24 semanas']);
+      expect(under('Ahora')).toEqual(['4 nov 2024 a hoy', '110 semanas']);
       expect(screen.queryByRole('radiogroup', { name: 'Periodo' })).not.toBeInTheDocument();
       expect(screen.getByText('El cambio de la grasa corporal va en puntos porcentuales.')).toBeInTheDocument();
     });
@@ -235,13 +239,15 @@ describe('InformeScreen', () => {
     });
 
     it('a stage that has not started has 0 weeks', async () => {
-      answer([{ id: 'f', name: 'Etapa F', kind: 'other', startsOn: '2099-01-05', endsOn: null, note: null }], () => ({
+      const future = { id: 'f', name: 'Etapa F', kind: 'other' as const, startsOn: '2099-01-05', endsOn: null };
+      answer([{ ...future, note: null }], () => ({
         ...emptyReport,
-        now: { range: null, weeks: 0, stage: { id: 'f', name: 'Etapa F', kind: 'other', startsOn: '2099-01-05', endsOn: null } },
+        before: { range: null, weeks: 0, stage: future },
+        now: { range: null, weeks: 0, stage: future },
       }));
       open('/informe?vista=etapas');
       await findReport();
-      expect(screen.getByText('Empieza el 5 ene 2099, 0 semanas')).toBeInTheDocument();
+      expect(under('Ahora')).toEqual(['Empieza el 5 ene 2099', '0 semanas']);
       expect(screen.getAllByText('Sin datos para comparar')).toHaveLength(13);
     });
 
@@ -331,7 +337,28 @@ describe('InformeScreen', () => {
       focus.mockRestore();
     });
 
-    it('a name of 60 characters fits in its list: it is cut, and the list keeps the width of the screen', async () => {
+    it('on choosing another stage its dates change at once, and its weeks wait for the report', async () => {
+      const fetchMock = answer();
+      open('/informe?vista=etapas');
+      await findReport();
+      let arrive = () => {};
+      fetchMock.mockImplementation(
+        () => new Promise((resolve) => (arrive = () => resolve(new Response(JSON.stringify({ ...stageReport('a', 'c'), before: { ...stageReport('a', 'c').before, weeks: 13 } }), { status: 200 })))),
+      );
+      await userEvent.click(screen.getByRole('combobox', { name: 'Antes' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Etapa A' }));
+      expect(screen.getByRole('status')).toHaveTextContent('Cargando el informe…');
+      // The line of the weeks is there, empty, so nothing under it moves.
+      expect(under('Antes')).toEqual(['5 feb al 5 may 2024', '']);
+      expect(under('Ahora')).toEqual(['4 nov 2024 a hoy', '']);
+      expect(toAll()).toBeInTheDocument();
+      // The skeleton has room for the start and end of each stage.
+      expect(document.querySelector('[data-text="Inicio → fin:"]')).toBeInTheDocument();
+      await act(async () => arrive());
+      expect(under('Antes')).toEqual(['5 feb al 5 may 2024', '13 semanas']);
+    });
+
+    it('a name of 60 characters fits in its list: it takes up to two lines and is cut there', async () => {
       const long = 'X'.repeat(60);
       answer([{ ...stages[0], name: long }, stages[1]], () => stageReport('b', 'c'));
       open('/informe?vista=etapas');
@@ -339,7 +366,10 @@ describe('InformeScreen', () => {
       const now = screen.getByRole('combobox', { name: 'Ahora' });
       expect(now).toHaveTextContent(long);
       // As wide as its column, and not wider: the name is cut by the list, not by the screen.
-      expect(now).toHaveClass('w-full', 'min-w-0');
+      expect(now).toHaveClass('w-full', 'min-w-0', 'whitespace-normal', 'wrap-anywhere', '*:data-[slot=select-value]:line-clamp-2');
+      expect(now).not.toHaveClass('whitespace-nowrap');
+      // The default of the component would undo the cut.
+      expect(now).not.toHaveClass('*:data-[slot=select-value]:flex');
     });
   });
 });

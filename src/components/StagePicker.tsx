@@ -13,8 +13,8 @@ interface StagePickerProps {
   stages: Stage[];
   choice: StageChoice;
   onChange: (next: StageChoice) => void;
-  /** The two sides of the report, for their weeks; null while it loads. */
-  sides: Pick<Report, 'before' | 'now'> | null;
+  /** For the weeks of each side; null while it loads. That of another choice is not used. */
+  report: Report | null;
   today: string;
 }
 
@@ -30,15 +30,24 @@ function stageDates({ startsOn, endsOn }: Pick<Stage, 'startsOn' | 'endsOn'>, to
   return formatShortPastRange({ from: startsOn, to: endsOn }, today);
 }
 
+/** Against its first week, both sides of the report have the stage of "Ahora". */
+const isReportOf = ({ before, now }: Report, choice: StageChoice) =>
+  now.stage?.id === choice.now && before.stage?.id === (choice.before === FIRST_WEEK ? choice.now : choice.before);
+
 /**
  * "Antes" and "Ahora", each with its dates and weeks: side by side, or one above the other under
- * 375 px, so a long name fits. The first option of "Antes" is the first week of the stage of "Ahora".
+ * 375 px, so a long name fits. The dates of a stage change with the choice; the weeks come with
+ * its report, and until then their line is empty. The first option of "Antes" is the first week of the stage of "Ahora".
  */
-export function StagePicker({ stages, choice, onChange, sides, today }: StagePickerProps) {
+export function StagePicker({ stages, choice, onChange, report, today }: StagePickerProps) {
   const id = useId();
   const stageOf = (stageId: string) => stages.find((stage) => stage.id === stageId)!;
-  const withWeeks = (dates: string | null, side: 'before' | 'now') =>
-    [dates, sides && weeksText(sides[side].weeks)].filter(Boolean).join(', ');
+  const sides = report && isReportOf(report, choice) ? report : null;
+  /** Always two lines: what is not known yet is an empty one, at the end. */
+  const linesOf = (dates: string | null, side: 'before' | 'now') => {
+    const known = [dates, sides && weeksText(sides[side].weeks)].filter((line) => line !== null);
+    return [known[0] ?? '', known[1] ?? ''];
+  };
 
   const firstWeekRange = sides?.before.range;
   const beforeDates =
@@ -47,14 +56,14 @@ export function StagePicker({ stages, choice, onChange, sides, today }: StagePic
     {
       name: 'Antes',
       value: choice.before,
-      dates: withWeeks(beforeDates, 'before'),
+      lines: linesOf(beforeDates, 'before'),
       options: [{ id: FIRST_WEEK, name: FIRST_WEEK_NAME, disabled: false }, ...stages.map(({ id, name }) => ({ id, name, disabled: id === choice.now }))],
       change: (before: string) => onChange({ ...choice, before }),
     },
     {
       name: 'Ahora',
       value: choice.now,
-      dates: withWeeks(stageDates(stageOf(choice.now), today), 'now'),
+      lines: linesOf(stageDates(stageOf(choice.now), today), 'now'),
       options: stages.map(({ id, name }) => ({ id, name, disabled: false })),
       // "Antes" can't be the same stage: it goes back to its first week.
       change: (now: string) => onChange({ now, before: now === choice.before ? FIRST_WEEK : choice.before }),
@@ -62,12 +71,13 @@ export function StagePicker({ stages, choice, onChange, sides, today }: StagePic
   ];
 
   return (
-    <div className="grid gap-4 px-2 min-[375px]:grid-cols-2">
-      {lists.map(({ name, value, dates, options, change }) => (
-        <div key={name} className="flex min-w-0 flex-col gap-2">
+    // Both fields are as high as the higher one: equal rows one above the other, shared rows side by side.
+    <div className="grid auto-rows-fr gap-4 px-2 min-[375px]:auto-rows-auto min-[375px]:grid-cols-2 min-[375px]:gap-y-2">
+      {lists.map(({ name, value, lines, options, change }) => (
+        <div key={name} className="grid min-w-0 grid-rows-[auto_1fr_auto] gap-2 min-[375px]:row-span-3 min-[375px]:grid-rows-subgrid">
           <Label htmlFor={`${id}${name}`}>{name}</Label>
           <Select value={value} onValueChange={change}>
-            <SelectTrigger id={`${id}${name}`} className="w-full min-w-0 data-[size=default]:h-11">
+            <SelectTrigger id={`${id}${name}`} className="w-full min-w-0 text-left leading-snug wrap-anywhere whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-11 *:data-[slot=select-value]:line-clamp-2">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -78,7 +88,9 @@ export function StagePicker({ stages, choice, onChange, sides, today }: StagePic
               ))}
             </SelectContent>
           </Select>
-          {dates && <p className="text-[13px] leading-normal text-muted-foreground">{dates}</p>}
+          <div className="text-[13px] leading-normal text-muted-foreground">
+            {lines.map((line, index) => <p key={index} className="min-h-[1.5em]">{line}</p>)}
+          </div>
         </div>
       ))}
     </div>

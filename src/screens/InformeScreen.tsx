@@ -129,16 +129,17 @@ function Stages({ stages, today, onLeave }: { stages: Stage[]; today: string; on
     if (wrong) setParams(corrected, IN_PLACE);
   }, [wrong, corrected, setParams]);
 
-  const against = choice.before === FIRST_WEEK ? 'first_week' : choice.before;
+  const twoStages = choice.before !== FIRST_WEEK;
+  const against = twoStages ? choice.before : 'first_week';
   const { state, retry } = usePeriodData(() => getReport({ stage: choice.now, against }), `${choice.now}:${against}`);
   const change = (next: StageChoice) => setParams(writeStages(params, next, stages, today), IN_PLACE);
 
   return (
     <>
-      <StagePicker stages={stages} choice={choice} onChange={change} sides={state.kind === 'ready' ? state.data : null} today={today} />
-      {state.kind === 'loading' && <Loading />}
+      <StagePicker stages={stages} choice={choice} onChange={change} report={state.kind === 'ready' ? state.data : null} today={today} />
+      {twoStages && <AveragesLine today={today} onLeave={onLeave} />}
+      {state.kind === 'loading' && <Loading dates={false} startEnd={twoStages} />}
       {state.kind === 'error' && <Failed retry={retry} />}
-      {state.kind === 'ready' && state.data.kind === 'average' && <AveragesLine today={today} onLeave={onLeave} />}
       {state.kind === 'ready' && (
         <ReportWithNote report={state.data} note={state.data.kind === 'first_last' ? FIRST_LAST_NOTE : 'El cambio de la grasa corporal va en puntos porcentuales.'} />
       )}
@@ -209,12 +210,13 @@ function Periods({ report }: { report: Report }) {
   );
 }
 
-function Loading() {
+/** `dates` is the line of the two periods, which the stages have in their picker. */
+function Loading({ dates = true, startEnd = false }: { dates?: boolean; startEnd?: boolean }) {
   return (
     <div role="status" className="flex flex-col gap-4">
       <span className="sr-only">Cargando el informe…</span>
-      <Skeleton aria-hidden="true" className="mx-2 h-[19.5px] w-64 max-[374px]:h-[39px] max-[374px]:w-36" />
-      <ReportCardsLoading />
+      {dates && <Skeleton aria-hidden="true" className="mx-2 h-[19.5px] w-64 max-[374px]:h-[39px] max-[374px]:w-36" />}
+      <ReportCardsLoading startEnd={startEnd} />
     </div>
   );
 }
