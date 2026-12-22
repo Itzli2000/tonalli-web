@@ -27,8 +27,9 @@ describe('AjustesScreen', () => {
     expect(api.compareDocumentPosition(sources) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(goals.parentElement).toBe(hevy.parentElement);
     expect(stages.parentElement).not.toBe(hevy.parentElement);
-    const signOut = screen.getByRole('button', { name: 'Cerrar sesión' });
-    expect(deletion.compareDocumentPosition(signOut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(stages.compareDocumentPosition(deletion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // It lives in the profile menu.
+    expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument();
   });
 
   it('stays usable while the scale file uploads', async () => {

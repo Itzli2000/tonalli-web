@@ -6,17 +6,18 @@ import { Logo } from './Logo';
 import { Main } from './Main';
 import { Navigation } from './Navigation';
 
-/** "Jueves 17 de diciembre", or "Jue 17 de diciembre" (Intl adds a comma after the weekday). */
-function formatToday(date: Date, weekday: 'long' | 'short'): string {
+/** "Jueves 17 de diciembre", "Jue 17 de diciembre" or "Jue 17 dic", without the comma of Intl. */
+function formatToday(date: Date, weekday: 'long' | 'short', month: 'long' | 'short' = 'long'): string {
   const text = new Intl.DateTimeFormat('es-MX', {
     weekday,
     day: 'numeric',
-    month: 'long',
+    month,
     timeZone: 'America/Mexico_City',
   })
     .format(date)
-    .replace(',', '');
-  return text.charAt(0).toUpperCase() + text.slice(1);
+    .replace(/[,.]/g, '');
+  const short = month === 'short' ? text.replace(' de ', ' ') : text;
+  return short.charAt(0).toUpperCase() + short.slice(1);
 }
 
 /*
@@ -25,6 +26,7 @@ function formatToday(date: Date, weekday: 'long' | 'short'): string {
  *
  * Navigation is fixed and exists only with a session, so the shell asks CSS whether it is there
  * (has-[nav]) and leaves room for it: under the content on mobile, at the left on desktop.
+ * On mobile it also brings the profile button, which takes room from the date.
  */
 export function AppShell() {
   const now = new Date();
@@ -32,7 +34,7 @@ export function AppShell() {
   return (
     <div
       className={cn(
-        'group/shell mx-auto flex min-h-dvh max-w-xl flex-col px-4 pb-12 lg:max-w-5xl',
+        'group/shell relative mx-auto flex min-h-dvh max-w-xl flex-col px-4 pb-12 lg:max-w-5xl',
         // The height of the bar and 20 px more.
         'has-[nav]:pb-[calc(71px+max(8px,env(safe-area-inset-bottom)))]',
         // The 232 px sidebar and 40 px on each side.
@@ -54,10 +56,24 @@ export function AppShell() {
           <Logo className="h-5 group-has-[[data-login]]/shell:hidden lg:group-has-[nav]/shell:h-6 lg:group-has-[nav]/shell:w-5" />
           Tonalli
         </Link>
-        <p className="text-[13px] text-muted-foreground lg:group-has-[nav]/shell:text-[15px]">
-          {/* The longest full date fits in one line from 360 px. A screen reader always gets the full one. */}
-          <span aria-hidden="true" className="min-[360px]:hidden">{formatToday(now, 'short')}</span>
-          <span className="max-[360px]:sr-only">{formatToday(now, 'long')}</span>
+        <p className="text-[13px] text-muted-foreground max-lg:group-has-[nav]/shell:mr-12 lg:group-has-[nav]/shell:text-[15px]">
+          {/*
+            Each width shows the longest that fits in one line on the longest date of the year.
+            A screen reader always gets the full one.
+          */}
+          <span aria-hidden="true" className="hidden group-has-[nav]/shell:max-[360px]:inline">
+            {formatToday(now, 'short', 'short')}
+          </span>
+          <span
+            aria-hidden="true"
+            className={cn(
+              'min-[360px]:hidden',
+              'group-has-[nav]/shell:max-[360px]:hidden group-has-[nav]/shell:min-[360px]:max-lg:inline',
+            )}
+          >
+            {formatToday(now, 'short')}
+          </span>
+          <span className="max-[360px]:sr-only group-has-[nav]/shell:max-lg:sr-only">{formatToday(now, 'long')}</span>
         </p>
       </header>
       <AuthGate>

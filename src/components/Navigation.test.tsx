@@ -4,6 +4,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { mockWideScreen } from '@/test/wide-screen';
 import { Navigation } from './Navigation';
 
+vi.mock('./AuthGate', () => ({ useMe: () => ({ email: 'user@example.com' }), useSignOut: () => () => {} }));
+
 function openAt(path: string) {
   const router = createMemoryRouter([{ path: '*', element: <Navigation /> }], { initialEntries: [path] });
   render(<RouterProvider router={router} />);
@@ -47,11 +49,20 @@ describe.each([
     expect(marked.map((link) => [link.textContent, link.dataset.active])).toEqual([['Entrenos', wide ? 'true' : undefined]]);
   });
 
-  it('every section takes the keyboard focus', async () => {
+  it('the profile and every section take the keyboard focus, in the order of the screen', async () => {
     const nav = openAt('/');
+    const profile = screen.getByRole('button', { name: /^Tu perfil/ });
     await userEvent.tab();
+    if (!wide) {
+      expect(profile).toHaveFocus();
+      await userEvent.tab();
+    }
     for (const name of ['Inicio', 'Cuerpo', 'Actividad', 'Entrenos', 'Ajustes']) {
       expect(nav.getByRole('link', { name })).toHaveFocus();
+      await userEvent.tab();
+    }
+    if (wide) {
+      expect(profile).toHaveFocus();
       await userEvent.tab();
     }
     expect(document.body).toHaveFocus();
