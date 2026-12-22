@@ -43,6 +43,7 @@ export const scaleLatest: NonNullable<Body['scaleLatest']> = {
   uploadedAt: '2026-01-18T16:00:00.000Z',
   lastMeasuredAt: '2026-01-17T13:15:00.000Z',
   behind: false,
+  muscleMassSince: '2025-06-02',
   metrics: [
     scaleMetric('visceral_fat', 8, -1),
     scaleMetric('body_water_pct', 55.4, 0.3),
