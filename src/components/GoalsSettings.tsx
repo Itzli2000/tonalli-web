@@ -161,7 +161,7 @@ function GoalsForm({ initial }: { initial: UserSettings }) {
       <div>
         {FIELDS.map(({ goal, label, unit, inputMode, placeholder, hint }) => (
           <div key={goal} className="border-t border-border">
-            <div className="flex min-h-15 items-center justify-between gap-3">
+            <div className="flex min-h-15 items-center justify-between gap-3 py-1.5">
               <Label htmlFor={goal} className="text-[15px] font-normal">
                 {label}
               </Label>
