@@ -1,6 +1,6 @@
 {
   "name": "tonalli-web",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Tonalli web app: a personal health dashboard for Apple Health, Hevy and Renpho data",
   "license": "MIT",
@@ -21,6 +21,9 @@
     "icons:generate": "node scripts/generate-icons.mjs",
     "gen:contract": "node scripts/gen-contract.mjs",
     "verify:contract": "node scripts/gen-contract.mjs && git diff --exit-code src/api/contract.d.ts"
+  },
+  "release-cli": {
+    "currentBranch": true
   },
   "dependencies": {
     "@codigo-obsidiana/design-tokens": "^3.0.0",
