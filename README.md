@@ -137,6 +137,18 @@ Vercel deploys `main` to `tonalli.codigo-obsidiana.dev`, following `vercel.json`
 - **`ENABLE_EXPERIMENTAL_COREPACK=1`**: makes Vercel use the pnpm version in `packageManager` (11) instead of its own default.
 - **`VITE_API_URL`**: the API's public URL. It is baked into the bundle at build time.
 
+## Versions
+
+The repository uses [semantic versioning](https://semver.org), on its own numbers: `tonalli-api` and `tonalli-web` do not have to match.
+
+| Change | Number |
+|---|---|
+| A fix that adds nothing new | patch: 1.0.**1** |
+| Something new that does not break what exists | minor: 1.**1**.0 |
+| A redesign or a removal that changes how the app is used | major: **2**.0.0 |
+
+The pull request that reaches `main` raises `version` in `package.json`. After the merge, a tag and a GitHub release (`v1.0.0`) mark that commit. Changes to documentation alone do not need a version.
+
 ## Language
 
 Everything in this repository is in English, except the app's user-facing text, which is in Spanish (Mexico).
