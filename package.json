@@ -22,6 +22,9 @@
     "gen:contract": "node scripts/gen-contract.mjs",
     "verify:contract": "node scripts/gen-contract.mjs && git diff --exit-code src/api/contract.d.ts"
   },
+  "release-cli": {
+    "currentBranch": true
+  },
   "dependencies": {
     "@codigo-obsidiana/design-tokens": "^3.0.0",
     "@fontsource-variable/fraunces": "^5.3.2",
