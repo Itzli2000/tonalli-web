@@ -9,6 +9,8 @@
 /* Scrollbars and native controls follow the theme too. */
 :root {
   color-scheme: light;
+  /* Where the header and the profile button start: never under the status bar of an iPhone. */
+  --header-top: max(44px, env(safe-area-inset-top));
 }
 .dark {
   color-scheme: dark;

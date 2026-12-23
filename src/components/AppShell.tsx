@@ -41,7 +41,7 @@ export function AppShell() {
         'lg:has-[nav]:max-w-7xl lg:has-[nav]:pr-10 lg:has-[nav]:pb-10 lg:has-[nav]:pl-68',
       )}
     >
-      <header className="flex items-center justify-between gap-4 px-2 pt-11 pb-5 lg:group-has-[nav]/shell:pt-10">
+      <header className="flex items-center justify-between gap-4 px-2 pt-(--header-top) pb-5 lg:group-has-[nav]/shell:pt-10">
         <Link
           to={keep('/')}
           viewTransition

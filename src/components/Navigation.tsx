@@ -36,8 +36,8 @@ export function Navigation() {
   if (useWideScreen()) return <DesktopSidebar />;
   return (
     <>
-      {/* Next to the date of AppShell's header, with its padding: the circle ends 24 px from the edge. */}
-      <div className="absolute top-11 right-5">
+      {/* Next to the date of AppShell's header, with its top padding: the circle ends 24 px from the edge. */}
+      <div className="absolute top-(--header-top) right-5">
         <ProfileMenu />
       </div>
       <BottomBar />

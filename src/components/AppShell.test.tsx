@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
+import { mockFetch } from '@/test/mock-fetch';
+import { mockWideScreen } from '@/test/wide-screen';
 import { AppShell } from './AppShell';
 
 describe('the header of AppShell', () => {
@@ -37,5 +39,18 @@ describe('the header of AppShell', () => {
     expect(screen.getByText('Mié 30 sep')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByText('Mié 30 de septiembre')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByText('Miércoles 30 de septiembre')).not.toHaveAttribute('aria-hidden');
+  });
+});
+
+describe('the top of the header', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is the same for the header and the profile button on a phone', async () => {
+    mockWideScreen(false);
+    mockFetch({ status: 200, body: { id: '1', email: 'demo@example.com' } }, new TypeError('Failed to fetch'));
+    render(<RouterProvider router={createMemoryRouter([{ path: '*', element: <AppShell /> }])} />);
+    const profile = await screen.findByRole('button', { name: /demo@example\.com/ });
+    expect(profile.parentElement).toHaveClass('top-(--header-top)');
+    expect(screen.getByRole('banner')).toHaveClass('pt-(--header-top)');
   });
 });

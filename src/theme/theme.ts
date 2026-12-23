@@ -90,6 +90,9 @@ const darkSystem = () => window.matchMedia?.('(prefers-color-scheme: dark)');
 function paint(): void {
   const dark = theme === 'dark' || (theme === 'system' && Boolean(darkSystem()?.matches));
   document.documentElement.classList.toggle('dark', dark);
+  // The bar of the browser, or the status bar of the installed app. The colors are in index.html.
+  const color = document.querySelector<HTMLMetaElement>('meta[name=theme-color]');
+  if (color) color.content = (dark ? color.dataset.dark : color.dataset.light) ?? '';
 }
 
 function readCopy(): void {
