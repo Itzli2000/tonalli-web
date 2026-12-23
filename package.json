@@ -1,6 +1,6 @@
 {
   "name": "tonalli-web",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Tonalli web app: a personal health dashboard for Apple Health, Hevy and Renpho data",
   "license": "MIT",
