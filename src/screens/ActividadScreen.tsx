@@ -1,6 +1,5 @@
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { ComparisonFigures } from '@/components/ComparisonFigures';
-import { Link } from 'react-router';
 import { cn } from 'cn';
 import { getActivity, type Activity } from '@/api/activity';
 import { hoursSteps } from '@/charts/bars-geometry';
@@ -8,20 +7,21 @@ import { BarsWithAverage } from '@/charts/BarsWithAverage';
 import { useFirstTime } from '@/charts/first-time';
 import { HatchPattern } from '@/charts/HatchPattern';
 import { FitnessCard } from '@/components/FitnessCard';
+import { LoadError } from '@/components/LoadError';
+import { NoData } from '@/components/NoData';
 import { PeriodBar } from '@/components/PeriodBar';
 import { PeriodContent } from '@/components/PeriodContent';
 import { hasDayData } from '@/last-days';
 import { LastDaysCard } from '@/components/LastDaysCard';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { WAITING_CLASS } from '@/components/waiting-class';
-import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
+import { Empty, EmptyDescription } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { comparedDates } from '@/change';
 import { formatShortDay, formatShortPastRange } from '@/dates';
 import { daysOf, describeDays } from '@/gap-days';
-import { useKeepPeriod, usePeriod } from '@/hooks/use-period';
+import { usePeriod } from '@/hooks/use-period';
 import { usePeriodData } from '@/hooks/use-period-data';
 import { duration, whole } from '@/numbers';
 import { apiQuery } from '@/period';
@@ -68,17 +68,16 @@ export function ActividadScreen() {
         />
       )}
       {state.kind === 'loading' && <Loading />}
-      {state.kind === 'error' && (
-        <Empty role="alert">
-          <EmptyHeader>
-            <EmptyTitle>No se pudo cargar tu actividad</EmptyTitle>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button onClick={retry}>Reintentar</Button>
-          </EmptyContent>
-        </Empty>
+      {state.kind === 'error' && <LoadError title="No se pudo cargar tu actividad" onRetry={retry} />}
+      {state.kind === 'ready' && (
+        <PeriodContent of={state}>
+          {noData ? (
+            <NoData description="Tu actividad aparece aquí cuando llega el primer día completo." />
+          ) : (
+            <Report activity={state.data} />
+          )}
+        </PeriodContent>
       )}
-      {state.kind === 'ready' && <PeriodContent of={state}>{noData ? <NoData /> : <Report activity={state.data} />}</PeriodContent>}
     </>
   );
 }
@@ -92,23 +91,6 @@ function Heading({ children }: { children?: ReactNode }) {
       </div>
       {children}
     </div>
-  );
-}
-
-function NoData() {
-  const keep = useKeepPeriod();
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyTitle>Aún no hay datos</EmptyTitle>
-        <EmptyDescription>Tu actividad aparece aquí cuando llega el primer día completo.</EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button asChild variant="outline">
-          <Link to={keep('/ajustes')}>Ir a Ajustes</Link>
-        </Button>
-      </EmptyContent>
-    </Empty>
   );
 }
 

@@ -9,13 +9,15 @@ import { CardFigure } from '@/components/CardFigure';
 import { ComparisonFigures } from '@/components/ComparisonFigures';
 import { HollowDotNote } from '@/components/HollowDotNote';
 import { CompositionCard } from '@/components/CompositionCard';
+import { LoadError } from '@/components/LoadError';
+import { NoData } from '@/components/NoData';
 import { PeriodBar } from '@/components/PeriodBar';
 import { PeriodContent } from '@/components/PeriodContent';
 import { ScaleLatestCard } from '@/components/ScaleLatestCard';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
+import { Empty, EmptyDescription } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { comparedDates } from '@/change';
 import { formatWeek } from '@/dates';
@@ -52,35 +54,17 @@ export function CuerpoScreen() {
         />
       )}
       {state.kind === 'loading' && <Loading />}
-      {state.kind === 'error' && (
-        <Empty role="alert">
-          <EmptyHeader>
-            <EmptyTitle>No se pudo cargar tu peso, tu grasa y tu músculo</EmptyTitle>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button onClick={retry}>Reintentar</Button>
-          </EmptyContent>
-        </Empty>
+      {state.kind === 'error' && <LoadError title="No se pudo cargar tu peso, tu grasa y tu músculo" onRetry={retry} />}
+      {state.kind === 'ready' && (
+        <PeriodContent of={state}>
+          {noData ? (
+            <NoData description="Tu peso y tu grasa aparecen aquí cuando termina la primera semana con pesajes." />
+          ) : (
+            <Report body={state.data} />
+          )}
+        </PeriodContent>
       )}
-      {state.kind === 'ready' && <PeriodContent of={state}>{noData ? <NoData /> : <Report body={state.data} />}</PeriodContent>}
     </>
-  );
-}
-
-function NoData() {
-  const keep = useKeepPeriod();
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyTitle>Aún no hay datos</EmptyTitle>
-        <EmptyDescription>Tu peso y tu grasa aparecen aquí cuando termina la primera semana con pesajes.</EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button asChild variant="outline">
-          <Link to={keep('/ajustes')}>Ir a Ajustes</Link>
-        </Button>
-      </EmptyContent>
-    </Empty>
   );
 }
 

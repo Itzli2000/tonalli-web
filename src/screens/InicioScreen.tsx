@@ -5,10 +5,10 @@ import { getHome, type Home } from '@/api/home';
 import { useFirstTime } from '@/charts/first-time';
 import { Horizon } from '@/charts/Horizon';
 import { IndicatorGroup, IndicatorItem, IndicatorSkeleton } from '@/components/IndicatorItem';
+import { LoadError } from '@/components/LoadError';
+import { NoData } from '@/components/NoData';
 import { StaleSourceAlert } from '@/components/StaleSourceAlert';
 import { WeightAlertBanner } from '@/components/WeightAlertBanner';
-import { Button } from '@/components/ui/button';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { addDays, formatWeek, weekStart } from '@/dates';
 import { useKeepPeriod } from '@/hooks/use-period';
@@ -84,43 +84,17 @@ export function InicioScreen() {
         Inicio
       </h1>
       {state.kind === 'loading' && <Loading />}
-      {state.kind === 'unavailable' && (
-        <Empty role="alert">
-          <EmptyHeader>
-            <EmptyTitle>No se pudo cargar tu resumen</EmptyTitle>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button onClick={retry}>Reintentar</Button>
-          </EmptyContent>
-        </Empty>
-      )}
+      {state.kind === 'unavailable' && <LoadError title="No se pudo cargar tu resumen" onRetry={retry} />}
       {state.kind === 'ready' && (
         <div className="flex flex-col gap-5 px-2 lg:gap-6">
           {state.home.weightAlert && <WeightAlertBanner alert={state.home.weightAlert} onClose={() => title.current?.focus({ preventScroll: true })} />}
           {state.home.staleSources.map((source) => (
             <StaleSourceAlert key={source.source} source={source} />
           ))}
-          {isEmpty(state.home) ? <NoData /> : <Summary home={state.home} />}
+          {isEmpty(state.home) ? <NoData description="Tu resumen aparece aquí cuando llega el primer día completo." /> : <Summary home={state.home} />}
         </div>
       )}
     </>
-  );
-}
-
-function NoData() {
-  const keep = useKeepPeriod();
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyTitle>Aún no hay datos</EmptyTitle>
-        <EmptyDescription>Tu resumen aparece aquí cuando llega el primer día completo.</EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button asChild variant="outline">
-          <Link to={keep('/ajustes')}>Ir a Ajustes</Link>
-        </Button>
-      </EmptyContent>
-    </Empty>
   );
 }
 

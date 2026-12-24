@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { getReport, type Report } from '@/api/report';
 import { getStages, type Stage } from '@/api/stages';
+import { LoadError } from '@/components/LoadError';
 import { PeriodBar } from '@/components/PeriodBar';
 import { PeriodContent } from '@/components/PeriodContent';
 import { ReportCards, ReportCardsLoading } from '@/components/ReportCards';
@@ -75,7 +76,7 @@ function PeriodsView() {
     <>
       <PeriodBar period={period} onChange={setPeriod} comparable={false} />
       {state.kind === 'loading' && <Loading />}
-      {state.kind === 'error' && <Failed retry={retry} />}
+      {state.kind === 'error' && <LoadError title="No se pudo cargar el informe" onRetry={retry} />}
       {state.kind === 'ready' && (
         <PeriodContent of={state} className={contentClass}>
           <Periods report={state.data} />
@@ -85,25 +86,12 @@ function PeriodsView() {
   );
 }
 
-function Failed({ retry, what = 'el informe' }: { retry: () => void; what?: string }) {
-  return (
-    <Empty role="alert">
-      <EmptyHeader>
-        <EmptyTitle>No se pudo cargar {what}</EmptyTitle>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button onClick={retry}>Reintentar</Button>
-      </EmptyContent>
-    </Empty>
-  );
-}
-
 /** `onLeave` runs when a link of the view leaves it: the link goes away, so the focus must move. */
 function StagesView({ onLeave }: { onLeave: () => void }) {
   const [today] = useState(() => inMexicoCity(new Date()).day);
   const { state, retry } = usePeriodData(getStages, 'stages');
   if (state.kind === 'loading') return <Loading />;
-  if (state.kind === 'error') return <Failed retry={retry} what="tus etapas" />;
+  if (state.kind === 'error') return <LoadError title="No se pudo cargar tus etapas" onRetry={retry} />;
   return state.data.length === 0 ? <NoStages /> : <Stages stages={state.data} today={today} onLeave={onLeave} />;
 }
 
@@ -149,7 +137,7 @@ function Stages({ stages, today, onLeave }: { stages: Stage[]; today: string; on
       <StagePicker stages={stages} choice={choice} onChange={change} report={state.kind === 'ready' ? state.data : null} today={today} />
       {averages && <AveragesLine today={today} onLeave={onLeave} />}
       {state.kind === 'loading' && <Loading dates={false} startEnd={twoStages} />}
-      {state.kind === 'error' && <Failed retry={retry} />}
+      {state.kind === 'error' && <LoadError title="No se pudo cargar el informe" onRetry={retry} />}
       {state.kind === 'ready' && (
         <PeriodContent of={state} className={contentClass}>
           <ReportWithNote report={state.data} note={state.data.kind === 'first_last' ? FIRST_LAST_NOTE : 'El cambio de la grasa corporal va en puntos porcentuales.'} />
