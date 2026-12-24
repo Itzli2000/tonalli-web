@@ -14,6 +14,11 @@ export function addDays(day: string, count: number): string {
   return new Date(Date.parse(day) + count * DAY_MS).toISOString().slice(0, 10);
 }
 
+/** How many days `to` is after `from`. */
+export function daysBetween(from: string, to: string): number {
+  return (Date.parse(to) - Date.parse(from)) / DAY_MS;
+}
+
 /** The Monday of that day's week. */
 export function weekStart(day: string): string {
   return addDays(day, -((new Date(day).getUTCDay() + 6) % 7));
