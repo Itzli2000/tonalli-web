@@ -91,7 +91,7 @@ function StagesView({ onLeave }: { onLeave: () => void }) {
   const [today] = useState(() => inMexicoCity(new Date()).day);
   const { state, retry } = usePeriodData(getStages, 'stages');
   if (state.kind === 'loading') return <Loading />;
-  if (state.kind === 'error') return <LoadError title="No se pudo cargar tus etapas" onRetry={retry} />;
+  if (state.kind === 'error') return <LoadError title="No se pudieron cargar tus etapas" onRetry={retry} />;
   return state.data.length === 0 ? <NoStages /> : <Stages stages={state.data} today={today} onLeave={onLeave} />;
 }
 

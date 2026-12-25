@@ -265,7 +265,7 @@ describe('InformeScreen', () => {
     it('if the stages or their report fail, says which one and offers to try again', async () => {
       mockFetch(new Error('offline'), { status: 200, body: { stages } }, new Error('offline'), { status: 200, body: stageReport('b', 'c') });
       open('/informe?vista=etapas');
-      expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar tus etapas');
+      expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron cargar tus etapas');
       await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
       expect(await screen.findByRole('combobox', { name: 'Ahora' })).toBeInTheDocument();
       expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar el informe');
