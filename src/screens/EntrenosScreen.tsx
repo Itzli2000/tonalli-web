@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { getTraining, type Training } from '@/api/training';
 import { getWorkouts, type WorkoutPage } from '@/api/workouts';
 import { useFirstTime } from '@/charts/first-time';
@@ -8,12 +8,13 @@ import { MuscleSetsCard } from '@/components/MuscleSetsCard';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { SessionCard } from '@/components/SessionDetail';
 import { SessionsCard } from '@/components/SessionsCard';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
+import { Empty, EmptyDescription } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatMonth } from '@/dates';
 import { ComparisonTable } from '@/components/ComparisonTable';
+import { LoadError } from '@/components/LoadError';
+import { NoData } from '@/components/NoData';
 import { PeriodBar } from '@/components/PeriodBar';
 import { PeriodContent } from '@/components/PeriodContent';
 import { comparedDates } from '@/change';
@@ -105,47 +106,17 @@ export function EntrenosScreen() {
       </div>
       {bar}
       {failed ? (
-        <Failed onRetry={retry} />
+        <LoadError title="No se pudieron cargar tus entrenos" onRetry={retry} />
       ) : sessions.kind === 'loading' || hevy === null ? (
         <Loading />
       ) : noData ? (
-        <NoData />
+        <NoData description="Tus entrenos aparecen aquí cuando llega el primero, de Hevy o del reloj." />
       ) : (
         <>
           <Report training={training.state} sessions={sessions} hevy={hevy} onRetry={retry} onMore={addSessions} onSynced={reload} />
         </>
       )}
     </>
-  );
-}
-
-function Failed({ onRetry, className }: { onRetry: () => void; className?: string }) {
-  return (
-    <Empty role="alert" className={className}>
-      <EmptyHeader>
-        <EmptyTitle>No se pudieron cargar tus entrenos</EmptyTitle>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button onClick={onRetry}>Reintentar</Button>
-      </EmptyContent>
-    </Empty>
-  );
-}
-
-function NoData() {
-  const keep = useKeepPeriod();
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyTitle>Aún no hay datos</EmptyTitle>
-        <EmptyDescription>Tus entrenos aparecen aquí cuando llega el primero, de Hevy o del reloj.</EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button asChild variant="outline">
-          <Link to={keep('/ajustes')}>Ir a Ajustes</Link>
-        </Button>
-      </EmptyContent>
-    </Empty>
   );
 }
 
@@ -176,7 +147,7 @@ function Report({ training, sessions: { page, synced }, hevy, onRetry, onMore, o
   return (
     <div className={cardsClass}>
       {training.kind === 'loading' && <CardsLoading />}
-      {training.kind === 'error' && <Failed onRetry={onRetry} className="lg:col-span-2" />}
+      {training.kind === 'error' && <LoadError title="No se pudieron cargar tus entrenos" onRetry={onRetry} className="lg:col-span-2" />}
       {training.kind === 'ready' && (
         <PeriodContent of={training} className={periodCardsClass}>
           <PeriodCards training={training.data} />

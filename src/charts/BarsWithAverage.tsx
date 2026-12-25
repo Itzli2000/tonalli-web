@@ -3,7 +3,7 @@ import { cn } from 'cn';
 import { Bar, ComposedChart, DefaultZIndexes, Line, ReferenceArea, ReferenceLine, XAxis, YAxis, ZIndexLayer } from 'recharts';
 import type { Activity } from '@/api/activity';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
-import { addDays, formatDay, formatMonth, formatRange } from '@/dates';
+import { addDays, daysBetween, formatDay, formatMonth, formatRange } from '@/dates';
 import { axisDates, countScale, endLabelY, goalScale, placeBars } from './bars-geometry';
 import { HatchPattern } from './HatchPattern';
 import { gapsOf } from './horizon-geometry';
@@ -15,8 +15,6 @@ type PlacedBar = ReturnType<typeof placeBars<Activity['stepsBars'][number]>>[num
 type Point = { x: number; average: number | null };
 
 const UNIT_NAMES = { week: ['semana', 'semanas'], day: ['día', 'días'], month: ['mes', 'meses'] } as const;
-const DAY_MS = 86_400_000;
-const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / DAY_MS;
 
 const config = { value: { color: 'var(--series)' } } satisfies ChartConfig;
 /** Above the plot, for the text at the end of the line; and under it, for the dates. */

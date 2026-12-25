@@ -1,5 +1,5 @@
 import type { Body } from '@/api/body';
-import { formatDay } from '@/dates';
+import { daysBetween, formatDay } from '@/dates';
 import { CHARACTER } from './weekly-line-geometry';
 
 type Stage = Pick<Body['stages'][number], 'id' | 'name' | 'startsOn' | 'endsOn'>;
@@ -22,9 +22,6 @@ export interface PlacedStage {
 export const STAGE_PADDING = 8;
 /** Fewer letters than this before "…" say nothing. */
 const FEWEST_LETTERS = 3;
-const DAY_MS = 86_400_000;
-
-const daysFrom = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / DAY_MS;
 
 /**
  * The stages on the time scale of a chart by weeks. Week `i` goes from `i − 0.5` to `i + 0.5`, and
@@ -32,7 +29,7 @@ const daysFrom = (from: string, to: string) => (Date.parse(to) - Date.parse(from
  */
 export function placeStages(stages: Stage[], mondays: string[], x: (week: number) => number, clip: [number, number]): PlacedStage[] {
   // The position of the start of a day, in weeks.
-  const at = (day: string) => daysFrom(mondays[0], day) / 7 - 0.5;
+  const at = (day: string) => daysBetween(mondays[0], day) / 7 - 0.5;
   const end = at(mondays.at(-1)!) + 1;
   return stages.flatMap(({ id, name, startsOn, endsOn }) => {
     const from = at(startsOn);

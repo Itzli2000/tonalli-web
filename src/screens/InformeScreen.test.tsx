@@ -262,6 +262,17 @@ describe('InformeScreen', () => {
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
     });
 
+    it('if the stages or their report fail, says which one and offers to try again', async () => {
+      mockFetch(new Error('offline'), { status: 200, body: { stages } }, new Error('offline'), { status: 200, body: stageReport('b', 'c') });
+      open('/informe?vista=etapas');
+      expect(await screen.findByRole('alert')).toHaveTextContent('No se pudieron cargar tus etapas');
+      await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+      expect(await screen.findByRole('combobox', { name: 'Ahora' })).toBeInTheDocument();
+      expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo cargar el informe');
+      await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+      expect(await findReport()).toBeInTheDocument();
+    });
+
     it('a stage that has not started has 0 weeks', async () => {
       const future = { id: 'f', name: 'Etapa F', kind: 'other' as const, startsOn: '2099-01-05', endsOn: null };
       answer([{ ...future, note: null }], () => ({
