@@ -6,6 +6,10 @@
 
 - cover the link of the empty state and the load errors of the stages (67f3cc9)
 
+### Bug Fixes
+
+- use the plural in the load error of the stages (d54d15e)
+
 ### Code Refactoring
 
 - count the days between two dates in one place (5f1207d)
