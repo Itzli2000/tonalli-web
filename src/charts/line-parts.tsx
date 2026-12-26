@@ -25,9 +25,13 @@ export const lineStyle = {
   isAnimationActive: false,
 } as const;
 
-/** The shape of a Line: a wider curve separates it from what is behind, and `clipId` uncovers it. */
-export const lineShape = (clipId?: string) =>
-  function HaloLine(curve: CurveProps) {
+/**
+ * The shape of a Line: a wider curve separates it from what is behind, and `clipId` uncovers it. The line goes
+ * from the point before to the point after the positions `joined`, which have no value.
+ */
+export const lineShape = (clipId?: string, joined?: Set<number>) =>
+  function HaloLine({ points, ...props }: CurveProps) {
+    const curve = { ...props, points: joined ? points?.filter((_, index) => !joined.has(index)) : points };
     return (
       // Line sets its own clipPath, so ours goes on a group.
       <g clipPath={clipId && `url(#${clipId})`}>

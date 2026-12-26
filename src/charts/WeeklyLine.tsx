@@ -14,7 +14,7 @@ import { gapsOf } from './horizon-geometry';
 import { chartClass, haloClass, lineShape, lineStyle } from './line-parts';
 import { useSize } from './use-size';
 import {
-  CHARACTER, DATES_ROOM, findPlace, footHeight, lineScale, namedWeeks, placeLabel, WITH_STAGES_HEIGHT, type Label,
+  CHARACTER, DATES_ROOM, findPlace, footHeight, lineGaps, lineScale, namedWeeks, placeLabel, WITH_STAGES_HEIGHT, type Label,
 } from './weekly-line-geometry';
 
 /** The weeks of a period that has at least one complete week, or its days. */
@@ -101,7 +101,10 @@ export function WeeklyLine({
   const missing = missingText ?? `Sin ${readings}`;
   const fewReadings = `menos de 3 ${readings}`;
   const gaps = gapsOf(values);
-  const hatches = gaps.map(({ from, to }) => ({ from: Math.max(from - 0.5, edges[0]), to: Math.min(to + 0.5, edges[1]) }));
+  const { open, joined } = lineGaps(values, byDays);
+  /** The points that the line goes through; a null one breaks it. */
+  const drawn = weeks.filter(({ week }) => !joined.has(week));
+  const hatches = open.map(({ from, to }) => ({ from: Math.max(from - 0.5, edges[0]), to: Math.min(to + 0.5, edges[1]) }));
   const low = weeks.filter(({ value, lowConfidence }) => value !== null && lowConfidence);
   const withUnit = (value: number) => `${oneDecimal.format(value)} ${unit}`;
   const limitText = limit !== null && `${upToTwo.format(limit)} ${unit}`;
@@ -119,10 +122,10 @@ export function WeeklyLine({
   ];
   const label = `${description.filter(Boolean).join('. ')}.${aboutStages.description ? ` ${aboutStages.description}` : ''}`;
 
-  /** The last week, those with few readings and a week between two gaps, which has no line. */
-  function dot({ week: index, value, lowConfidence }: Week) {
+  /** The last week, those with few readings and one between two gaps that break the line. */
+  function dot({ week: index, value, lowConfidence }: Week, place: number) {
     if (value === null) return null;
-    const alone = (values[index - 1] ?? null) === null && (values[index + 1] ?? null) === null;
+    const alone = (drawn[place - 1]?.value ?? null) === null && (drawn[place + 1]?.value ?? null) === null;
     const kind = index === last ? 'last' : lowConfidence ? 'low-confidence' : alone ? 'alone' : null;
     return (
       kind && (
@@ -155,7 +158,7 @@ export function WeeklyLine({
    * Without such a place the limit is written anyway, and the band is not: the card explains it.
    */
   function labels() {
-    const taken = weeks.map(({ week, value }) => (value === null ? null : { x: x(week), y: y(value) }));
+    const taken = drawn.map(({ week, value }) => (value === null ? null : { x: x(week), y: y(value) }));
     const latestWeeks = taken.filter((point) => point && aboveLimit && point.x > width - aboveLimit.length * CHARACTER - 8);
     const start = (baseline: number): Label => ({ x: plotLeft + INSET_LEFT, y: baseline, textAnchor: 'start' });
     const end = (baseline: number): Label => ({ x: width, y: baseline, textAnchor: 'end' });
@@ -245,11 +248,11 @@ export function WeeklyLine({
             activeDot={({ cx, cy, payload }: ActiveDotProps) => (
               <circle cx={cx} cy={cy} r={5} strokeWidth={2} className={dotClass(payload)} />
             )}
-            shape={lineShape(animate ? `${id}draw` : undefined)}
+            shape={lineShape(animate ? `${id}draw` : undefined, joined)}
           />
           {/* Recharts makes its own dots again when the size changes, and they would move again. */}
           <ZIndexLayer zIndex={DefaultZIndexes.scatter}>
-            {weeks.map(dot)}
+            {drawn.map(dot)}
           </ZIndexLayer>
           <ZIndexLayer zIndex={DefaultZIndexes.label}>
             {scale.lines.map((line, i) => (

@@ -1,4 +1,4 @@
-import { CHARACTER, findPlace, footHeight, lineScale, namedWeeks, placeLabel, type Label } from './weekly-line-geometry';
+import { CHARACTER, findPlace, footHeight, lineGaps, lineScale, namedWeeks, placeLabel, type Label } from './weekly-line-geometry';
 
 describe('namedWeeks', () => {
   /** What a chart draws: the first date starts at its week, the last one ends at its own, and the others are centered. */
@@ -100,6 +100,27 @@ describe('lineScale', () => {
         }
       }
     }
+  });
+});
+
+describe('lineGaps', () => {
+  const daily = (missing: number[], count = 30) => Array.from({ length: count }, (_, day) => (missing.includes(day) ? null : 80));
+
+  it('by days joins the gaps of fewer than 7 days, and leaves the longer ones open', () => {
+    const { open, joined } = lineGaps(daily([3, 5, 6, 10, 11, 12, 13, 14, 15, 16]), true);
+    expect([...joined]).toEqual([3, 5, 6]);
+    expect(open.map(({ from, to }) => [from, to])).toEqual([[10, 16]]);
+  });
+
+  it('by days has nothing to join at the ends', () => {
+    expect(lineGaps(daily([0, 1, 29]), true)).toEqual({ open: [], joined: new Set() });
+    expect(lineGaps(daily([0, 1, 2, 3, 4, 5, 6]), true).open).toHaveLength(1);
+  });
+
+  it('by weeks every gap is open', () => {
+    const { open, joined } = lineGaps(daily([3, 5, 6]), false);
+    expect(open).toHaveLength(2);
+    expect(joined.size).toBe(0);
   });
 });
 

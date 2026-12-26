@@ -206,15 +206,52 @@ describe('WeeklyLine', () => {
       expect(description).toBe('Peso por día, del 27 de noviembre al 26 de diciembre. De 81.5 kg a 80.1 kg.');
     });
 
-    it('breaks at the days without data and hatches them, one day or two', () => {
-      const { container, pieces, description } = drawDays(fallingDays(30, [5, 12, 13]));
-      const widths = [...container.querySelectorAll('.recharts-reference-area path')].map((area) => Number(area.getAttribute('width')));
-      expect(pieces).toBe(3);
-      expect(widths).toHaveLength(2);
-      expect(widths[1]).toBeCloseTo(widths[0] * 2);
+    it('joins a gap of fewer than 7 days, without a hatch, and still says its days', () => {
+      const { container, pieces, hatched, description } = drawDays(fallingDays(30, [5, 12, 13]));
+      expect(pieces).toBe(1);
+      expect(hatched).toBe(0);
+      expect(container.querySelectorAll('circle')).toHaveLength(1);
+      // One point for each day with data: the line has none in the days without it.
+      expect(container.querySelector('.recharts-line-curve')!.getAttribute('d')!.match(/[ML]/g)).toHaveLength(27);
       expect(description).toMatch(/Sin pesajes: 2 de diciembre, 9 al 10 de diciembre\.$/);
-      // Neither hatch has room for the name of the gap.
       expect(screen.queryByText('Sin pesajes')).not.toBeInTheDocument();
+    });
+
+    it('with 4 days of every 7 is one line, without loose dots', () => {
+      const { container, pieces, hatched } = drawDays(fallingDays(30, Array.from({ length: 30 }, (_, day) => day).filter((day) => [1, 3, 5].includes(day % 7))));
+      expect(pieces).toBe(1);
+      expect(hatched).toBe(0);
+      expect(container.querySelectorAll('circle')).toHaveLength(1);
+    });
+
+    it.each([[6, 1, 0], [7, 2, 1]])('a gap of %d days leaves %d pieces and %d hatches', (length, lines, hatches) => {
+      const { pieces, hatched } = drawDays(fallingDays(30, Array.from({ length }, (_, i) => 10 + i)));
+      expect(pieces).toBe(lines);
+      expect(hatched).toBe(hatches);
+      expect(screen.queryAllByText('Sin pesajes')).toHaveLength(0);
+    });
+
+    it('a long gap has its name when it fits', () => {
+      drawDays(fallingDays(30, [10, 11, 12, 13, 14, 15, 16, 17, 18]));
+      expect(screen.getByText('Sin pesajes')).toBeInTheDocument();
+    });
+
+    it('does not reach the ends of the period without data there', () => {
+      const { container, hatched } = drawDays(fallingDays(30, [0, 1, 28, 29]));
+      const xs = [...container.querySelector('.recharts-line-curve')!.getAttribute('d')!.matchAll(/[ML]([\d.]+),/g)].map((match) => Number(match[1]));
+      expect(xs).toHaveLength(26);
+      expect(xs.at(-1)).toBeCloseTo(Number(screen.getByTestId('last').getAttribute('cx')));
+      expect(xs.at(-1)).toBeLessThan(300);
+      expect(hatched).toBe(0);
+    });
+
+    it('one weigh-in is one dot, and one between two long gaps too', () => {
+      const { container, hatched } = drawDays([null, null, null, 80.1, null, null, null]);
+      expect(container.querySelectorAll('circle')).toHaveLength(1);
+      expect(hatched).toBe(0);
+      cleanup();
+      drawDays(fallingDays(30, Array.from({ length: 30 }, (_, day) => day).filter((day) => day > 4 && day < 25 && day !== 14)));
+      expect(screen.getByTestId('alone')).toBeInTheDocument();
     });
 
     it('reads a day with the keyboard', () => {
@@ -228,10 +265,10 @@ describe('WeeklyLine', () => {
     });
 
     it('places the stages by day', () => {
-      const { container } = drawDays(fallingDays(30, [10]), {
-        stages: [{ id: 'a', name: 'A', kind: 'other', startsOn: '2026-12-07', endsOn: '2026-12-07' }],
+      const { container } = drawDays(fallingDays(30, [10, 11, 12, 13, 14, 15, 16]), {
+        stages: [{ id: 'a', name: 'A', kind: 'other', startsOn: '2026-12-07', endsOn: '2026-12-13' }],
       });
-      // Day 10 of the period is the 7th: its band goes where its hatch does, but the space at its sides.
+      // Day 10 of the period is the 7th, the first of the gap: its band goes where its hatch does, but the space at its sides.
       const hatch = hatchOf(container.querySelector('.recharts-reference-area path')!);
       const [left] = container.querySelector('[data-testid=stage] path')!.getAttribute('d')!.match(/ 0 0 1 [\d.]+/)!;
       expect(Number(left.split(' ').at(-1))).toBeCloseTo(hatch.left + 1);
