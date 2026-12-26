@@ -87,7 +87,7 @@ export function EntrenosScreen() {
     training.show(cards, query);
   }
 
-  // Months and muscles end yesterday, so a first session of today is only in the list.
+  // The months end yesterday, and the muscles too but in 7 d and 30 d: a first session of today can be only in the list.
   const noData =
     training.state.kind === 'ready' && training.state.data.period.firstDay === null && sessions.kind === 'ready' && sessions.page.items.length === 0;
   // Until the cards arrive once, the sessions have no state of Hevy to show.
@@ -177,7 +177,12 @@ function PeriodCards({ training }: { training: Training }) {
   return (
     <>
       <MonthsCard training={training} animate={animate} />
-      <MuscleSetsCard muscles={training.muscles} comparison={setsComparisonOf(training)} animate={animate && inOneRow} />
+      <MuscleSetsCard
+        byDays={training.period.unit === 'day'}
+        muscles={training.muscles}
+        comparison={setsComparisonOf(training)}
+        animate={animate && inOneRow}
+      />
     </>
   );
 }
