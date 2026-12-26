@@ -7,10 +7,10 @@ const back = (page: Page, name: string) => page.getByRole('main').getByRole('lin
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
 
 /** The averages of the period in the cards of Cuerpo. */
-const averages = (page: Page) => page.getByText(/^Promedio de las \d+ semanas/);
+const averages = (page: Page) => page.getByText(/^Promedio de (las \d+ semanas|\d+ (pesajes|mediciones))/);
 
-/** 30 days have 3 or 4 whole weeks, and 90 days more than 9. */
-const THIRTY_DAYS = /^Promedio de las \d semanas/;
+/** 30 days go by days, and 90 days by weeks. */
+const THIRTY_DAYS = /^Promedio de \d+ pesajes/;
 
 /** Holds the answers of Cuerpo until the function that it returns is called. */
 async function holdBody(page: Page) {
