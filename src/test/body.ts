@@ -1,4 +1,5 @@
 import type { Body } from '@/api/body';
+import { addDays, daysBetween } from '@/dates';
 import { makeSeries } from './home';
 
 type Weeks = (number | null)[];
@@ -126,20 +127,50 @@ export function compared(before: number, now: number): Compared {
 /** A metric without enough data in one of the two periods. */
 export const notCompared: Compared = { status: 'no_data_to_compare', beforeRange: null, nowRange: null, before: null, now: null, change: null };
 
-/** A made-up answer of GET /body?period=7d: the week of 2025-10-20, and the four before it to draw in grey. */
-export function makeSevenDays({
-  weight = [80.1],
-  bodyFat = [20.1],
-  weightBefore = [80.6, 80.5, 80.4, 80.2],
-  bodyFatBefore = [20.5, 20.4, 20.3, 20.2],
-}: { weight?: Weeks; bodyFat?: Weeks; weightBefore?: Weeks; bodyFatBefore?: Weeks } = {}): Body {
-  // One week of each mass, so no change: as the API answers.
-  const body = makeBody({ weight, bodyFat, usualRange: null, change: null, fatMass: [17.2], muscleMass: [38.2] });
-  const before = (values: Weeks) => makeSeries(values, [], '2025-09-22');
+/** One point per day, up to `last`, as the API sends a period by days: without `lowConfidence`, and its gaps by days. */
+export function makeDays(values: (number | null)[], last = '2026-12-26'): NonNullable<Body['weight']['series']> {
+  const points = values.map((value, i) => ({ date: addDays(last, i - values.length + 1), value }));
+  return { range: { from: points[0].date, to: last }, points, gaps: [] };
+}
+
+/** `count` made-up days that go down, without data in the days `missing`, counted from 0. */
+export const fallingDays = (count: number, missing: number[] = []) =>
+  Array.from({ length: count }, (_, day) => (missing.includes(day) ? null : Math.round((81.5 - day * 0.05) * 10) / 10));
+
+/** What the API says of a metric in a period by days: the average is of the days with data. */
+function metricByDays(values: (number | null)[]): CompositionMetric & { daysWithData: number } {
+  const series = makeDays(values);
+  const known = series.points.flatMap(({ date, value }) => (value === null ? [] : [{ date, value }]));
+  const [first, last] = [known.at(0), known.at(-1)];
+  const round = (value: number) => Math.round(value * 10) / 10;
+  const days = first && last ? daysBetween(first.date, last.date) : 0;
   return {
-    ...body,
-    period: { ...body.period, key: '7d' },
-    weight: { ...body.weight, context: before(weightBefore) },
-    bodyFat: { ...body.bodyFat, context: before(bodyFatBefore) },
+    latest: last ? { value: last.value, weekStart: last.date, day: last.date, lowConfidence: false } : null,
+    average: last ? round(known.reduce((sum, { value }) => sum + value, 0) / known.length) : null,
+    daysWithData: known.length,
+    change: first && last && days > 0 ? { delta: round(last.value - first.value), weeks: Math.floor(days / 7), days } : null,
+    series, context: null, comparison: null,
+  };
+}
+
+/** A made-up answer of GET /body in a period by days that ends on 2026-12-26: 30 days unless `weight` has others. */
+export function makeBodyByDays({
+  weight = fallingDays(30),
+  bodyFat = weight,
+  muscleMass = weight,
+  usualRange = null,
+  stages = [],
+  scaleLatest: latestAnalysis = { ...scaleLatest, muscleMassSince: '2025-06-02' },
+}: Pick<Options, 'usualRange' | 'stages' | 'scaleLatest'> & { weight?: Weeks; bodyFat?: Weeks; muscleMass?: Weeks } = {}): Body {
+  const fat = metricByDays(bodyFat);
+  return {
+    asOf: '2026-12-26',
+    period: { key: weight.length === 7 ? '7d' : weight.length === 30 ? '30d' : 'custom', unit: 'day', range: fat.series!.range, firstDay: '2025-06-02' },
+    comparison: null,
+    weight: { ...metricByDays(weight), limitKg: 82, usualRange },
+    bodyFat: fat,
+    composition: { fatMass: metricByDays(bodyFat), muscleMass: metricByDays(muscleMass) },
+    scaleLatest: latestAnalysis,
+    stages,
   };
 }

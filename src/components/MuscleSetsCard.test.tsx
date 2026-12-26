@@ -59,6 +59,20 @@ describe('MuscleSetsCard', () => {
     expect(screen.queryByText(/Las barras/)).not.toBeInTheDocument();
   });
 
+  it.each([
+    [30, 'Promedio de 30 días, por grupo muscular'],
+    [7, 'Total de 7 días, por grupo muscular'],
+    [1, 'Promedio de 1 día, por grupo muscular'],
+  ])('by days says how many it divides by, and 7 are a total: %s', (days, text) => {
+    render(<MuscleSetsCard byDays muscles={{ ...makeTraining().muscles!, weeks: 0, days }} />);
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('by days, without sets, does not name the weeks', () => {
+    render(<MuscleSetsCard byDays muscles={null} />);
+    expect(screen.getByText('Sin series de Hevy en estos días')).toBeInTheDocument();
+  });
+
   it('without sets of Hevy says so', () => {
     show({ groups: null });
     expect(screen.getByRole('heading', { level: 2, name: 'Series por semana' })).toBeInTheDocument();

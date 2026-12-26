@@ -5,7 +5,7 @@ import {
 } from 'recharts';
 import type { Body } from '@/api/body';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
-import { addDays, formatDay, formatRange, formatShortDay, formatShortMonth, formatWeek } from '@/dates';
+import { addDays, formatDay, formatRange, formatShortDay, formatShortMonth } from '@/dates';
 import { oneDecimal, upToTwo } from '@/numbers';
 import { HatchPattern } from './HatchPattern';
 import { StageBands } from './StageBands';
@@ -14,13 +14,13 @@ import { gapsOf } from './horizon-geometry';
 import { chartClass, haloClass, lineShape, lineStyle } from './line-parts';
 import { useSize } from './use-size';
 import {
-  CHARACTER, DATES_ROOM, findPlace, footHeight, lineScale, namedWeeks, placeLabel, WITH_STAGES_HEIGHT, type Label,
+  CHARACTER, DATES_ROOM, findPlace, footHeight, lineGaps, lineScale, namedWeeks, placeLabel, WITH_STAGES_HEIGHT, type Label,
 } from './weekly-line-geometry';
 
-/** The weeks of a period that has at least one complete week. */
+/** The weeks of a period that has at least one complete week, or its days. */
 type Series = NonNullable<Body['weight']['series']>;
-/** `before` is the value of a week before the period, drawn in grey; its `value` is null. */
-type Week = Series['points'][number] & { week: number; before: number | null };
+/** One point: a week, or a day with `byDays`. */
+type Week = Series['points'][number] & { week: number };
 
 const config = { value: { color: 'var(--series)' } } satisfies ChartConfig;
 /** Above the plot, for a text over the highest week; and under it, for the dates. */
@@ -39,21 +39,21 @@ interface WeeklyLineProps {
   /** What the chart is about, for its description. */
   name: string;
   unit: 'kg' | '%';
+  /** Whether each point is a day, and not a week. */
+  byDays?: boolean;
   /** What each day adds to its week. */
   readings: 'pesajes' | 'mediciones';
-  /** What a week without data says, when it is not "Sin " and the readings. */
+  /** What a point without data says, when it is not "Sin " and the readings. */
   missingText?: string;
   /** Lower, for two charts in one card. */
   short?: boolean;
-  /** At least one week has a value. */
+  /** At least one point has a value. */
   series: Series;
   limit?: number | null;
-  /** Where the middle half of the weeks is. */
+  /** Where the middle half of the points is. */
   band?: Body['weight']['usualRange'];
   /** Whether it is drawn from left to right. */
   animate?: boolean;
-  /** In 7 d, the weeks before the period: grey, on the same scale, and counted for nothing else. */
-  context?: Series | null;
   /** The stages that touch the period, oldest first, on the same scale of time. */
   stages?: Body['stages'];
   /** Without stages, keep their row empty when side by side, so the dates line up with a chart that has them. */
@@ -62,27 +62,24 @@ interface WeeklyLineProps {
   onStagesNote?: (note: string | null) => void;
 }
 
-/** One point per week with a scale at the left, which does not start at 0. */
+/** One point per week, or per day with `byDays`, with a scale at the left, which does not start at 0. */
 export function WeeklyLine({
-  name, unit, readings, series, limit = null, band = null, animate = false, context = null, stages = [], stageRow, onStagesNote, missingText, short = false,
+  name, unit, byDays = false, readings, series, limit = null, band = null, animate = false, stages = [], stageRow, onStagesNote, missingText, short = false,
 }: WeeklyLineProps) {
   const id = useId();
   const withStages = stages.length > 0;
   const { ref, width, height } = useSize<HTMLDivElement>({ width: 326, height: withStages ? WITH_STAGES_HEIGHT : 222 });
   const appear = animate && 'motion-safe:animate-appear-point';
 
-  const earlier = context?.points ?? [];
-  const weeks: Week[] = [
-    ...earlier.map((point, week) => ({ ...point, week, value: null, before: point.value })),
-    ...series.points.map((point, week) => ({ ...point, week: earlier.length + week, before: null })),
-  ];
+  const pointDays = byDays ? 1 : 7;
+  const datesOf = (first: string, last = first) => formatRange(first, addDays(last, pointDays - 1));
+  const weeks: Week[] = series.points.map((point, week) => ({ ...point, week }));
   const values = weeks.map(({ value }) => value);
   const known = values.filter((value) => value !== null);
-  const earlierKnown = earlier.map(({ value }) => value).filter((value) => value !== null);
   const last = values.findLastIndex((value) => value !== null);
   const latest = known[known.length - 1];
 
-  const scale = lineScale([...earlierKnown, ...known], limit);
+  const scale = lineScale(known, limit);
   // The kilos go without their unit, which is in the figure of the card. A percentage always has it.
   const scaleTexts = scale.lines.map((line) => upToTwo.format(line) + (unit === '%' ? ' %' : ''));
   const plotLeft = Math.ceil(Math.max(...scaleTexts.map((text) => text.length)) * CHARACTER) + 8;
@@ -95,7 +92,7 @@ export function WeeklyLine({
   const dates = weeks.map(({ week, date }) =>
     weeks.length > WEEKS_IN_A_YEAR && week < weeks.length - 1 ? `${formatShortMonth(date)} ${date.slice(0, 4)}` : formatShortDay(date),
   );
-  const placed = placeStages(stages, weeks.map(({ date }) => date), x, [plotLeft, width]);
+  const placed = placeStages(stages, weeks.map(({ date }) => date), x, [plotLeft, width], pointDays);
   const aboutStages = stagesText(stages, placed, series.range.to);
   useEffect(() => onStagesNote?.(aboutStages.note), [onStagesNote, aboutStages.note]);
   // A narrow band grows up to this height, or the line would hide it.
@@ -103,32 +100,32 @@ export function WeeklyLine({
 
   const missing = missingText ?? `Sin ${readings}`;
   const fewReadings = `menos de 3 ${readings}`;
-  // The weeks before only break their grey line: they are not hatched.
-  const gaps = gapsOf(values.slice(earlier.length)).map(({ from, to }) => ({ from: from + earlier.length, to: to + earlier.length }));
-  const hatches = gaps.map(({ from, to }) => ({ from: Math.max(from - 0.5, edges[0]), to: Math.min(to + 0.5, edges[1]) }));
+  const gaps = gapsOf(values);
+  const { open, joined } = lineGaps(values, byDays);
+  /** The points that the line goes through; a null one breaks it. */
+  const drawn = weeks.filter(({ week }) => !joined.has(week));
+  const hatches = open.map(({ from, to }) => ({ from: Math.max(from - 0.5, edges[0]), to: Math.min(to + 0.5, edges[1]) }));
   const low = weeks.filter(({ value, lowConfidence }) => value !== null && lowConfidence);
   const withUnit = (value: number) => `${oneDecimal.format(value)} ${unit}`;
   const limitText = limit !== null && `${upToTwo.format(limit)} ${unit}`;
   const aboveLimit = limit !== null && latest > limit && `${withUnit(latest - limit)} arriba del límite`;
 
   const description = [
-    ...(context
-      ? [
-          `${name} de la semana del ${formatRange(series.range.from, series.range.to)}: ${withUnit(latest)}`,
-          `Las ${earlier.length} semanas anteriores: ${earlier.map(({ value }) => (value === null ? missing.toLowerCase() : withUnit(value))).join(', ')}`,
-        ]
-      : [`${name} por semana, del ${formatDay(series.range.from)} al ${formatDay(series.range.to)}`, `De ${withUnit(known[0])} a ${withUnit(latest)}`]),
+    byDays
+      ? `${name} por día, del ${formatRange(series.range.from, series.range.to)}`
+      : `${name} por semana, del ${formatDay(series.range.from)} al ${formatDay(series.range.to)}`,
+    `De ${withUnit(known[0])} a ${withUnit(latest)}`,
     limitText && `Límite: ${limitText}${aboveLimit ? `, ${aboveLimit}` : ''}`,
     band && `${BAND_LABEL}: de ${withUnit(band.low)} a ${withUnit(band.high)}`,
-    gaps.length > 0 && `${missing}: ${gaps.map(({ from, to }) => formatRange(weeks[from].date, addDays(weeks[to].date, 6))).join(', ')}`,
-    low.length > 0 && `Semanas con ${fewReadings}: ${low.map(({ date }) => formatWeek(date)).join(', ')}`,
+    gaps.length > 0 && `${missing}: ${gaps.map(({ from, to }) => datesOf(weeks[from].date, weeks[to].date)).join(', ')}`,
+    low.length > 0 && `Semanas con ${fewReadings}: ${low.map(({ date }) => datesOf(date)).join(', ')}`,
   ];
   const label = `${description.filter(Boolean).join('. ')}.${aboutStages.description ? ` ${aboutStages.description}` : ''}`;
 
-  /** The last week, those with few readings and a week between two gaps, which has no line. */
-  function dot({ week: index, value, lowConfidence }: Week) {
+  /** The last week, those with few readings and one between two gaps that break the line. */
+  function dot({ week: index, value, lowConfidence }: Week, place: number) {
     if (value === null) return null;
-    const alone = (values[index - 1] ?? null) === null && (values[index + 1] ?? null) === null;
+    const alone = (drawn[place - 1]?.value ?? null) === null && (drawn[place + 1]?.value ?? null) === null;
     const kind = index === last ? 'last' : lowConfidence ? 'low-confidence' : alone ? 'alone' : null;
     return (
       kind && (
@@ -142,39 +139,6 @@ export function WeeklyLine({
           className={cn(dotClass(weeks[index]), appear)}
         />
       )
-    );
-  }
-
-  /** The weeks before, in grey: small dots, and a line from one to the next that breaks at a week without data and reaches the first of the period. */
-  function weeksBefore() {
-    const points = [...earlier.map(({ value }) => value), series.points[0].value].map((value, week) =>
-      value === null ? null : { x: x(week), y: y(value) },
-    );
-    const pieces: { x: number; y: number }[][] = [];
-    points.forEach((point, week) => {
-      if (point && points[week - 1]) pieces.at(-1)!.push(point);
-      else if (point) pieces.push([point]);
-    });
-    return (
-      <g className={cn(appear || undefined)}>
-        {pieces
-          .filter((piece) => piece.length > 1)
-          .map((piece) => (
-            <polyline
-              key={piece[0].x}
-              data-testid="before-line"
-              points={piece.map(({ x, y }) => `${x},${y}`).join(' ')}
-              fill="none"
-              strokeWidth={1.5}
-              strokeLinejoin="round"
-              className="stroke-muted-foreground"
-            />
-          ))}
-        {points.slice(0, earlier.length).map(
-          (point, week) =>
-            point && <circle key={week} data-testid="before" cx={point.x} cy={point.y} r={3} strokeWidth={1.5} className="fill-muted-foreground stroke-card" />,
-        )}
-      </g>
     );
   }
 
@@ -194,7 +158,7 @@ export function WeeklyLine({
    * Without such a place the limit is written anyway, and the band is not: the card explains it.
    */
   function labels() {
-    const taken = weeks.map(({ week, value }) => (value === null ? null : { x: x(week), y: y(value) }));
+    const taken = drawn.map(({ week, value }) => (value === null ? null : { x: x(week), y: y(value) }));
     const latestWeeks = taken.filter((point) => point && aboveLimit && point.x > width - aboveLimit.length * CHARACTER - 8);
     const start = (baseline: number): Label => ({ x: plotLeft + INSET_LEFT, y: baseline, textAnchor: 'start' });
     const end = (baseline: number): Label => ({ x: width, y: baseline, textAnchor: 'end' });
@@ -256,18 +220,15 @@ export function WeeklyLine({
             isAnimationActive={false}
             content={
               <ChartTooltipContent
-                labelFormatter={(_, [item]) => formatWeek((item.payload as Week).date)}
-                formatter={(value, _name, item) => {
-                  const shown = typeof value === 'number' ? value : (item.payload as Week).before;
-                  return (
+                labelFormatter={(_, [item]) => datesOf((item.payload as Week).date)}
+                formatter={(value, _name, item) => (
                   <div className="grid gap-1.5">
-                    <span className="font-medium tabular-nums">{shown === null ? missing : withUnit(shown)}</span>
+                    <span className="font-medium tabular-nums">{typeof value === 'number' ? withUnit(value) : missing}</span>
                     {typeof value === 'number' && (item.payload as Week).lowConfidence && (
                       <span className="text-muted-foreground">Semana con {fewReadings}</span>
                     )}
                   </div>
-                  );
-                }}
+                )}
               />
             }
           />
@@ -287,12 +248,11 @@ export function WeeklyLine({
             activeDot={({ cx, cy, payload }: ActiveDotProps) => (
               <circle cx={cx} cy={cy} r={5} strokeWidth={2} className={dotClass(payload)} />
             )}
-            shape={lineShape(animate ? `${id}draw` : undefined)}
+            shape={lineShape(animate ? `${id}draw` : undefined, joined)}
           />
           {/* Recharts makes its own dots again when the size changes, and they would move again. */}
           <ZIndexLayer zIndex={DefaultZIndexes.scatter}>
-            {context && weeksBefore()}
-            {weeks.map(dot)}
+            {drawn.map(dot)}
           </ZIndexLayer>
           <ZIndexLayer zIndex={DefaultZIndexes.label}>
             {scale.lines.map((line, i) => (

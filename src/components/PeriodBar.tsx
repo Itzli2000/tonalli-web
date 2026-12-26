@@ -7,8 +7,8 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { ComparedDates } from '@/change';
-import { formatShortPastRange } from '@/dates';
-import { reportLink, type Period, type PeriodOption, type ReportOrigin } from '@/period';
+import { daysBetween, formatShortPastRange } from '@/dates';
+import { MAX_DAYS_BY_DAY, reportLink, type Period, type PeriodOption, type ReportOrigin } from '@/period';
 import { WAITING_CLASS } from './waiting-class';
 
 interface Option {
@@ -30,8 +30,13 @@ const OPTIONS: Option[] = [
 ];
 
 const isOption = (value: string): value is Option['value'] => OPTIONS.some((option) => option.value === value);
-/** With your dates the weeks are compared with as many weeks before. */
-const WEEKS_BEFORE = 'Comparar con las semanas anteriores';
+
+/** With your dates, as many days before, or as many weeks when they are too many to go by days. */
+function comparesDates({ from, to }: Period): string {
+  const days = from && to ? daysBetween(from, to) + 1 : Infinity;
+  if (days > MAX_DAYS_BY_DAY) return 'Comparar con las semanas anteriores';
+  return days === 1 ? 'Comparar con el día anterior' : `Comparar con los ${days} días anteriores`;
+}
 
 interface PeriodBarProps {
   period: Period;
@@ -40,7 +45,7 @@ interface PeriodBarProps {
   comparable?: boolean;
   /** The screen that opens the report from here. Without it there is no "Ver informe": Ejercicio and Informe. */
   report?: ReportOrigin;
-  /** What the figures on the screen compare, if they do: while a new choice loads, still the old dates. `asOf` is the last complete day. */
+  /** What the figures on the screen compare, if they do: while a new choice loads, still the old dates. `asOf` is the last day that counts. */
   dates?: ComparedDates | null;
   /** Whether those figures wait for the ones of the period chosen: their dates dim with them. */
   waiting?: boolean;
@@ -54,7 +59,7 @@ interface PeriodBarProps {
  */
 export function PeriodBar({ period, onChange, comparable = true, report, dates, waiting = false, days }: PeriodBarProps) {
   const switchId = useId();
-  const compares = OPTIONS.find(({ value }) => value === period.option)?.compares ?? WEEKS_BEFORE;
+  const compares = OPTIONS.find(({ value }) => value === period.option)?.compares ?? comparesDates(period);
   const choose = (
     <div className="flex flex-col items-start gap-x-6 lg:flex-row lg:items-center">
       <div className="flex w-full gap-2 min-[375px]:w-fit">

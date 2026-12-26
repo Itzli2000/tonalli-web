@@ -2,6 +2,7 @@
  * The scale and the texts of the charts with lines. The sizes are the ones of the approved images
  * (tonalli-api docs/specs/2026-12-21-m6b-design.md, section 6).
  */
+import { gapsOf } from './horizon-geometry';
 
 /** The parts of the height that stay free: above for the texts, under for the name of the gaps. */
 const ROOM_ABOVE = 0.2;
@@ -37,6 +38,24 @@ export function lineScale(values: number[], limit: number | null) {
   };
   const step = STEPS.find((size) => linesEvery(size).length <= 3) ?? height;
   return { bottom, top, lines: linesEvery(step) };
+}
+
+/** By days, a gap of this many days or more breaks the line, as a whole week without data does by weeks. */
+const LONG_GAP = 7;
+
+/**
+ * What the gaps do to the line. By weeks all of them are `open`: they break it and are hatched. By days only
+ * the long ones are; the line goes over a shorter one, whose positions are `joined`, from the day before it to
+ * the day after it. At the ends of the period there is no such day, so a short gap there is neither.
+ */
+export function lineGaps(values: (number | null)[], byDays: boolean) {
+  const gaps = gapsOf(values);
+  const isOpen = ({ from, to }: { from: number; to: number }) => !byDays || to - from + 1 >= LONG_GAP;
+  const between = gaps.filter((gap) => !isOpen(gap) && gap.from > 0 && gap.to < values.length - 1);
+  return {
+    open: gaps.filter(isOpen),
+    joined: new Set(between.flatMap(({ from, to }) => Array.from({ length: to - from + 1 }, (_, i) => from + i))),
+  };
 }
 
 interface Point {

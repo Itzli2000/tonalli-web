@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within, cleanup } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Body } from '@/api/body';
-import { compared, emptyBody, makeBody, makeSevenDays, noWeeks, notCompared, scaleLatest, withComparison } from '../test/body';
+import { compared, emptyBody, fallingDays, makeBody, makeBodyByDays, noWeeks, notCompared, scaleLatest, withComparison } from '../test/body';
 import { mockFetch } from '../test/mock-fetch';
 import { answerByHand, busyArea } from '../test/period';
 import { paragraph } from '../test/text';
@@ -25,7 +25,7 @@ describe('CuerpoScreen', () => {
     const fetchMock = await show(makeBody());
     expect(fetchMock).toHaveBeenCalledWith('/body', expect.objectContaining({ credentials: 'include' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Cuerpo' })).toBeInTheDocument();
-    expect(screen.getByText('Tu peso, tu grasa y tu músculo, semana a semana')).toBeInTheDocument();
+    expect(screen.getByText('Tu peso, tu grasa y tu músculo')).toBeInTheDocument();
   });
 
   it('says the weight, its week and the average as the API sends them', async () => {
@@ -294,38 +294,60 @@ describe('CuerpoScreen', () => {
     expect(screen.queryByText(/Promedio de las/)).not.toBeInTheDocument();
   });
 
-  describe('in 7 d', () => {
-    const NOTE = 'Una semana es un solo punto. Las cuatro anteriores van en gris para dar contexto.';
-    const grey = (name: string) => card(name).querySelectorAll('[data-testid=before]');
+  describe('by days', () => {
+    const show30 = (options?: Parameters<typeof makeBodyByDays>[0]) => show(makeBodyByDays(options), '/cuerpo?periodo=30d');
+    const show7 = (weight: (number | null)[]) => show(makeBodyByDays({ weight }), '/cuerpo?periodo=7d');
 
-    it('draws the week next to the four before, and explains the grey dots once', async () => {
-      await show(makeSevenDays(), '/cuerpo?periodo=7d');
-      expect(grey('Peso')).toHaveLength(4);
-      expect(grey('Grasa')).toHaveLength(4);
-      expect(within(card('Peso')).getByText(NOTE)).toBeInTheDocument();
-      expect(screen.getAllByText(NOTE)).toHaveLength(1);
-      expect(within(card('Composición')).getAllByText('Una sola semana con datos en este periodo')).toHaveLength(2);
-      expect(card('Composición')).not.toHaveTextContent(/kg (más|menos)/);
-      expect(screen.queryByText(/Promedio de las|franja/)).not.toBeInTheDocument();
+    it('the figure is the average of the days with data, over the dates of the period', async () => {
+      await show30({ weight: fallingDays(30, [5, 12]) });
+      for (const name of ['Peso', 'Grasa']) expect(within(card(name)).getByText('27 de noviembre al 26 de diciembre')).toBeInTheDocument();
+      expect(card('Peso')).toHaveTextContent('80.8 kg');
+      expect(card('Grasa')).toHaveTextContent('80.8 %');
+      expect(within(card('Peso')).getByText('Promedio de 28 pesajes.')).toBeInTheDocument();
+      expect(within(card('Grasa')).getByText('Promedio de 28 mediciones.')).toBeInTheDocument();
+      expect(within(card('Grasa')).getByText('1.4 puntos menos que hace 29 días.')).toBeInTheDocument();
     });
 
-    it('without weigh-ins in the week has the empty card, although the weeks before have data', async () => {
-      const body = makeSevenDays({ weight: [null] });
-      // The last week with data is before the period.
-      body.weight.latest = { value: 80.2, weekStart: '2025-10-13', lowConfidence: false };
-      await show(body, '/cuerpo?periodo=7d');
+    it('draws the days, in the four charts', async () => {
+      await show30();
+      expect(screen.getAllByRole('img', { name: /por día, del 27 de noviembre al 26 de diciembre/ })).toHaveLength(4);
+      expect(screen.queryByRole('img', { name: /semana/ })).not.toBeInTheDocument();
+    });
+
+    it('no card names a week', async () => {
+      await show30({ usualRange: { low: 80.4, high: 81.2 }, scaleLatest: { ...scaleLatest, muscleMassSince: '2026-12-02' } });
+      expect(screen.getByText('La franja es donde estuviste la mitad de los días.')).toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent(/semana/i);
+    });
+
+    it('with one weigh-in has its value, in the singular', async () => {
+      await show7([null, null, null, null, null, null, 80.1]);
+      expect(within(card('Peso')).getByText('20 al 26 de diciembre')).toBeInTheDocument();
+      expect(card('Peso')).toHaveTextContent('80.1 kg');
+      expect(within(card('Peso')).getByText('Promedio de 1 pesaje.')).toBeInTheDocument();
+      expect(within(card('Grasa')).getByText('Promedio de 1 medición.')).toBeInTheDocument();
+      expect(within(card('Composición')).getAllByText('Un solo día con datos en este periodo')).toHaveLength(2);
+    });
+
+    it('without weigh-ins says so, with the dates of the period', async () => {
+      await show7(Array<null>(7).fill(null));
+      expect(within(card('Peso')).getByText('20 al 26 de diciembre')).toBeInTheDocument();
+      expect(within(card('Peso')).getByText('Sin datos')).toBeInTheDocument();
       expect(within(card('Peso')).getByText('Sin pesajes en este periodo')).toBeInTheDocument();
-      expect(within(card('Peso')).queryByRole('img')).not.toBeInTheDocument();
-      expect(within(card('Grasa')).getByText(NOTE)).toBeInTheDocument();
+      expect(within(card('Peso')).queryByText(/Promedio/)).not.toBeInTheDocument();
     });
 
-    it('without the weeks before draws the week alone, without the note', async () => {
-      const body = makeSevenDays();
-      body.weight.context = null;
-      body.bodyFat.context = null;
-      await show(body, '/cuerpo?periodo=7d');
-      expect(grey('Peso')).toHaveLength(0);
-      expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+    it('with "Comparar" the figures take the place of the average', async () => {
+      await show(withComparison(makeBodyByDays()), '/cuerpo?periodo=30d&comparar=si');
+      expect(within(card('Peso')).getByText('Cambio')).toBeInTheDocument();
+      expect(screen.queryByText(/Promedio de 30/)).not.toBeInTheDocument();
+    });
+
+    it('without any data waits for the first weigh-in, and not for a week', async () => {
+      const body = makeBodyByDays({ weight: Array<null>(7).fill(null) });
+      mockFetch({ status: 200, body: { ...body, period: { ...body.period, firstDay: null } } });
+      open('/cuerpo?periodo=7d');
+      expect(await screen.findByText('Tu peso y tu grasa aparecen aquí cuando llega el primer pesaje.')).toBeInTheDocument();
     });
   });
 
@@ -363,46 +385,10 @@ describe('CuerpoScreen', () => {
     expect(within(card('Composición')).getByRole('table', { name: 'Composición' })).toHaveTextContent('−1.4 kg');
   });
 
-  it('in 7 d the composition draws the weeks before, and explains them only if no card above did', async () => {
-    const body = makeSevenDays();
-    const before = body.bodyFat.context;
-    body.composition = {
-      fatMass: { ...body.composition.fatMass, context: before },
-      muscleMass: { ...body.composition.muscleMass, context: before },
-    };
-    const note = 'Una semana es un solo punto. Las cuatro anteriores van en gris para dar contexto.';
-    await show(body, '/cuerpo?periodo=7d');
-    expect(card('Composición').querySelectorAll('[data-testid=before]')).toHaveLength(8);
-    expect(screen.getAllByText(note)).toHaveLength(1);
-    document.body.replaceChildren();
-    body.weight.context = null;
-    body.bodyFat.context = null;
-    await show(body, '/cuerpo?periodo=7d');
-    expect(within(card('Composición')).getByText(note)).toBeInTheDocument();
-  });
-
   it('takes the week where the CSV starts from the latest analysis', async () => {
     const body = makeBody({ scaleLatest: { ...scaleLatest, muscleMassSince: '2025-12-17' } });
     await show(body);
     expect(within(card('Composición')).getByText(/Tu CSV empieza la semana del 15 dic 2025/)).toBeInTheDocument();
-  });
-
-  it.each([
-    ['only its fat mass has grey points', 'fatMass', 1],
-    ['only its muscle mass has them', 'muscleMass', 1],
-    ['its weeks before are all empty', null, 0],
-  ] as const)('in 7 d, when no card above explains the grey weeks and %s', async (_, grey, notes) => {
-    const body = makeSevenDays();
-    const before = body.bodyFat.context!;
-    const empty = { ...before, points: before.points.map((point) => ({ ...point, value: null })) };
-    body.composition = {
-      fatMass: { ...body.composition.fatMass, context: grey === 'fatMass' ? before : empty },
-      muscleMass: { ...body.composition.muscleMass, context: grey === 'muscleMass' ? before : empty },
-    };
-    body.weight.context = null;
-    body.bodyFat.context = null;
-    await show(body, '/cuerpo?periodo=7d');
-    expect(screen.queryAllByText(/Las cuatro anteriores van en gris/)).toHaveLength(notes);
   });
 
   it('the composition moves with the second card, side by side only', async () => {

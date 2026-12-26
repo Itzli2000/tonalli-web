@@ -19,13 +19,13 @@ describe('DatesDialog', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('opens from a square button, with the sentence of the weeks and both dates up to yesterday', async () => {
+  it('opens from a square button, with how dates are compared and both dates up to yesterday', async () => {
     show({ option: '30d', compare: false });
     expect(calendar()).toHaveAttribute('aria-pressed', 'false');
     expect(calendar()).toHaveClass('size-11');
     await userEvent.click(calendar());
     expect(screen.getByRole('dialog', { name: 'Elegir fechas' })).toHaveTextContent(
-      'Se compara por semanas completas, de lunes a domingo, con las mismas semanas justo antes.',
+      'Hasta 31 días, se compara con los mismos días justo antes. Con más, por semanas completas, de lunes a domingo.',
     );
     for (const name of ['Desde', 'Hasta'] as const) {
       expect(field(name)).toHaveAttribute('type', 'date');

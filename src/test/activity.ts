@@ -38,6 +38,8 @@ interface Options {
   /** The period: its days and how the API groups its bars. */
   key?: Key;
   asOf?: string;
+  /** A period by days, with these averages of its days. */
+  averages?: Activity['averages'];
   activeKcal?: Days;
   totalKcal?: Days;
   steps?: Days;
@@ -65,6 +67,7 @@ export function makeActivity({
   vo2max = [40.1, 40, 40.4, 40.6, 41, 40.9, 41.3, 41.5, 41.4, 41.8, 42, 42.3],
   restingHr = [63, 64, 63, 62, 62, 61, 62, 60, 60, 59, 60, 59],
   hrvSdnn = [41, 40, 42, 43, 42, 44, 44, 45, 45, 46, 46, 48],
+  averages,
 }: Options = {}): Activity {
   const length = lengthOf(key, asOf);
   const day = (index: number) => addDays(asOf, index - (length - 1));
@@ -120,9 +123,10 @@ export function makeActivity({
 
   return {
     asOf,
-    period: { key, range, firstDay: '2025-06-02' },
+    period: { key, ...(averages && { unit: 'day' as const }), range, firstDay: '2025-06-02' },
     comparison: null,
     comparisons: null,
+    ...(averages && { averages }),
     activeKcal: series(activeKcal, 'Sin datos del reloj'),
     activeKcalBars: bars(activeKcal),
     totalKcalAvg7: average7(totalKcal),

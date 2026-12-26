@@ -17,6 +17,9 @@ export interface Period {
 /** The longest period of dates of your choice, both days counted, as the API takes it. */
 export const MAX_DAYS = 1830;
 
+/** Up to this many days, dates of your choice go by days in the API, and not by complete weeks. */
+export const MAX_DAYS_BY_DAY = 31;
+
 /** YYYY-MM-DD of a day that exists: February 30 would move to March. */
 const isDay = (value: string | null): value is string => value !== null && !Number.isNaN(Date.parse(value)) && addDays(value, 0) === value;
 

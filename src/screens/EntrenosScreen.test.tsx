@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import type { Training } from '@/api/training';
@@ -52,6 +52,18 @@ describe('EntrenosScreen', () => {
     expect(within(card('Entrenos por mes')).getByText('Sin datos en estos 6 meses')).toBeInTheDocument();
     expect(within(card('Entrenos por mes')).queryByRole('img')).not.toBeInTheDocument();
     expect(within(card('Series por semana')).getAllByRole('progressbar')).toHaveLength(6);
+  });
+
+  it('in a period by days the sets are of its days', async () => {
+    const training = makeTraining();
+    const period: Training['period'] = { ...training.period, key: 'custom', unit: 'day' };
+    mockRoutes({ '/training?period=30d': ok({ ...training, period, muscles: { ...training.muscles, weeks: 4, days: 30 } }), '/workouts': ok(makePage([hevyRow('A')])), ...DETAILS });
+    open('?periodo=30d');
+    expect(await screen.findByText('Promedio de 30 días, por grupo muscular')).toBeInTheDocument();
+    cleanup();
+    mockRoutes({ '/training?period=30d': ok({ ...training, period, muscles: null }), '/workouts': ok(makePage([hevyRow('A')])), ...DETAILS });
+    open('?periodo=30d');
+    expect(await screen.findByText('Sin series de Hevy en estos días')).toBeInTheDocument();
   });
 
   it('without any data shows one message, with a link to Ajustes', async () => {

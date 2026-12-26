@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
+import { fallingDays, makeDays } from '@/test/body';
 import { makeSeries } from '@/test/home';
 import { CHARACTER } from './weekly-line-geometry';
 import { WeeklyLine } from './WeeklyLine';
@@ -191,46 +192,92 @@ describe('WeeklyLine', () => {
     expect(label()).toHaveTextContent('3 al 9 de noviembre81.5 kgSemana con menos de 3 pesajes');
   });
 
-  describe('with the four weeks before, in 7 d', () => {
-    // The week of 2025-11-17, and the four before it from 2025-10-20.
-    const week = (values: (number | null)[] = [80.1]) => makeSeries(values, [], '2025-11-17');
-    const before = (values: (number | null)[] = [80.6, 80.5, 80.4, 80.2]) => makeSeries(values);
-    const show = (context = before(), series = week(), props: Partial<ComponentProps<typeof WeeklyLine>> = {}) =>
-      draw([], { series, context, ...props });
-    const grey = (container: HTMLElement) => container.querySelectorAll('[data-testid=before]');
+  describe('by days', () => {
+    const drawDays = (values: (number | null)[], props: Partial<ComponentProps<typeof WeeklyLine>> = {}) =>
+      draw([], { series: makeDays(values), byDays: true, ...props });
 
-    it('draws four small grey dots and one blue, joined by a grey line, with a date each', () => {
-      const { container } = show();
-      expect(grey(container)).toHaveLength(4);
-      for (const dot of grey(container)) expect(dot).toHaveClass('fill-muted-foreground');
-      expect(Number(grey(container)[0].getAttribute('r'))).toBeLessThan(Number(screen.getByTestId('last').getAttribute('r')));
-      expect(screen.getByTestId('last')).toHaveClass('fill-series');
-      expect(container.querySelectorAll('[data-testid=before-line]')).toHaveLength(1);
-      for (const date of ['20 oct', '27 oct', '3 nov', '10 nov', '17 nov']) expect(screen.getByText(date)).toBeInTheDocument();
+    it('is the same connected line with the dot at its end, and says its days', () => {
+      const { container, pieces, hatched, description } = drawDays(fallingDays(30));
+      expect(pieces).toBe(1);
+      expect(hatched).toBe(0);
+      expect(container.querySelectorAll('circle')).toHaveLength(1);
+      expect(screen.getByTestId('last')).toBeInTheDocument();
+      for (const date of ['27 nov', '7 dic', '17 dic', '26 dic']) expect(screen.getByText(date)).toBeInTheDocument();
+      expect(description).toBe('Peso por día, del 27 de noviembre al 26 de diciembre. De 81.5 kg a 80.1 kg.');
     });
 
-    it('breaks the grey line at a week without data, without hatching it', () => {
-      const { container, hatched } = show(before([80.6, 80.5, null, 80.2]));
-      expect(grey(container)).toHaveLength(3);
-      expect(container.querySelectorAll('[data-testid=before-line]')).toHaveLength(2);
+    it('joins a gap of fewer than 7 days, without a hatch, and still says its days', () => {
+      const { container, pieces, hatched, description } = drawDays(fallingDays(30, [5, 12, 13]));
+      expect(pieces).toBe(1);
+      expect(hatched).toBe(0);
+      expect(container.querySelectorAll('circle')).toHaveLength(1);
+      // One point for each day with data: the line has none in the days without it.
+      expect(container.querySelector('.recharts-line-curve')!.getAttribute('d')!.match(/[ML]/g)).toHaveLength(27);
+      expect(description).toMatch(/Sin pesajes: 2 de diciembre, 9 al 10 de diciembre\.$/);
+      expect(screen.queryByText('Sin pesajes')).not.toBeInTheDocument();
+    });
+
+    it('with 4 days of every 7 is one line, without loose dots', () => {
+      const { container, pieces, hatched } = drawDays(fallingDays(30, Array.from({ length: 30 }, (_, day) => day).filter((day) => [1, 3, 5].includes(day % 7))));
+      expect(pieces).toBe(1);
+      expect(hatched).toBe(0);
+      expect(container.querySelectorAll('circle')).toHaveLength(1);
+    });
+
+    it.each([[6, 1, 0], [7, 2, 1]])('a gap of %d days leaves %d pieces and %d hatches', (length, lines, hatches) => {
+      const { pieces, hatched } = drawDays(fallingDays(30, Array.from({ length }, (_, i) => 10 + i)));
+      expect(pieces).toBe(lines);
+      expect(hatched).toBe(hatches);
+      expect(screen.queryAllByText('Sin pesajes')).toHaveLength(0);
+    });
+
+    it('a long gap has its name when it fits', () => {
+      drawDays(fallingDays(30, [10, 11, 12, 13, 14, 15, 16, 17, 18]));
+      expect(screen.getByText('Sin pesajes')).toBeInTheDocument();
+    });
+
+    it('does not reach the ends of the period without data there', () => {
+      const { container, hatched } = drawDays(fallingDays(30, [0, 1, 28, 29]));
+      const xs = [...container.querySelector('.recharts-line-curve')!.getAttribute('d')!.matchAll(/[ML]([\d.]+),/g)].map((match) => Number(match[1]));
+      expect(xs).toHaveLength(26);
+      expect(xs.at(-1)).toBeCloseTo(Number(screen.getByTestId('last').getAttribute('cx')));
+      expect(xs.at(-1)).toBeLessThan(300);
       expect(hatched).toBe(0);
     });
 
-    it('puts the grey weeks on the same scale', () => {
-      show(before([84.2, 84, 83.8, 83.5]), week([80.1]));
-      expect(screen.getByText('84')).toBeInTheDocument();
-      expect(screen.getByText('80')).toBeInTheDocument();
+    it('one weigh-in is one dot, and one between two long gaps too', () => {
+      const { container, hatched } = drawDays([null, null, null, 80.1, null, null, null]);
+      expect(container.querySelectorAll('circle')).toHaveLength(1);
+      expect(hatched).toBe(0);
+      cleanup();
+      drawDays(fallingDays(30, Array.from({ length: 30 }, (_, day) => day).filter((day) => day > 4 && day < 25 && day !== 14)));
+      expect(screen.getByTestId('alone')).toBeInTheDocument();
     });
 
-    it('tells the week apart from the ones before', () => {
-      const { description } = show(before([80.6, null, 80.4, 80.2]));
-      expect(description).toBe('Peso de la semana del 17 al 23 de noviembre: 80.1 kg. Las 4 semanas anteriores: 80.6 kg, sin pesajes, 80.4 kg, 80.2 kg.');
+    it('reads a day with the keyboard', () => {
+      const { container } = drawDays(fallingDays(7, [1]));
+      const chart = screen.getByRole('img');
+      const label = () => container.querySelector('.recharts-tooltip-wrapper');
+      act(() => chart.focus());
+      expect(label()).toHaveTextContent(/^20 de diciembre81\.5 kg$/);
+      fireEvent.keyDown(chart, { key: 'ArrowRight' });
+      expect(label()).toHaveTextContent(/^21 de diciembreSin pesajes$/);
     });
 
-    it('reads a grey week with the keyboard', () => {
-      const { container } = show();
-      act(() => screen.getByRole('img').focus());
-      expect(container.querySelector('.recharts-tooltip-wrapper')).toHaveTextContent('20 al 26 de octubre80.6 kg');
+    it('places the stages by day', () => {
+      const { container } = drawDays(fallingDays(30, [10, 11, 12, 13, 14, 15, 16]), {
+        stages: [{ id: 'a', name: 'A', kind: 'other', startsOn: '2026-12-07', endsOn: '2026-12-13' }],
+      });
+      // Day 10 of the period is the 7th, the first of the gap: its band goes where its hatch does, but the space at its sides.
+      const hatch = hatchOf(container.querySelector('.recharts-reference-area path')!);
+      const [left] = container.querySelector('[data-testid=stage] path')!.getAttribute('d')!.match(/ 0 0 1 [\d.]+/)!;
+      expect(Number(left.split(' ').at(-1))).toBeCloseTo(hatch.left + 1);
+    });
+
+    it('a period of one day has its date once', () => {
+      const { description } = drawDays([80.1]);
+      expect(description).toBe('Peso por día, del 26 de diciembre. De 80.1 kg a 80.1 kg.');
+      expect(screen.getByText('26 dic')).toBeInTheDocument();
     });
   });
 

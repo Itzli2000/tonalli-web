@@ -5,7 +5,9 @@ interface ComparisonTableProps extends ComparisonBase {
   /** The name of the table, for a screen reader. */
   caption: string;
   kind: ComparisonKind;
-  /** The last complete day, as the API sends it. A week of another year says its year. */
+  /** What the figures are, over the names of the rows. */
+  figures?: string;
+  /** The last day that counts, as the API sends it. A week of another year says its year. */
   asOf: string;
   /** `note` goes under the name: the weeks of a row that are not those of the head. */
   rows: { name: string; before: number; now: number; change: number; note?: string }[];
@@ -15,8 +17,8 @@ interface ComparisonTableProps extends ComparisonBase {
 const headClass = 'px-0 py-2.5 align-top font-normal text-muted-foreground';
 const figureClass = 'py-2 pr-0 pl-3 text-right max-[374px]:pl-2';
 
-/** Before, now and change of what is counted per week, one row for each kind or muscle group. */
-export function ComparisonTable({ caption, kind, asOf, rows, format, ...comparison }: ComparisonTableProps) {
+/** Before, now and change, one row for each kind, muscle group or mass. */
+export function ComparisonTable({ caption, kind, figures = 'Por semana', asOf, rows, format, ...comparison }: ComparisonTableProps) {
   if (comparison.status !== 'ok') {
     return <p className="border-t border-border pt-3 text-sm text-muted-foreground">{NOTHING_TO_COMPARE}</p>;
   }
@@ -29,7 +31,7 @@ export function ComparisonTable({ caption, kind, asOf, rows, format, ...comparis
         <TableHeader>
           <TableRow className="border-border hover:bg-transparent">
             <TableHead scope="col" className={headClass}>
-              Por semana
+              {figures}
             </TableHead>
             {columns.map(({ name, week }) => (
               <TableHead key={name} scope="col" className={`${headClass} pl-3 text-right whitespace-normal max-[374px]:pl-2`}>

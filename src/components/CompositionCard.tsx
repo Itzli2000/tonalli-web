@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import type { Body } from '@/api/body';
-import { comparedWeeks, type ComparisonKind } from '@/change';
+import { comparedWeeks, spanOf, type ComparisonKind } from '@/change';
 import { CompositionLines } from '@/charts/CompositionLines';
 import { isDrawn } from '@/charts/is-drawn';
 import { ComparisonTable } from '@/components/ComparisonTable';
@@ -17,6 +17,8 @@ type Mass = Body['composition']['fatMass'];
 
 interface CompositionCardProps {
   composition: Body['composition'];
+  /** Whether the period goes by days, and not by complete weeks. */
+  byDays?: boolean;
   stages: Body['stages'];
   /** null without "Comparar". */
   comparisonKind: ComparisonKind | null;
@@ -26,8 +28,6 @@ interface CompositionCardProps {
   /** The first day with muscle mass in the whole history; null without any. */
   muscleMassSince: string | null;
   animate: boolean;
-  /** Notes of the screen that go with these charts. */
-  children?: ReactNode;
 }
 
 /** How fat and muscle mass changed in the period. Before the first upload, only an invitation. */
@@ -40,16 +40,16 @@ export function CompositionCard({ uploaded, ...report }: CompositionCardProps) {
         </CardTitle>
         <CardDescription>Masa grasa y masa muscular, en kg</CardDescription>
       </CardHeader>
-      {uploaded ? <Masses {...report} /> : <Invitation />}
+      {uploaded ? <Masses {...report} /> : <Invitation byDays={report.byDays} />}
     </Card>
   );
 }
 
-function Invitation() {
+function Invitation({ byDays }: { byDays?: boolean }) {
   const keep = useKeepPeriod();
   return (
     <Empty className="gap-3">
-      <EmptyDescription>Aquí verás si lo que baja es grasa o músculo, semana a semana.</EmptyDescription>
+      <EmptyDescription>Aquí verás si lo que baja es grasa o músculo{byDays ? '' : ', semana a semana'}.</EmptyDescription>
       <EmptyContent>
         <Button asChild variant="link" className="h-auto min-h-11 px-0 whitespace-normal">
           <Link to={keep('/ajustes')}>Sube tu CSV de la báscula en Ajustes</Link>
@@ -59,42 +59,41 @@ function Invitation() {
   );
 }
 
-function Masses({ composition: { fatMass, muscleMass }, stages, comparisonKind, asOf, muscleMassSince, animate, children }: Omit<CompositionCardProps, 'uploaded'>) {
+function Masses({ composition: { fatMass, muscleMass }, byDays = false, stages, comparisonKind, asOf, muscleMassSince, animate }: Omit<CompositionCardProps, 'uploaded'>) {
   const [stagesNote, setStagesNote] = useState<string | null>(null);
-  const csvStart = weekTheCsvStarts(muscleMass.series, muscleMassSince);
+  const csvStart = csvStartOf(muscleMass.series, muscleMassSince, byDays);
   const hollow = [fatMass, muscleMass].some(({ series }) => series?.points.some(({ value, lowConfidence }) => value !== null && lowConfidence));
   return (
     <CardContent>
       <dl className="grid grid-cols-2 gap-3">
-        <Headline name="Masa grasa" metric={fatMass} />
-        <Headline name="Masa muscular" metric={muscleMass} />
+        <Headline name="Masa grasa" metric={fatMass} byDays={byDays} />
+        <Headline name="Masa muscular" metric={muscleMass} byDays={byDays} />
       </dl>
-      <CompositionLines fatMass={fatMass} muscleMass={muscleMass} stages={stages} animate={animate} onStagesNote={setStagesNote} />
-      {comparisonKind && <Compared fatMass={fatMass} muscleMass={muscleMass} kind={comparisonKind} asOf={asOf} />}
+      <CompositionLines fatMass={fatMass} muscleMass={muscleMass} byDays={byDays} stages={stages} animate={animate} onStagesNote={setStagesNote} />
+      {comparisonKind && <Compared fatMass={fatMass} muscleMass={muscleMass} kind={comparisonKind} byDays={byDays} asOf={asOf} />}
       <div className="flex flex-col gap-1.5 text-[13px] leading-normal text-muted-foreground">
         <p>La masa grasa sale de tu peso y tu grasa en Salud; la muscular, del CSV de tu báscula.</p>
-        {csvStart && <p>Tu CSV empieza la semana del {formatShortPastDay(csvStart, asOf)}: antes no hay masa muscular.</p>}
+        {csvStart && <p>Tu CSV empieza {byDays ? 'el' : 'la semana del'} {formatShortPastDay(csvStart, asOf)}: antes no hay masa muscular.</p>}
         {/* The bands are under the muscle chart: without it there are none. */}
         {stages.length > 0 && isDrawn(muscleMass) && <p>{['Abajo, tus etapas.', stagesNote].filter(Boolean).join(' ')}</p>}
-        {children}
         {hollow && <HollowDotNote readings="pesajes" />}
       </div>
     </CardContent>
   );
 }
 
-/** The Monday of the week of the first day with muscle mass, when the chart has weeks before it; null otherwise. */
-function weekTheCsvStarts(series: Mass['series'], since: string | null): string | null {
+/** The first day with muscle mass, or the Monday of its week, when the chart has something before it; null otherwise. */
+function csvStartOf(series: Mass['series'], since: string | null, byDays: boolean): string | null {
   if (!series || !since || since > series.range.to) return null;
-  const monday = weekStart(since);
-  return monday > series.range.from ? monday : null;
+  const start = byDays ? since : weekStart(since);
+  return start > series.range.from ? start : null;
 }
 
 /**
  * The change of one mass in the period, in words: not signs or colors. The API gives no change with one week of data,
- * and then its value is the headline. Without a week with data, its latest is older.
+ * or one day by days, and then its value is the headline. Without a week with data, its latest is older.
  */
-function Headline({ name, metric }: { name: string; metric: Mass }) {
+function Headline({ name, metric, byDays }: { name: string; metric: Mass; byDays: boolean }) {
   const { latest, change } = metric;
   const value = latest && isDrawn(metric) ? `${oneDecimal.format(latest.value)} kg` : null;
   return (
@@ -105,13 +104,11 @@ function Headline({ name, metric }: { name: string; metric: Mass }) {
         <dd className="text-[13px] leading-normal text-muted-foreground tabular-nums">
           {change ? (
             <>
-              <span className="block">
-                En {change.weeks} {change.weeks === 1 ? 'semana' : 'semanas'}
-              </span>
+              <span className="block">En {spanOf(change)}</span>
               <span className="block">Ahora {value}</span>
             </>
           ) : (
-            'Una sola semana con datos en este periodo'
+            `${byDays ? 'Un solo día' : 'Una sola semana'} con datos en este periodo`
           )}
         </dd>
       )}
@@ -122,7 +119,7 @@ function Headline({ name, metric }: { name: string; metric: Mass }) {
 const changeWords = (delta: number) => (delta === 0 ? 'Igual' : `${oneDecimal.format(Math.abs(delta))} kg ${delta < 0 ? 'menos' : 'más'}`);
 
 /** Before, now and change of both masses. */
-function Compared({ fatMass, muscleMass, kind, asOf }: { fatMass: Mass; muscleMass: Mass; kind: ComparisonKind; asOf: string }) {
+function Compared({ fatMass, muscleMass, kind, byDays, asOf }: { fatMass: Mass; muscleMass: Mass; kind: ComparisonKind; byDays: boolean; asOf: string }) {
   const masses = [
     { name: 'Masa grasa', comparison: fatMass.comparison },
     { name: 'Masa muscular', comparison: muscleMass.comparison },
@@ -140,6 +137,7 @@ function Compared({ fatMass, muscleMass, kind, asOf }: { fatMass: Mass; muscleMa
       <ComparisonTable
         caption="Composición"
         kind={kind}
+        figures={byDays ? 'Promedio' : undefined}
         asOf={asOf}
         status={rows.length > 0 ? 'ok' : 'no_data_to_compare'}
         beforeRange={sameWeeks ? rows[0].beforeRange : null}

@@ -27,7 +27,15 @@ function noteOf(weeks: number, kind: 'average' | 'first_last' | undefined, withB
   return `${bars}${RULE} Por eso los grupos suman más que Todas.`;
 }
 
+/** What the bars are of. The figures are per week, so those of 7 days are their total. */
+function spanText({ weeks, days }: NonNullable<Training['muscles']>) {
+  if (days === undefined) return `Promedio de ${weeks} ${weeks === 1 ? 'semana' : 'semanas'}`;
+  return `${days === 7 ? 'Total' : 'Promedio'} de ${days} ${days === 1 ? 'día' : 'días'}`;
+}
+
 interface MuscleSetsCardProps {
+  /** Whether the period goes by days, and not by complete weeks. */
+  byDays?: boolean;
   muscles: Training['muscles'];
   /** The sets of the period against those before it, with "Todas" first. */
   comparison?: { kind: 'average' | 'first_last'; asOf: string; sets: NonNullable<Training['setsComparison']> };
@@ -36,13 +44,13 @@ interface MuscleSetsCardProps {
 }
 
 /** Sets per week of each muscle group. The full bar is the group with most sets. */
-export function MuscleSetsCard({ muscles, comparison, animate = false }: MuscleSetsCardProps) {
+export function MuscleSetsCard({ byDays = false, muscles, comparison, animate = false }: MuscleSetsCardProps) {
   const most = Math.max(...(muscles?.groups ?? []).map(({ setsPerWeek }) => setsPerWeek));
   // Weeks with no set in any group draw no bars, but the comparison still counts them as 0 (P11).
   const withBars = muscles !== null && most > 0;
   const empty = (
     <Empty>
-      <EmptyDescription>Sin series de Hevy en estas semanas</EmptyDescription>
+      <EmptyDescription>Sin series de Hevy en {byDays ? 'estos días' : 'estas semanas'}</EmptyDescription>
     </Empty>
   );
   return (
@@ -52,9 +60,7 @@ export function MuscleSetsCard({ muscles, comparison, animate = false }: MuscleS
           <h2>Series por semana</h2>
         </CardTitle>
         {withBars && (
-          <CardDescription>
-            Promedio de {muscles.weeks} {muscles.weeks === 1 ? 'semana' : 'semanas'}, por grupo muscular
-          </CardDescription>
+          <CardDescription>{spanText(muscles)}, por grupo muscular</CardDescription>
         )}
       </CardHeader>
       {muscles && (withBars || comparison) ? (
