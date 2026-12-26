@@ -183,6 +183,46 @@ describe('ActividadScreen', () => {
     expect(card_.getByRole('img')).toBeInTheDocument();
   });
 
+  describe('by days', () => {
+    const averages = { totalKcal: 2103, steps: 9482, sleepMin: 423 };
+    const figure = (name: string) => card(name).querySelector('[data-slot=card-action]')!.textContent;
+    const about = (name: string) => card(name).querySelector('[data-slot=card-description]')!.textContent;
+    const NAMES = ['Gasto diario', 'Pasos', 'Sueño'];
+
+    it('the figure of each card is the average of the period, with its days', async () => {
+      await show(makeActivity({ key: '30d', averages }));
+      expect(NAMES.map(figure)).toEqual(['2,103 kcal', '9,482', '7 h 3 min']);
+      expect(NAMES.map(about)).toEqual(['Total, promedio de 30 días', 'Promedio de 30 días', 'Promedio de 30 noches']);
+    });
+
+    it('it is the same figure as "Ahora"', async () => {
+      const activity = withComparisons(makeActivity({ key: '30d', averages }), { steps: compared(9682, 9482) });
+      await show(activity, '/actividad?periodo=30d&comparar=si');
+      expect(within(card('Pasos')).getByText('Ahora').nextElementSibling).toHaveTextContent(figure('Pasos')!);
+    });
+
+    it('one day is one day', async () => {
+      const day = { from: '2026-01-15', to: '2026-01-15' };
+      const activity = makeActivity({ key: '7d', averages });
+      await show({ ...activity, period: { ...activity.period, key: 'custom', range: day } });
+      expect(NAMES.map(about)).toEqual(['Total, promedio de 1 día', 'Promedio de 1 día', 'Promedio de 1 noche']);
+    });
+
+    it('the line of the chart is still the average of 7 days, and says so', async () => {
+      await show(makeActivity({ key: '30d', averages }));
+      const pasos = within(card('Pasos'));
+      expect(pasos.getByText('Promedio de 7 días')).toBeInTheDocument();
+      expect(pasos.getByRole('img')).toHaveAccessibleName(/Promedio de 7 días: de /);
+      expect(within(card('Gasto diario')).getByText('Total')).toBeInTheDocument();
+    });
+
+    it('without an average keeps the bars and says there is none', async () => {
+      await show(makeActivity({ key: '7d', averages: { ...averages, steps: null } }));
+      expect(figure('Pasos')).toBe('Sin promedio');
+      expect(within(card('Pasos')).getByRole('img')).toBeInTheDocument();
+    });
+  });
+
   it('without any data shows one message', async () => {
     mockFetch({ status: 200, body: emptyActivity });
     open();

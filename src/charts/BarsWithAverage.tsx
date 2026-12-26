@@ -35,6 +35,8 @@ interface BarsWithAverageProps {
   averageOfBars?: boolean;
   /** The text at the end of the average line. Without it there is no line. */
   lineLabel?: string;
+  /** The name of the average in the tooltip. */
+  averageLabel?: string;
   goal?: number;
   /** The round numbers the scale can use next to the goal. */
   scaleSteps?: number[];
@@ -51,7 +53,7 @@ interface BarsWithAverageProps {
  * at the left, so its text is never on a bar nor crossed by the line.
  */
 export function BarsWithAverage({
-  name, bars, averages, barName, averageName, averageOfBars = false, lineLabel, goal, scaleSteps, format, unit = '', animate = false, asOf,
+  name, bars, averages, barName, averageName, averageOfBars = false, lineLabel, averageLabel = lineLabel ?? 'Promedio', goal, scaleSteps, format, unit = '', animate = false, asOf,
 }: BarsWithAverageProps) {
   const id = useId();
   const { ref, width, height } = useSize<HTMLDivElement>({ width: 326, height: 182 });
@@ -141,7 +143,7 @@ export function BarsWithAverage({
     );
   }
 
-  /** The last average, which is the headline of the card, and one between two gaps, which has no line. */
+  /** The last average, and one between two gaps, which has no line. */
   function dot({ x, average }: Point, index: number) {
     if (average === null) return null;
     const alone = (line[index - 1]?.average ?? null) === null && (line[index + 1]?.average ?? null) === null;
@@ -219,7 +221,7 @@ export function BarsWithAverage({
                   return (
                     <dl className="grid w-full gap-1">
                       {!(week && averageOfBars) && <Reading name={barName} text={value === null ? null : withUnit(value)} />}
-                      <Reading name={lineLabel ?? 'Promedio'} text={average === null ? null : withUnit(average)} />
+                      <Reading name={averageLabel} text={average === null ? null : withUnit(average)} />
                     </dl>
                   );
                 }}

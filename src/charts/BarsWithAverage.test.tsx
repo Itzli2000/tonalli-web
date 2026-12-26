@@ -35,6 +35,14 @@ describe('BarsWithAverage', () => {
     }
   });
 
+  it('names the average in the tooltip as asked, or as its line', () => {
+    const { label } = draw(steps, { lineLabel: undefined, averageLabel: 'Promedio de 7 noches' });
+    act(() => screen.getByRole('img').focus());
+    fireEvent.keyDown(screen.getByRole('img'), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('img'), { key: 'ArrowLeft' });
+    expect(label()).toHaveTextContent('Promedio de 7 noches');
+  });
+
   it('breaks the line and hatches the week without data', () => {
     const { bars, pieces, hatched } = draw(without(steps, [21, 27]));
     expect(bars).toBe(35);

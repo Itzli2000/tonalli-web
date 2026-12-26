@@ -19,7 +19,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Empty, EmptyDescription } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { comparedDates } from '@/change';
-import { formatShortDay, formatShortPastRange } from '@/dates';
+import { daysBetween, formatShortDay, formatShortPastRange } from '@/dates';
 import { daysOf, describeDays } from '@/gap-days';
 import { usePeriod } from '@/hooks/use-period';
 import { usePeriodData } from '@/hooks/use-period-data';
@@ -103,6 +103,8 @@ function groupingText({ stepsBars, period, steps, asOf }: Activity): string {
   return `Una barra por ${UNIT_NAMES[stepsBars[0].unit]}, del ${formatShortPastRange(period.range ?? steps.range, asOf)}.`;
 }
 
+const capitalized = (text: string) => text[0].toUpperCase() + text.slice(1);
+
 /** Without the watch there are neither calories nor steps. The rest are gaps of one card. */
 function daysWithoutWatch({ activeKcal, steps }: Activity): string[] {
   const noSteps = new Set(daysOf(steps.gaps));
@@ -126,7 +128,11 @@ function AboutEveryCard({ activity, waiting }: { activity: Activity; waiting: bo
 }
 
 function Report({ activity }: { activity: Activity }) {
-  const { activeKcal, steps, sleep, stepsGoalDays, sleepGoalNights, comparison, comparisons } = activity;
+  const { activeKcal, steps, sleep, stepsGoalDays, sleepGoalNights, comparison, comparisons, averages } = activity;
+  // By days the figure of a card is the average of the period, as in "Ahora" and Informe; by weeks, that of the last 7 days.
+  const range = activity.period.range ?? steps.range;
+  const count = averages ? daysBetween(range.from, range.to) + 1 : 7;
+  const averageOf = (one: string, many: string) => `promedio de ${count} ${count === 1 ? one : many}`;
   // With "Comparar", the figures go under the chart of each card.
   const compare = (key: 'totalKcal' | 'steps' | 'sleepMin', unit?: string, format: (value: number) => string = whole.format) =>
     comparison &&
@@ -146,7 +152,8 @@ function Report({ activity }: { activity: Activity }) {
     <div className={cardsClass}>
       <DailyCard
         name="Gasto diario"
-        description="Total, promedio de 7 días"
+        description={`Total, ${averageOf('día', 'días')}`}
+        average={averages?.totalKcal}
         missing="Sin datos de calorías activas"
         bars={activity.activeKcalBars}
         averages={activity.totalKcalAvg7}
@@ -162,14 +169,15 @@ function Report({ activity }: { activity: Activity }) {
       />
       <DailyCard
         name="Pasos"
-        description="Promedio de 7 días"
+        description={capitalized(averageOf('día', 'días'))}
+        average={averages?.steps}
         missing="Sin datos de pasos"
         bars={activity.stepsBars}
         averages={activity.stepsAvg7}
         barName="Pasos"
         averageName="Promedio de 7 días"
         averageOfBars
-        lineLabel="Promedio"
+        lineLabel={averages ? 'Promedio de 7 días' : 'Promedio'}
         goal={activity.stepsGoal}
         format={whole.format}
         animate={animate && inOneRow}
@@ -183,12 +191,14 @@ function Report({ activity }: { activity: Activity }) {
       />
       <DailyCard
         name="Sueño"
-        description="Promedio de 7 noches"
+        description={capitalized(averageOf('noche', 'noches'))}
+        average={averages?.sleepMin}
         missing="Sin datos de sueño"
         bars={activity.sleepBars}
         averages={activity.sleepAvg7}
         barName="Sueño"
         averageName="Promedio de 7 noches"
+        averageLabel={averages && 'Promedio de 7 noches'}
         averageOfBars
         goal={activity.sleepGoalMin}
         scaleSteps={hoursSteps}
@@ -227,6 +237,8 @@ function HatchKey() {
 
 interface DailyCardProps extends ComponentProps<typeof BarsWithAverage> {
   description: string;
+  /** The figure of the card. Without it, the last average of the chart. */
+  average?: number | null;
   /** Before, now and change, under the chart. */
   compared?: ReactNode;
   /** What the card says without a single day of data. */
@@ -235,10 +247,10 @@ interface DailyCardProps extends ComponentProps<typeof BarsWithAverage> {
   notes: (string | false)[];
 }
 
-/** One metric of the period: its latest average, its chart and what to know about it. */
-function DailyCard({ description, missing, notes, compared, ...chart }: DailyCardProps) {
+/** One metric of the period: its average, its chart and what to know about it. */
+function DailyCard({ description, average, missing, notes, compared, ...chart }: DailyCardProps) {
   const { name, bars, averages, format, unit } = chart;
-  const latest = averages.points.at(-1)?.value ?? null;
+  const figure = average === undefined ? (averages.points.at(-1)?.value ?? null) : average;
   const known = hasData(bars);
   return (
     <Card>
@@ -248,11 +260,11 @@ function DailyCard({ description, missing, notes, compared, ...chart }: DailyCar
         </CardTitle>
         <CardDescription>{description}</CardDescription>
         <CardAction>
-          {latest === null ? (
+          {figure === null ? (
             <p className="text-sm text-muted-foreground">{known ? 'Sin promedio' : 'Sin datos'}</p>
           ) : (
             <p className="text-[22px] leading-tight font-semibold tabular-nums">
-              <span>{format(latest)}</span>
+              <span>{format(figure)}</span>
               {unit && <span className="ml-0.5 text-sm font-normal text-muted-foreground">{unit}</span>}
             </p>
           )}
