@@ -718,7 +718,7 @@ export interface components {
         ActivityDto: {
             /**
              * Format: date
-             * @description The last day that counts, in Mexico City: today in 7d and 30d, and yesterday, the last complete day, in the rest. The table and the months end on it.
+             * @description The last day that counts, in Mexico City: today in 7d and 30d, and yesterday, the last complete day, in the rest. The table of 14 days ends on it; the months end yesterday in every period.
              */
             asOf: string;
             /** @description range is the days of the charts. */
@@ -747,7 +747,7 @@ export interface components {
             sleepAvg7: components["schemas"]["SeriesDto"];
             sleepGoalMin: number;
             sleepGoalNights: components["schemas"]["GoalCountDto"];
-            /** @description The last 12 months, oldest first; the current one up to asOf. */
+            /** @description The last 12 months, oldest first; the current one up to yesterday, whatever the period. */
             fitnessMonthly: components["schemas"]["FitnessMonthDto"][];
             /** @description Oldest first; a day without data is there with nulls. */
             last14: components["schemas"]["ActivityDayDto"][];
@@ -963,7 +963,7 @@ export interface components {
              * @description The last day that counts, in Mexico City: today in 7d and 30d, and yesterday, the last complete day, in the rest.
              */
             asOf: string;
-            /** @description Oldest first, up to asOf: 6 months, the months of the year in ytd and 12 in all. null before the first day with data; 0 is a month without workouts. */
+            /** @description Oldest first, up to yesterday whatever the period: 6 months, the months of the year in ytd and 12 in all. null before the first day with data; 0 is a month without workouts. */
             months: components["schemas"]["TrainingMonthDto"][];
             /** @description null without a Hevy workout up to the end of the period, or without a complete week in a period by weeks. A week or a day without sets is 0. */
             muscles: components["schemas"]["MuscleSetsDto"] | null;
