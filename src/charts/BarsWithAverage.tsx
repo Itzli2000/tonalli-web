@@ -42,7 +42,7 @@ interface BarsWithAverageProps {
   unit?: string;
   /** Whether the bars grow and the line is drawn. */
   animate?: boolean;
-  /** The last complete day: a date of another year says its year. */
+  /** The last day that counts: a date of another year says its year. */
   asOf: string;
 }
 

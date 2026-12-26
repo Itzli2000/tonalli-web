@@ -4,7 +4,7 @@ import { comparedWeeks, formatChange, NOTHING_TO_COMPARE, withUnit, type Compare
 interface ComparisonFiguresProps {
   comparison: ComparedMetric;
   kind: ComparisonKind;
-  /** The last complete day, as the API sends it. A week of another year says its year. */
+  /** The last day that counts, as the API sends it. A week of another year says its year. */
   asOf: string;
   format: (value: number) => string;
   unit?: string;

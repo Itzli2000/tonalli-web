@@ -30,7 +30,7 @@ describe('comparedDates', () => {
   const before = { from: '2025-03-03', to: '2025-03-09' };
   const now = { from: '2025-06-02', to: '2025-06-08' };
 
-  it('gives both ranges with the last complete day', () => {
+  it('gives both ranges with the last day that counts', () => {
     expect(comparedDates({ beforeRange: before, nowRange: now }, '2025-06-10')).toEqual({ before, now, asOf: '2025-06-10' });
   });
 
