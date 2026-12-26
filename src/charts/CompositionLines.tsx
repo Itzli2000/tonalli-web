@@ -8,18 +8,19 @@ type Mass = Body['composition']['fatMass'];
 interface CompositionLinesProps {
   fatMass: Mass;
   muscleMass: Mass;
+  byDays?: boolean;
   /** Drawn under the muscle chart only, which is the bottom one. */
   stages: Body['stages'];
   animate: boolean;
   onStagesNote?: (note: string | null) => void;
 }
 
-/** Fat and muscle mass by week: two charts one over the other, each with its own scale of kg, on the same dates. */
-export function CompositionLines({ fatMass, muscleMass, stages, animate, onStagesNote }: CompositionLinesProps) {
+/** Fat and muscle mass by week, or by day: two charts one over the other, each with its own scale of kg, on the same dates. */
+export function CompositionLines({ fatMass, muscleMass, byDays, stages, animate, onStagesNote }: CompositionLinesProps) {
   return (
     <>
-      <MassLine name="Masa grasa" metric={fatMass} missing="Sin pesajes" animate={animate} />
-      <MassLine name="Masa muscular" metric={muscleMass} missing="Sin báscula" animate={animate} stages={stages} onStagesNote={onStagesNote} />
+      <MassLine name="Masa grasa" metric={fatMass} missing="Sin pesajes" byDays={byDays} animate={animate} />
+      <MassLine name="Masa muscular" metric={muscleMass} missing="Sin báscula" byDays={byDays} animate={animate} stages={stages} onStagesNote={onStagesNote} />
     </>
   );
 }
@@ -27,8 +28,9 @@ export function CompositionLines({ fatMass, muscleMass, stages, animate, onStage
 interface MassLineProps {
   name: string;
   metric: Mass;
-  /** The name of the weeks without data. */
+  /** The name of the points without data. */
   missing: string;
+  byDays?: boolean;
   animate: boolean;
   stages?: Body['stages'];
   onStagesNote?: (note: string | null) => void;

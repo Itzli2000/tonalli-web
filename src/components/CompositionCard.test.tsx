@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import type { Body } from '@/api/body';
-import { compared, composition, makeBody, notCompared } from '../test/body';
+import { compared, composition, fallingDays, makeBody, makeBodyByDays, notCompared } from '../test/body';
 import { CompositionCard } from './CompositionCard';
 
 type Composition = Body['composition'];
@@ -131,6 +131,32 @@ describe('CompositionCard', () => {
     expect(screen.getByText('Sin datos para comparar')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.queryByText(/: sin datos para comparar/)).not.toBeInTheDocument();
+  });
+
+  describe('by days', () => {
+    it('says the days between the first and the last one', () => {
+      draw({ byDays: true, composition: withChange({ delta: -1.1, weeks: 4, days: 29 }, { delta: 0.7, weeks: 0, days: 1 }) });
+      expect(headline('Masa grasa')).toHaveTextContent('Masa grasa1.1 kg menosEn 29 díasAhora 16.1 kg');
+      expect(headline('Masa muscular')).toHaveTextContent('Masa muscular0.7 kg másEn 1 díaAhora 38.9 kg');
+    });
+
+    it('says the day the CSV starts, and not on the first one of the chart', () => {
+      const { composition: days } = makeBodyByDays({ muscleMass: [...Array<null>(5).fill(null), ...fallingDays(25)] });
+      const { unmount } = draw({ byDays: true, composition: days, asOf: '2026-12-26', muscleMassSince: '2026-12-02' });
+      expect(screen.getByText('Tu CSV empieza el 2 dic: antes no hay masa muscular.')).toBeInTheDocument();
+      unmount();
+      draw({ byDays: true, composition: days, asOf: '2026-12-26', muscleMassSince: '2026-11-27' });
+      expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+    });
+
+    it('its table is of averages, and its invitation names no week', () => {
+      const { unmount } = draw({ byDays: true, comparisonKind: 'average', composition: withComparison(compared(17.6, 16.2), compared(38.2, 38.8)) });
+      expect(screen.getByRole('columnheader', { name: 'Promedio' })).toBeInTheDocument();
+      expect(screen.queryByText('Por semana')).not.toBeInTheDocument();
+      unmount();
+      draw({ byDays: true, uploaded: false });
+      expect(screen.getByText('Aquí verás si lo que baja es grasa o músculo.')).toBeInTheDocument();
+    });
   });
 
   describe('first week against last', () => {

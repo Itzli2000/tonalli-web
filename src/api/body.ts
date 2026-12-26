@@ -2,7 +2,7 @@ import type { components } from './contract';
 import { apiQuery, DEFAULT_PERIOD, type Period } from '@/period';
 import { apiUrl, errorFrom, withSession } from './http';
 
-/** What Cuerpo shows: complete weeks of the period only. null means no data. */
+/** What Cuerpo shows: complete weeks of the period only, or its days when `period.unit` is 'day'. null means no data. */
 export type Body = components['schemas']['BodyDto'];
 
 export async function getBody(period: Period = DEFAULT_PERIOD, baseUrl = apiUrl): Promise<Body> {

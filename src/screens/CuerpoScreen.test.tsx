@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within, cleanup } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import type { Body } from '@/api/body';
-import { compared, emptyBody, makeBody, noWeeks, notCompared, scaleLatest, withComparison } from '../test/body';
+import { compared, emptyBody, fallingDays, makeBody, makeBodyByDays, noWeeks, notCompared, scaleLatest, withComparison } from '../test/body';
 import { mockFetch } from '../test/mock-fetch';
 import { answerByHand, busyArea } from '../test/period';
 import { paragraph } from '../test/text';
@@ -25,7 +25,7 @@ describe('CuerpoScreen', () => {
     const fetchMock = await show(makeBody());
     expect(fetchMock).toHaveBeenCalledWith('/body', expect.objectContaining({ credentials: 'include' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Cuerpo' })).toBeInTheDocument();
-    expect(screen.getByText('Tu peso, tu grasa y tu músculo, semana a semana')).toBeInTheDocument();
+    expect(screen.getByText('Tu peso, tu grasa y tu músculo')).toBeInTheDocument();
   });
 
   it('says the weight, its week and the average as the API sends them', async () => {
@@ -292,6 +292,63 @@ describe('CuerpoScreen', () => {
     await show(makeBody({ weight: [80.1], bodyFat: [20.1], usualRange: null, change: null }), '/cuerpo?periodo=7d');
     expect(card('Peso')).toHaveTextContent('80.1 kg');
     expect(screen.queryByText(/Promedio de las/)).not.toBeInTheDocument();
+  });
+
+  describe('by days', () => {
+    const show30 = (options?: Parameters<typeof makeBodyByDays>[0]) => show(makeBodyByDays(options), '/cuerpo?periodo=30d');
+    const show7 = (weight: (number | null)[]) => show(makeBodyByDays({ weight }), '/cuerpo?periodo=7d');
+
+    it('the figure is the average of the days with data, over the dates of the period', async () => {
+      await show30({ weight: fallingDays(30, [5, 12]) });
+      for (const name of ['Peso', 'Grasa']) expect(within(card(name)).getByText('27 de noviembre al 26 de diciembre')).toBeInTheDocument();
+      expect(card('Peso')).toHaveTextContent('80.8 kg');
+      expect(card('Grasa')).toHaveTextContent('80.8 %');
+      expect(within(card('Peso')).getByText('Promedio de 28 pesajes.')).toBeInTheDocument();
+      expect(within(card('Grasa')).getByText('Promedio de 28 mediciones.')).toBeInTheDocument();
+      expect(within(card('Grasa')).getByText('1.4 puntos menos que hace 29 días.')).toBeInTheDocument();
+    });
+
+    it('draws the days, in the four charts', async () => {
+      await show30();
+      expect(screen.getAllByRole('img', { name: /por día, del 27 de noviembre al 26 de diciembre/ })).toHaveLength(4);
+      expect(screen.queryByRole('img', { name: /semana/ })).not.toBeInTheDocument();
+    });
+
+    it('no card names a week', async () => {
+      await show30({ usualRange: { low: 80.4, high: 81.2 }, scaleLatest: { ...scaleLatest, muscleMassSince: '2026-12-02' } });
+      expect(screen.getByText('La franja es donde estuviste la mitad de los días.')).toBeInTheDocument();
+      expect(document.body).not.toHaveTextContent(/semana/i);
+    });
+
+    it('with one weigh-in has its value, in the singular', async () => {
+      await show7([null, null, null, null, null, null, 80.1]);
+      expect(within(card('Peso')).getByText('20 al 26 de diciembre')).toBeInTheDocument();
+      expect(card('Peso')).toHaveTextContent('80.1 kg');
+      expect(within(card('Peso')).getByText('Promedio de 1 pesaje.')).toBeInTheDocument();
+      expect(within(card('Grasa')).getByText('Promedio de 1 medición.')).toBeInTheDocument();
+      expect(within(card('Composición')).getAllByText('Un solo día con datos en este periodo')).toHaveLength(2);
+    });
+
+    it('without weigh-ins says so, with the dates of the period', async () => {
+      await show7(Array<null>(7).fill(null));
+      expect(within(card('Peso')).getByText('20 al 26 de diciembre')).toBeInTheDocument();
+      expect(within(card('Peso')).getByText('Sin datos')).toBeInTheDocument();
+      expect(within(card('Peso')).getByText('Sin pesajes en este periodo')).toBeInTheDocument();
+      expect(within(card('Peso')).queryByText(/Promedio/)).not.toBeInTheDocument();
+    });
+
+    it('with "Comparar" the figures take the place of the average', async () => {
+      await show(withComparison(makeBodyByDays()), '/cuerpo?periodo=30d&comparar=si');
+      expect(within(card('Peso')).getByText('Cambio')).toBeInTheDocument();
+      expect(screen.queryByText(/Promedio de 30/)).not.toBeInTheDocument();
+    });
+
+    it('without any data waits for the first weigh-in, and not for a week', async () => {
+      const body = makeBodyByDays({ weight: Array<null>(7).fill(null) });
+      mockFetch({ status: 200, body: { ...body, period: { ...body.period, firstDay: null } } });
+      open('/cuerpo?periodo=7d');
+      expect(await screen.findByText('Tu peso y tu grasa aparecen aquí cuando llega el primer pesaje.')).toBeInTheDocument();
+    });
   });
 
   it('has the composition after the body fat, with the stages under its muscle chart', async () => {

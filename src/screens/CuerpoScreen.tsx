@@ -19,8 +19,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Empty, EmptyDescription } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
-import { comparedDates } from '@/change';
-import { formatWeek } from '@/dates';
+import { comparedDates, spanOf } from '@/change';
+import { formatRange, formatWeek } from '@/dates';
 import { useKeepPeriod, usePeriod } from '@/hooks/use-period';
 import { usePeriodData } from '@/hooks/use-period-data';
 import { fitsTwoCharts } from '@/hooks/use-wide-screen';
@@ -30,7 +30,7 @@ import { apiQuery } from '@/period';
 /** One column, or two from xl, where the title and the figure of a card fit in a line. */
 const cardsClass = 'grid gap-4 lg:px-2 xl:grid-cols-2 xl:gap-5';
 
-/** Cuerpo: weight, body fat and composition, week by week, in the period of the address, and the latest analysis of the scale. */
+/** Cuerpo: weight, body fat and composition, by week or by day, in the period of the address, and the latest analysis of the scale. */
 export function CuerpoScreen() {
   const [period, setPeriod] = usePeriod();
   const { state, retry } = usePeriodData(() => getBody(period), apiQuery(period));
@@ -41,7 +41,7 @@ export function CuerpoScreen() {
     <>
       <div className="flex flex-col gap-1.5 px-2 lg:mb-2">
         <ScreenTitle>Cuerpo</ScreenTitle>
-        <p className="text-[13px] leading-normal text-muted-foreground">Tu peso, tu grasa y tu músculo, semana a semana</p>
+        <p className="text-[13px] leading-normal text-muted-foreground">Tu peso, tu grasa y tu músculo</p>
       </div>
       {!noData && (
         <PeriodBar
@@ -58,7 +58,11 @@ export function CuerpoScreen() {
       {state.kind === 'ready' && (
         <PeriodContent of={state}>
           {noData ? (
-            <NoData description="Tu peso y tu grasa aparecen aquí cuando termina la primera semana con pesajes." />
+            <NoData
+              description={`Tu peso y tu grasa aparecen aquí cuando ${
+                state.data.period.unit === 'day' ? 'llega el primer pesaje' : 'termina la primera semana con pesajes'
+              }.`}
+            />
           ) : (
             <Report body={state.data} />
           )}
@@ -68,7 +72,8 @@ export function CuerpoScreen() {
   );
 }
 
-function Report({ body: { weight, bodyFat, composition, scaleLatest, comparison, asOf, stages } }: { body: Body }) {
+function Report({ body: { period, weight, bodyFat, composition, scaleLatest, comparison, asOf, stages } }: { body: Body }) {
+  const byDays = period.unit === 'day';
   const keep = useKeepPeriod();
   const animate = useFirstTime('cuerpo');
   // In one column only the first chart is on the screen on arrival; the other is already drawn.
@@ -79,6 +84,7 @@ function Report({ body: { weight, bodyFat, composition, scaleLatest, comparison,
     <div className={cardsClass}>
       <WeeklyCard
         name="Peso"
+        byDays={byDays}
         unit="kg"
         readings="pesajes"
         metric={weight}
@@ -91,7 +97,7 @@ function Report({ body: { weight, bodyFat, composition, scaleLatest, comparison,
       >
         {(weight.usualRange || stages.length > 0) && (
           <p>
-            {[weight.usualRange && 'La franja es donde estuviste la mitad de las semanas.', stages.length > 0 && 'Abajo, tus etapas.', stagesNote]
+            {[weight.usualRange && `La franja es donde estuviste la mitad de ${byDays ? 'los días' : 'las semanas'}.`, stages.length > 0 && 'Abajo, tus etapas.', stagesNote]
               .filter(Boolean)
               .join(' ')}
           </p>
@@ -104,6 +110,7 @@ function Report({ body: { weight, bodyFat, composition, scaleLatest, comparison,
       </WeeklyCard>
       <WeeklyCard
         name="Grasa"
+        byDays={byDays}
         unit="%"
         readings="mediciones"
         metric={bodyFat}
@@ -121,6 +128,7 @@ function Report({ body: { weight, bodyFat, composition, scaleLatest, comparison,
       </WeeklyCard>
       <CompositionCard
         composition={composition}
+        byDays={byDays}
         stages={stages}
         comparisonKind={comparison?.kind ?? null}
         asOf={asOf}
@@ -133,20 +141,22 @@ function Report({ body: { weight, bodyFat, composition, scaleLatest, comparison,
   );
 }
 
-type Metric = Pick<Body['weight'], 'latest' | 'average' | 'series'>;
+type Metric = Pick<Body['weight'], 'latest' | 'average' | 'daysWithData' | 'series'>;
 
 /** Whether a card has its chart. The latest week can be before the period. */
 const hasChart = (metric: Metric) => metric.latest !== null && isDrawn(metric);
 
 /** "0.6 puntos menos que hace 12 semanas.": words, not signs or colors. */
-function changeText({ delta, weeks }: NonNullable<Body['bodyFat']['change']>): string {
+function changeText({ delta, ...span }: NonNullable<Body['bodyFat']['change']>): string {
   const change = delta === 0 ? 'Igual' : `${oneDecimal.format(Math.abs(delta))} puntos ${delta < 0 ? 'menos' : 'más'}`;
-  return `${change} que hace ${weeks} ${weeks === 1 ? 'semana' : 'semanas'}.`;
+  return `${change} que hace ${spanOf(span)}.`;
 }
 
 interface WeeklyCardProps {
   name: string;
   unit: 'kg' | '%';
+  /** Whether the period goes by days, and not by complete weeks. */
+  byDays: boolean;
   readings: 'pesajes' | 'mediciones';
   metric: Metric;
   limit?: number | null;
@@ -162,20 +172,33 @@ interface WeeklyCardProps {
   children?: ReactNode;
 }
 
-/** One metric of the period: the last week with data, its line and what to know about it. */
+/** The dates and the figure of a card: the last week with data, or the whole period and its average by days. */
+function headOf({ latest, average, series }: Metric, byDays: boolean): { dates: string | null; figure: number | null } {
+  if (byDays) return { dates: series && formatRange(series.range.from, series.range.to), figure: average };
+  return { dates: latest && `Semana del ${formatWeek(latest.weekStart)}`, figure: latest && latest.value };
+}
+
+/** What the average is of: "28 pesajes" or "1 medición" by days. The figure is already the headline. */
+function readingsText(count: number, readings: 'pesajes' | 'mediciones'): string {
+  if (count !== 1) return `${count} ${readings}`;
+  return readings === 'pesajes' ? '1 pesaje' : '1 medición';
+}
+
+/** One metric of the period: its dates and figure, its line and what to know about it. */
 function WeeklyCard({ metric, compared, children, ...chart }: WeeklyCardProps) {
-  const { latest, average, series } = metric;
-  const { name, unit, readings } = chart;
+  const { latest, average, daysWithData = 0, series } = metric;
+  const { name, unit, byDays, readings } = chart;
+  const { dates, figure } = headOf(metric, byDays);
   return (
     <Card>
       <CardHeader>
         <CardTitle>
           <h2>{name}</h2>
         </CardTitle>
-        {latest && <CardDescription>Semana del {formatWeek(latest.weekStart)}</CardDescription>}
+        {dates && <CardDescription>{dates}</CardDescription>}
         <CardAction>
-          {latest ? (
-            <CardFigure value={oneDecimal.format(latest.value)} unit={unit} />
+          {figure !== null ? (
+            <CardFigure value={oneDecimal.format(figure)} unit={unit} />
           ) : (
             <p className="text-sm text-muted-foreground">Sin datos</p>
           )}
@@ -187,8 +210,9 @@ function WeeklyCard({ metric, compared, children, ...chart }: WeeklyCardProps) {
           {compared}
           {/* 2 px wider, so the longest sentence fits in one line of a 390 px phone. */}
           <div className="-mr-0.5 flex flex-col gap-1.5 text-[13px] leading-normal text-muted-foreground">
+            {!compared && byDays && <p>Promedio de {readingsText(daysWithData, readings)}.</p>}
             {/* One week would repeat the big figure. */}
-            {!compared && average !== null && series.points.length > 1 && (
+            {!compared && !byDays && average !== null && series.points.length > 1 && (
               <p>
                 Promedio de las {series.points.length} semanas: {oneDecimal.format(average)} {unit}.
               </p>

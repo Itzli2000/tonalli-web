@@ -1,6 +1,6 @@
 import { formatShortPastRange } from './dates';
 
-/** A range of whole weeks. */
+/** A range of whole weeks, or of the days of a period by days. */
 export interface WeekRange {
   from: string;
   to: string;
@@ -37,7 +37,7 @@ export const withUnit = (figure: string, unit?: string) => (unit ? `${figure} ${
 
 /**
  * The dates of the two weeks, or nothing between two periods, whose dates are above the cards.
- * `asOf` is the last complete day: a week of another year says its year.
+ * `asOf` is the last day that counts: a week of another year says its year.
  */
 export function comparedWeeks(kind: ComparisonKind, { beforeRange, nowRange }: ComparisonBase, asOf: string): { before?: string; now?: string } {
   if (kind === 'average' || !beforeRange || !nowRange) return {};
@@ -45,7 +45,7 @@ export function comparedWeeks(kind: ComparisonKind, { beforeRange, nowRange }: C
   return { before: write(beforeRange), now: write(nowRange) };
 }
 
-/** The two sides of "Comparar", over the cards. `asOf` is the last complete day. */
+/** The two sides of "Comparar", over the cards. `asOf` is the last day that counts. */
 export interface ComparedDates {
   before: WeekRange;
   now: WeekRange;
@@ -59,4 +59,10 @@ export interface ComparedDates {
 export function comparedDates(comparison: Pick<ComparisonBase, 'beforeRange' | 'nowRange'> | null, asOf: string): ComparedDates | null {
   if (!comparison?.beforeRange || !comparison.nowRange) return null;
   return { before: comparison.beforeRange, now: comparison.nowRange, asOf };
+}
+
+/** How long passed between the first and the last value: "12 semanas", or "29 días" in a period by days. */
+export function spanOf({ weeks, days }: { weeks: number; days?: number }): string {
+  if (days !== undefined) return `${days} ${days === 1 ? 'día' : 'días'}`;
+  return `${weeks} ${weeks === 1 ? 'semana' : 'semanas'}`;
 }
