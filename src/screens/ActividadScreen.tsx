@@ -72,7 +72,7 @@ export function ActividadScreen() {
       {state.kind === 'ready' && (
         <PeriodContent of={state}>
           {noData ? (
-            <NoData description="Tu actividad aparece aquí cuando llega el primer día completo." />
+            <NoData description={`Tu actividad aparece aquí cuando ${state.data.period.unit === 'day' ? 'llegan los primeros datos' : 'llega el primer día completo'}.`} />
           ) : (
             <Report activity={state.data} />
           )}

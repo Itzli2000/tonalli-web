@@ -103,6 +103,12 @@ describe('ActividadScreen', () => {
     }
   });
 
+  it('by days, without any data, does not wait for a whole day', async () => {
+    mockFetch({ status: 200, body: { ...emptyActivity, period: { ...emptyActivity.period, key: '7d', unit: 'day' } } });
+    open('/actividad?periodo=7d');
+    expect(await screen.findByText('Tu actividad aparece aquí cuando llegan los primeros datos.')).toBeInTheDocument();
+  });
+
   it('with data, but none in the period, keeps the selector over empty cards', async () => {
     await show(emptyPeriod);
     expect(screen.getByRole('radiogroup', { name: 'Periodo' })).toBeInTheDocument();
