@@ -630,6 +630,11 @@ export interface components {
         PeriodDto: {
             /** @enum {string} */
             key: "7d" | "30d" | "90d" | "ytd" | "all" | "custom";
+            /**
+             * @description day in 7d, 30d and custom up to 31 days: every figure comes from the days of range. Not sent in the rest, which go by complete weeks.
+             * @enum {string}
+             */
+            unit?: "day";
             /** @description What the charts cover; null when they are by weeks and none is complete. */
             range: components["schemas"]["RangeDto"] | null;
             /**
@@ -640,7 +645,7 @@ export interface components {
         };
         PeriodComparisonDto: {
             /**
-             * @description Average against average, or the first week with data against the last one.
+             * @description Average against average (of whole weeks, or of days with period.unit day), or the first week with data against the last one.
              * @enum {string}
              */
             kind: "average" | "first_last";
@@ -660,7 +665,7 @@ export interface components {
             change: number | null;
         };
         ActivityComparisonsDto: {
-            /** @description Of total_kcal, active plus basal. */
+            /** @description Of total_kcal, active plus basal. Today does not count here nor in steps: the day is not over. */
             totalKcal: components["schemas"]["MetricComparisonDto"];
             steps: components["schemas"]["MetricComparisonDto"];
             sleepMin: components["schemas"]["MetricComparisonDto"];
@@ -683,7 +688,7 @@ export interface components {
         };
         GoalCountDto: {
             reached: number;
-            /** @description Days with data in the days of the period. */
+            /** @description Days with data in the days of the period. Today counts in steps, here and in reached, only once the goal is reached. */
             withData: number;
         };
         FitnessMonthDto: {
@@ -713,7 +718,7 @@ export interface components {
         ActivityDto: {
             /**
              * Format: date
-             * @description The last complete day in Mexico City. Every series covers the days of the period, which end on it.
+             * @description The last day that counts, in Mexico City: today in 7d and 30d, and yesterday, the last complete day, in the rest. The table and the months end on it.
              */
             asOf: string;
             /** @description range is the days of the charts. */
@@ -725,12 +730,12 @@ export interface components {
             activeKcal: components["schemas"]["SeriesDto"];
             /** @description Oldest first. In 90d, 9 bars of 7 days and then 27 of one day. Otherwise one per day up to 31 days, one per week up to 26 weeks, and one per calendar month after that. A bar with data in fewer than half of its days is null. */
             activeKcalBars: components["schemas"]["ActivityBarDto"][];
-            /** @description Average of the 7 days that end on each day; null with fewer than 4 with data. Has no named gaps. */
+            /** @description Average of the 7 days that end on each day; null with fewer than 4 with data. The steps and energy of today do not count in it. Has no named gaps. */
             totalKcalAvg7: components["schemas"]["SeriesDto"];
             steps: components["schemas"]["SeriesDto"];
             /** @description Oldest first. In 90d, 9 bars of 7 days and then 27 of one day. Otherwise one per day up to 31 days, one per week up to 26 weeks, and one per calendar month after that. A bar with data in fewer than half of its days is null. */
             stepsBars: components["schemas"]["ActivityBarDto"][];
-            /** @description Average of the 7 days that end on each day; null with fewer than 4 with data. Has no named gaps. */
+            /** @description Average of the 7 days that end on each day; null with fewer than 4 with data. The steps and energy of today do not count in it. Has no named gaps. */
             stepsAvg7: components["schemas"]["SeriesDto"];
             stepsGoal: number;
             stepsGoalDays: components["schemas"]["GoalCountDto"];
@@ -738,7 +743,7 @@ export interface components {
             sleep: components["schemas"]["SeriesDto"];
             /** @description Oldest first. In 90d, 9 bars of 7 days and then 27 of one day. Otherwise one per day up to 31 days, one per week up to 26 weeks, and one per calendar month after that. A bar with data in fewer than half of its days is null. */
             sleepBars: components["schemas"]["ActivityBarDto"][];
-            /** @description Average of the 7 days that end on each day; null with fewer than 4 with data. Has no named gaps. */
+            /** @description Average of the 7 days that end on each day; null with fewer than 4 with data. The steps and energy of today do not count in it. Has no named gaps. */
             sleepAvg7: components["schemas"]["SeriesDto"];
             sleepGoalMin: number;
             sleepGoalNights: components["schemas"]["GoalCountDto"];
@@ -751,69 +756,82 @@ export interface components {
             value: number;
             /**
              * Format: date
-             * @description Its Monday.
+             * @description Its Monday; in a period by days, the one of the week of day.
              */
             weekStart: string;
-            /** @description Fewer than 3 days with data. */
+            /** @description Fewer than 3 days with data. false in a period by days. */
             lowConfidence: boolean;
+            /**
+             * Format: date
+             * @description Only in a period by days: the day of value.
+             */
+            day?: string;
         };
         UsualRangeDto: {
             low: number;
             high: number;
         };
         BodyWeightDto: {
-            /** @description The last complete week with data. */
+            /** @description The last complete week with data; in a period by days, the last day with data. */
             latest: components["schemas"]["LatestWeekDto"] | null;
-            /** @description Average of the days with data in the weeks of the period. */
+            /** @description Average of the days with data of the period: a day without data is not divided by. */
             average: number | null;
-            /** @description The complete weeks of the period; null without any. */
+            /** @description Only in a period by days: the days with data behind average. */
+            daysWithData?: number;
+            /** @description One point per complete week of the period, null without any; in a period by days, one per day. */
             series: components["schemas"]["SeriesDto"] | null;
-            /** @description Only in 7d: the four weeks before, to draw in grey. They count for nothing else. */
+            /** @description Always null since 7d goes by days. */
             context: components["schemas"]["SeriesDto"] | null;
             /** @description null without compare=previous. */
             comparison: components["schemas"]["MetricComparisonDto"] | null;
             limitKg: number | null;
-            /** @description Middle half of the weeks of the period; null with fewer than 4 with data. */
+            /** @description Middle half of the weeks of the period, null with fewer than 4 with data; in a period by days, of its days, null with fewer than 8. */
             usualRange: components["schemas"]["UsualRangeDto"] | null;
         };
         BodyFatChangeDto: {
-            /** @description Last week with data minus the first one, as both are shown. */
+            /** @description Last week with data minus the first one, as both are shown; in a period by days, last day minus first. */
             delta: number;
-            /** @description Weeks between the two. */
+            /** @description Whole weeks between the two. */
             weeks: number;
+            /** @description Only in a period by days: the days between the two. */
+            days?: number;
         };
         BodyFatDto: {
-            /** @description The last complete week with data. */
+            /** @description The last complete week with data; in a period by days, the last day with data. */
             latest: components["schemas"]["LatestWeekDto"] | null;
-            /** @description Average of the days with data in the weeks of the period. */
+            /** @description Average of the days with data of the period: a day without data is not divided by. */
             average: number | null;
-            /** @description The complete weeks of the period; null without any. */
+            /** @description Only in a period by days: the days with data behind average. */
+            daysWithData?: number;
+            /** @description One point per complete week of the period, null without any; in a period by days, one per day. */
             series: components["schemas"]["SeriesDto"] | null;
-            /** @description Only in 7d: the four weeks before, to draw in grey. They count for nothing else. */
+            /** @description Always null since 7d goes by days. */
             context: components["schemas"]["SeriesDto"] | null;
             /** @description null without compare=previous. */
             comparison: components["schemas"]["MetricComparisonDto"] | null;
-            /** @description null with fewer than 2 weeks with data. */
+            /** @description null with fewer than 2 weeks with data, or 2 days in a period by days. */
             change: components["schemas"]["BodyFatChangeDto"] | null;
         };
         CompositionMetricDto: {
-            /** @description The last complete week with data. */
+            /** @description The last complete week with data; in a period by days, the last day with data. */
             latest: components["schemas"]["LatestWeekDto"] | null;
-            /** @description Average of the days with data in the weeks of the period. */
+            /** @description Average of the days with data of the period: a day without data is not divided by. */
             average: number | null;
-            /** @description The complete weeks of the period; null without any. */
+            /** @description Only in a period by days: the days with data behind average. */
+            daysWithData?: number;
+            /** @description One point per complete week of the period, null without any; in a period by days, one per day. */
             series: components["schemas"]["SeriesDto"] | null;
-            /** @description Only in 7d: the four weeks before, to draw in grey. They count for nothing else. */
+            /** @description Always null since 7d goes by days. */
             context: components["schemas"]["SeriesDto"] | null;
             /** @description null without compare=previous. */
             comparison: components["schemas"]["MetricComparisonDto"] | null;
-            /** @description null with fewer than 2 weeks with data. */
+            /** @description null with fewer than 2 weeks with data, or 2 days in a period by days. */
             change: components["schemas"]["BodyFatChangeDto"] | null;
         };
         CompositionDto: {
             /** @description Weight times body fat of the morning weigh-in, in kg. */
             fatMass: components["schemas"]["CompositionMetricDto"];
-            /** @description From the scale, in kg. Same weeks as fatMass, null where there is no data. */
+            /** @description From the scale, in kg. Same points as fatMass, null where there is no data. */
             muscleMass: components["schemas"]["CompositionMetricDto"];
         };
         ScaleMetricDto: {
@@ -872,7 +890,7 @@ export interface components {
         BodyDto: {
             /**
              * Format: date
-             * @description The last complete day in Mexico City; nothing after it counts.
+             * @description The last day that counts, in Mexico City: today in 7d and 30d, and yesterday, the last complete day, in the rest.
              */
             asOf: string;
             period: components["schemas"]["PeriodDto"];
@@ -881,9 +899,9 @@ export interface components {
             weight: components["schemas"]["BodyWeightDto"];
             bodyFat: components["schemas"]["BodyFatDto"];
             composition: components["schemas"]["CompositionDto"];
-            /** @description The latest analysis of the scale up to asOf, the same in every period; null before any upload. */
+            /** @description The latest analysis of the scale up to today, the same in every period; null before any upload. */
             scaleLatest: components["schemas"]["ScaleLatestDto"] | null;
-            /** @description The stages that touch the weeks of the period, oldest first, with their real dates. Empty in 7d and without a complete week. */
+            /** @description The stages that touch the range of the period, oldest first, with their real dates. Empty in 7d and without a complete week. */
             stages: components["schemas"]["StageSummaryDto"][];
         };
         TrainingMonthDto: {
@@ -906,8 +924,10 @@ export interface components {
             setsPerWeek: number;
         };
         MuscleSetsDto: {
-            /** @description Complete weeks of the period behind the average, from the week of the first Hevy workout on. */
+            /** @description Complete weeks of the period behind the average, from the week of the first Hevy workout on; the whole weeks in days in a period by days. */
             weeks: number;
+            /** @description Only in a period by days: its days from the first Hevy workout on. setsPerWeek is their total, divided by them and by 7 days a week. */
+            days?: number;
             /** @description Most sets first. Always the six groups; other only above 0. */
             groups: components["schemas"]["MuscleGroupSetsDto"][];
         };
@@ -940,15 +960,15 @@ export interface components {
         TrainingDto: {
             /**
              * Format: date
-             * @description The last complete day in Mexico City; nothing after it counts.
+             * @description The last day that counts, in Mexico City: today in 7d and 30d, and yesterday, the last complete day, in the rest.
              */
             asOf: string;
             /** @description Oldest first, up to asOf: 6 months, the months of the year in ytd and 12 in all. null before the first day with data; 0 is a month without workouts. */
             months: components["schemas"]["TrainingMonthDto"][];
-            /** @description null without a Hevy workout up to the end of the period, or without a complete week in it. A week without sets is 0. */
+            /** @description null without a Hevy workout up to the end of the period, or without a complete week in a period by weeks. A week or a day without sets is 0. */
             muscles: components["schemas"]["MuscleSetsDto"] | null;
             hevy: components["schemas"]["HevyStateDto"];
-            /** @description range is whole weeks: those of muscles and of the comparison. */
+            /** @description range is what muscles and the comparison cover: whole weeks, or the days in a period by days. */
             period: components["schemas"]["PeriodDto"];
             /** @description null without compare. */
             comparison: components["schemas"]["PeriodComparisonDto"] | null;
@@ -1132,8 +1152,10 @@ export interface components {
         ReportSideDto: {
             /** @description null with 0 weeks. In first_last, as comparison in the screens. */
             range: components["schemas"]["RangeDto"] | null;
-            /** @description Complete weeks used. In first_last, 1 or 0. */
+            /** @description Complete weeks used. In first_last, 1 or 0. In a period by days, the whole weeks that fit in days. */
             weeks: number;
+            /** @description Only in a period by days: the days of range. */
+            days?: number;
             /** @description null by periods. */
             stage: components["schemas"]["StageSummaryDto"] | null;
         };
@@ -1169,9 +1191,14 @@ export interface components {
         ReportDto: {
             /**
              * Format: date
-             * @description The last complete day in Mexico City.
+             * @description The last day that counts, in Mexico City: today in 7d and 30d, and yesterday, the last complete day, in the rest. By stages, yesterday.
              */
             asOf: string;
+            /**
+             * @description day when the period goes by days, as period.unit in the screens. Not sent in the rest.
+             * @enum {string}
+             */
+            unit?: "day";
             /** @enum {string} */
             kind: "average" | "first_last";
             /** @description Antes. */
@@ -1817,13 +1844,13 @@ export interface operations {
     ActivityController_get: {
         parameters: {
             query?: {
-                /** @description 90d by default. */
+                /** @description 90d by default. 7d and 30d are the last days, today included; custom up to 31 days is exactly its dates. The rest end yesterday. */
                 period?: "7d" | "30d" | "90d" | "ytd" | "all" | "custom";
                 /** @description Only with period=custom, which needs it. */
                 from?: string;
                 /** @description Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from. */
                 to?: string;
-                /** @description none by default. previous compares with the period before, or the first week with the last one. */
+                /** @description none by default. previous compares with as many days or weeks before, or the first week with the last one. */
                 compare?: "previous" | "none";
             };
             header?: never;
@@ -1864,13 +1891,13 @@ export interface operations {
     BodyController_get: {
         parameters: {
             query?: {
-                /** @description 90d by default. */
+                /** @description 90d by default. 7d and 30d are the last days, today included; custom up to 31 days is exactly its dates. The rest end yesterday. */
                 period?: "7d" | "30d" | "90d" | "ytd" | "all" | "custom";
                 /** @description Only with period=custom, which needs it. */
                 from?: string;
                 /** @description Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from. */
                 to?: string;
-                /** @description none by default. previous compares with the period before, or the first week with the last one. */
+                /** @description none by default. previous compares with as many days or weeks before, or the first week with the last one. */
                 compare?: "previous" | "none";
             };
             header?: never;
@@ -1911,13 +1938,13 @@ export interface operations {
     TrainingController_get: {
         parameters: {
             query?: {
-                /** @description 90d by default. */
+                /** @description 90d by default. 7d and 30d are the last days, today included; custom up to 31 days is exactly its dates. The rest end yesterday. */
                 period?: "7d" | "30d" | "90d" | "ytd" | "all" | "custom";
                 /** @description Only with period=custom, which needs it. */
                 from?: string;
                 /** @description Only with period=custom, which needs it. Not after yesterday, nor more than 1,830 days after from. */
                 to?: string;
-                /** @description none by default. previous compares with the period before, or the first week with the last one. */
+                /** @description none by default. previous compares with as many days or weeks before, or the first week with the last one. */
                 compare?: "previous" | "none";
             };
             header?: never;
@@ -2039,7 +2066,7 @@ export interface operations {
     ExerciseController_get: {
         parameters: {
             query?: {
-                /** @description 90d by default. */
+                /** @description 90d by default. 7d and 30d are the last days, today included; custom up to 31 days is exactly its dates. The rest end yesterday. */
                 period?: "7d" | "30d" | "90d" | "ytd" | "all" | "custom";
                 /** @description Only with period=custom, which needs it. */
                 from?: string;
@@ -2099,7 +2126,7 @@ export interface operations {
                 against?: string;
                 /** @description Ahora. Only with against, and without period. */
                 stage?: string;
-                /** @description 90d by default. */
+                /** @description 90d by default. 7d and 30d are the last days, today included; custom up to 31 days is exactly its dates. The rest end yesterday. */
                 period?: "7d" | "30d" | "90d" | "ytd" | "all" | "custom";
                 /** @description Only with period=custom, which needs it. */
                 from?: string;
