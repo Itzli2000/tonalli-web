@@ -572,7 +572,7 @@ export interface components {
              * @description The day, or the Monday of the week.
              */
             date: string;
-            /** @description null means no data: never draw a line through it. */
+            /** @description null means no data, and is never drawn as a value. A line breaks there, except in a series by days, where it may join the two neighbours of a gap of fewer than 7 days. */
             value: number | null;
             /** @description Few days with data behind this value. */
             lowConfidence?: boolean;
@@ -673,6 +673,12 @@ export interface components {
             restingHr: components["schemas"]["MetricComparisonDto"];
             hrvSdnn: components["schemas"]["MetricComparisonDto"];
         };
+        ActivityAveragesDto: {
+            /** @description Of total_kcal, active plus basal. Today does not count here nor in steps: the day is not over. */
+            totalKcal: number | null;
+            steps: number | null;
+            sleepMin: number | null;
+        };
         ActivityBarDto: {
             /** Format: date */
             from: string;
@@ -727,6 +733,8 @@ export interface components {
             comparison: components["schemas"]["PeriodComparisonDto"] | null;
             /** @description null without compare=previous. */
             comparisons: components["schemas"]["ActivityComparisonsDto"] | null;
+            /** @description Only in a period by days: the average of its days with data, the same figure as `now` in the comparison and in the report. null without data. */
+            averages?: components["schemas"]["ActivityAveragesDto"];
             activeKcal: components["schemas"]["SeriesDto"];
             /** @description Oldest first. In 90d, 9 bars of 7 days and then 27 of one day. Otherwise one per day up to 31 days, one per week up to 26 weeks, and one per calendar month after that. A bar with data in fewer than half of its days is null. */
             activeKcalBars: components["schemas"]["ActivityBarDto"][];
