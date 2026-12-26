@@ -75,10 +75,6 @@ function Report({ body: { weight, bodyFat, composition, scaleLatest, comparison,
   const [inOneRow] = useState(fitsTwoCharts);
   // The chart knows whether the last band has room for its name; the card says it after its sentence.
   const [stagesNote, setStagesNote] = useState<string | null>(null);
-  // In 7 d one note explains the grey weeks: in the first card that draws them.
-  const greyNote = <p>{GREY_WEEKS}</p>;
-  const notedInWeight = hasChart(weight) && weight.context !== null;
-  const notedInFat = !notedInWeight && hasChart(bodyFat) && bodyFat.context !== null;
   return (
     <div className={cardsClass}>
       <WeeklyCard
@@ -100,7 +96,6 @@ function Report({ body: { weight, bodyFat, composition, scaleLatest, comparison,
               .join(' ')}
           </p>
         )}
-        {notedInWeight && greyNote}
         {weight.limitKg === null && (
           <Button asChild variant="link" className="self-start px-0">
             <Link to={keep('/ajustes')}>Pon tu límite de peso</Link>
@@ -123,7 +118,6 @@ function Report({ body: { weight, bodyFat, composition, scaleLatest, comparison,
       >
         {/* With "Comparar" the figures already say how it changed. */}
         {!comparison && bodyFat.change && <p>{changeText(bodyFat.change)}</p>}
-        {notedInFat && greyNote}
       </WeeklyCard>
       <CompositionCard
         composition={composition}
@@ -133,24 +127,16 @@ function Report({ body: { weight, bodyFat, composition, scaleLatest, comparison,
         uploaded={scaleLatest !== null}
         muscleMassSince={scaleLatest?.muscleMassSince ?? null}
         animate={animate && inOneRow}
-      >
-        {!notedInWeight && !notedInFat && [composition.fatMass, composition.muscleMass].some(hasGreyPoints) && greyNote}
-      </CompositionCard>
+      />
       {scaleLatest && <ScaleLatestCard latest={scaleLatest} />}
     </div>
   );
 }
 
-const GREY_WEEKS = 'Una semana es un solo punto. Las cuatro anteriores van en gris para dar contexto.';
-
-type Metric = Pick<Body['weight'], 'latest' | 'average' | 'series' | 'context'>;
+type Metric = Pick<Body['weight'], 'latest' | 'average' | 'series'>;
 
 /** Whether a card has its chart. The latest week can be before the period. */
 const hasChart = (metric: Metric) => metric.latest !== null && isDrawn(metric);
-
-/** Whether the chart of a mass is there and has a week before the period to draw in grey. */
-const hasGreyPoints = ({ series, context }: Body['composition']['fatMass']) =>
-  isDrawn({ series }) && context !== null && context.points.some(({ value }) => value !== null);
 
 /** "0.6 puntos menos que hace 12 semanas.": words, not signs or colors. */
 function changeText({ delta, weeks }: NonNullable<Body['bodyFat']['change']>): string {
@@ -178,7 +164,7 @@ interface WeeklyCardProps {
 
 /** One metric of the period: the last week with data, its line and what to know about it. */
 function WeeklyCard({ metric, compared, children, ...chart }: WeeklyCardProps) {
-  const { latest, average, series, context } = metric;
+  const { latest, average, series } = metric;
   const { name, unit, readings } = chart;
   return (
     <Card>
@@ -197,7 +183,7 @@ function WeeklyCard({ metric, compared, children, ...chart }: WeeklyCardProps) {
       </CardHeader>
       {latest && series && hasChart(metric) ? (
         <CardContent>
-          <WeeklyLine series={series} context={context} {...chart} />
+          <WeeklyLine series={series} {...chart} />
           {compared}
           {/* 2 px wider, so the longest sentence fits in one line of a 390 px phone. */}
           <div className="-mr-0.5 flex flex-col gap-1.5 text-[13px] leading-normal text-muted-foreground">

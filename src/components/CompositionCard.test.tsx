@@ -150,9 +150,4 @@ describe('CompositionCard', () => {
       expect(screen.getByRole('rowheader', { name: /Masa grasa/ })).toHaveTextContent('20 al 26 oct 2025 contra 12 al 18 ene');
     });
   });
-
-  it('takes the extra notes of the screen', () => {
-    draw({ children: <p>Una nota</p> });
-    expect(screen.getByText('Una nota')).toBeInTheDocument();
-  });
 });

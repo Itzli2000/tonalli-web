@@ -34,12 +34,12 @@ interface MassLineProps {
   onStagesNote?: (note: string | null) => void;
 }
 
-function MassLine({ name, metric: { series, context }, missing, ...chart }: MassLineProps) {
+function MassLine({ name, metric: { series }, missing, ...chart }: MassLineProps) {
   return (
     <div className="flex flex-col gap-1">
       <h3 className="text-[13px] font-medium">{name}</h3>
       {series && isDrawn({ series }) ? (
-        <WeeklyLine name={name} unit="kg" readings="pesajes" series={series} context={context} missingText={missing} short {...chart} />
+        <WeeklyLine name={name} unit="kg" readings="pesajes" series={series} missingText={missing} short {...chart} />
       ) : (
         <Empty>
           <EmptyDescription>{series ? `${missing} en este periodo` : 'Aún no hay una semana completa en este periodo'}</EmptyDescription>

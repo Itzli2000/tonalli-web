@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import type { Body } from '@/api/body';
 import { comparedWeeks, type ComparisonKind } from '@/change';
@@ -26,8 +26,6 @@ interface CompositionCardProps {
   /** The first day with muscle mass in the whole history; null without any. */
   muscleMassSince: string | null;
   animate: boolean;
-  /** Notes of the screen that go with these charts. */
-  children?: ReactNode;
 }
 
 /** How fat and muscle mass changed in the period. Before the first upload, only an invitation. */
@@ -59,7 +57,7 @@ function Invitation() {
   );
 }
 
-function Masses({ composition: { fatMass, muscleMass }, stages, comparisonKind, asOf, muscleMassSince, animate, children }: Omit<CompositionCardProps, 'uploaded'>) {
+function Masses({ composition: { fatMass, muscleMass }, stages, comparisonKind, asOf, muscleMassSince, animate }: Omit<CompositionCardProps, 'uploaded'>) {
   const [stagesNote, setStagesNote] = useState<string | null>(null);
   const csvStart = weekTheCsvStarts(muscleMass.series, muscleMassSince);
   const hollow = [fatMass, muscleMass].some(({ series }) => series?.points.some(({ value, lowConfidence }) => value !== null && lowConfidence));
@@ -76,7 +74,6 @@ function Masses({ composition: { fatMass, muscleMass }, stages, comparisonKind, 
         {csvStart && <p>Tu CSV empieza la semana del {formatShortPastDay(csvStart, asOf)}: antes no hay masa muscular.</p>}
         {/* The bands are under the muscle chart: without it there are none. */}
         {stages.length > 0 && isDrawn(muscleMass) && <p>{['Abajo, tus etapas.', stagesNote].filter(Boolean).join(' ')}</p>}
-        {children}
         {hollow && <HollowDotNote readings="pesajes" />}
       </div>
     </CardContent>
