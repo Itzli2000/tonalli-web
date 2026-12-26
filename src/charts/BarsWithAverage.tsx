@@ -95,7 +95,7 @@ export function BarsWithAverage({
     .filter(([, count]) => count > 0)
     .map(([kind, count]) => `${count} ${UNIT_NAMES[kind][count === 1 ? 0 : 1]}`);
   const description = [
-    `${name} del ${first === end ? formatDay(first) : formatRange(first, end)}: ${counts.join(' y ')}`,
+    `${name} del ${formatRange(first, end)}: ${counts.join(' y ')}`,
     values.length > 0 && `Barras de ${withUnit(Math.min(...values))} a ${withUnit(Math.max(...values))}`,
     lineValues.length > 0 &&
       `${averageName}: de ${withUnit(Math.min(...lineValues))} a ${withUnit(Math.max(...lineValues))}, el último ${withUnit(lineValues[lineValues.length - 1])}`,

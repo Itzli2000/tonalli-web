@@ -31,7 +31,6 @@ export function runsOf(days: string[]): Run[] {
 
 /** "14 al 22 oct", "21 y 22 nov" for two days and "9 dic" for one. */
 function describeRun({ from, to }: Run): string {
-  if (from === to) return formatShortDay(from);
   const range = formatRange(from, to, formatShortDay);
   return addDays(from, 1) === to ? range.replace(' al ', ' y ') : range;
 }

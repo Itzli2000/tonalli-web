@@ -5,7 +5,7 @@ import {
 } from 'recharts';
 import type { Body } from '@/api/body';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
-import { addDays, formatDay, formatRange, formatShortDay, formatShortMonth, formatWeek } from '@/dates';
+import { addDays, formatDay, formatRange, formatShortDay, formatShortMonth } from '@/dates';
 import { oneDecimal, upToTwo } from '@/numbers';
 import { HatchPattern } from './HatchPattern';
 import { StageBands } from './StageBands';
@@ -17,8 +17,9 @@ import {
   CHARACTER, DATES_ROOM, findPlace, footHeight, lineScale, namedWeeks, placeLabel, WITH_STAGES_HEIGHT, type Label,
 } from './weekly-line-geometry';
 
-/** The weeks of a period that has at least one complete week. */
+/** The weeks of a period that has at least one complete week, or its days. */
 type Series = NonNullable<Body['weight']['series']>;
+/** One point: a week, or a day with `byDays`. */
 type Week = Series['points'][number] & { week: number };
 
 const config = { value: { color: 'var(--series)' } } satisfies ChartConfig;
@@ -38,16 +39,18 @@ interface WeeklyLineProps {
   /** What the chart is about, for its description. */
   name: string;
   unit: 'kg' | '%';
+  /** Whether each point is a day, and not a week. */
+  byDays?: boolean;
   /** What each day adds to its week. */
   readings: 'pesajes' | 'mediciones';
-  /** What a week without data says, when it is not "Sin " and the readings. */
+  /** What a point without data says, when it is not "Sin " and the readings. */
   missingText?: string;
   /** Lower, for two charts in one card. */
   short?: boolean;
-  /** At least one week has a value. */
+  /** At least one point has a value. */
   series: Series;
   limit?: number | null;
-  /** Where the middle half of the weeks is. */
+  /** Where the middle half of the points is. */
   band?: Body['weight']['usualRange'];
   /** Whether it is drawn from left to right. */
   animate?: boolean;
@@ -59,15 +62,17 @@ interface WeeklyLineProps {
   onStagesNote?: (note: string | null) => void;
 }
 
-/** One point per week with a scale at the left, which does not start at 0. */
+/** One point per week, or per day with `byDays`, with a scale at the left, which does not start at 0. */
 export function WeeklyLine({
-  name, unit, readings, series, limit = null, band = null, animate = false, stages = [], stageRow, onStagesNote, missingText, short = false,
+  name, unit, byDays = false, readings, series, limit = null, band = null, animate = false, stages = [], stageRow, onStagesNote, missingText, short = false,
 }: WeeklyLineProps) {
   const id = useId();
   const withStages = stages.length > 0;
   const { ref, width, height } = useSize<HTMLDivElement>({ width: 326, height: withStages ? WITH_STAGES_HEIGHT : 222 });
   const appear = animate && 'motion-safe:animate-appear-point';
 
+  const pointDays = byDays ? 1 : 7;
+  const datesOf = (first: string, last = first) => formatRange(first, addDays(last, pointDays - 1));
   const weeks: Week[] = series.points.map((point, week) => ({ ...point, week }));
   const values = weeks.map(({ value }) => value);
   const known = values.filter((value) => value !== null);
@@ -87,7 +92,7 @@ export function WeeklyLine({
   const dates = weeks.map(({ week, date }) =>
     weeks.length > WEEKS_IN_A_YEAR && week < weeks.length - 1 ? `${formatShortMonth(date)} ${date.slice(0, 4)}` : formatShortDay(date),
   );
-  const placed = placeStages(stages, weeks.map(({ date }) => date), x, [plotLeft, width]);
+  const placed = placeStages(stages, weeks.map(({ date }) => date), x, [plotLeft, width], pointDays);
   const aboutStages = stagesText(stages, placed, series.range.to);
   useEffect(() => onStagesNote?.(aboutStages.note), [onStagesNote, aboutStages.note]);
   // A narrow band grows up to this height, or the line would hide it.
@@ -103,12 +108,14 @@ export function WeeklyLine({
   const aboveLimit = limit !== null && latest > limit && `${withUnit(latest - limit)} arriba del límite`;
 
   const description = [
-    `${name} por semana, del ${formatDay(series.range.from)} al ${formatDay(series.range.to)}`,
+    byDays
+      ? `${name} por día, del ${formatRange(series.range.from, series.range.to)}`
+      : `${name} por semana, del ${formatDay(series.range.from)} al ${formatDay(series.range.to)}`,
     `De ${withUnit(known[0])} a ${withUnit(latest)}`,
     limitText && `Límite: ${limitText}${aboveLimit ? `, ${aboveLimit}` : ''}`,
     band && `${BAND_LABEL}: de ${withUnit(band.low)} a ${withUnit(band.high)}`,
-    gaps.length > 0 && `${missing}: ${gaps.map(({ from, to }) => formatRange(weeks[from].date, addDays(weeks[to].date, 6))).join(', ')}`,
-    low.length > 0 && `Semanas con ${fewReadings}: ${low.map(({ date }) => formatWeek(date)).join(', ')}`,
+    gaps.length > 0 && `${missing}: ${gaps.map(({ from, to }) => datesOf(weeks[from].date, weeks[to].date)).join(', ')}`,
+    low.length > 0 && `Semanas con ${fewReadings}: ${low.map(({ date }) => datesOf(date)).join(', ')}`,
   ];
   const label = `${description.filter(Boolean).join('. ')}.${aboutStages.description ? ` ${aboutStages.description}` : ''}`;
 
@@ -210,7 +217,7 @@ export function WeeklyLine({
             isAnimationActive={false}
             content={
               <ChartTooltipContent
-                labelFormatter={(_, [item]) => formatWeek((item.payload as Week).date)}
+                labelFormatter={(_, [item]) => datesOf((item.payload as Week).date)}
                 formatter={(value, _name, item) => (
                   <div className="grid gap-1.5">
                     <span className="font-medium tabular-nums">{typeof value === 'number' ? withUnit(value) : missing}</span>

@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
+import { fallingDays, makeDays } from '@/test/body';
 import { makeSeries } from '@/test/home';
 import { CHARACTER } from './weekly-line-geometry';
 import { WeeklyLine } from './WeeklyLine';
@@ -189,6 +190,58 @@ describe('WeeklyLine', () => {
     expect(label()).toHaveTextContent('27 de octubre al 2 de noviembreSin pesajes');
     fireEvent.keyDown(chart, { key: 'ArrowRight' });
     expect(label()).toHaveTextContent('3 al 9 de noviembre81.5 kgSemana con menos de 3 pesajes');
+  });
+
+  describe('by days', () => {
+    const drawDays = (values: (number | null)[], props: Partial<ComponentProps<typeof WeeklyLine>> = {}) =>
+      draw([], { series: makeDays(values), byDays: true, ...props });
+
+    it('is the same connected line with the dot at its end, and says its days', () => {
+      const { container, pieces, hatched, description } = drawDays(fallingDays(30));
+      expect(pieces).toBe(1);
+      expect(hatched).toBe(0);
+      expect(container.querySelectorAll('circle')).toHaveLength(1);
+      expect(screen.getByTestId('last')).toBeInTheDocument();
+      for (const date of ['27 nov', '7 dic', '17 dic', '26 dic']) expect(screen.getByText(date)).toBeInTheDocument();
+      expect(description).toBe('Peso por día, del 27 de noviembre al 26 de diciembre. De 81.5 kg a 80.1 kg.');
+    });
+
+    it('breaks at the days without data and hatches them, one day or two', () => {
+      const { container, pieces, description } = drawDays(fallingDays(30, [5, 12, 13]));
+      const widths = [...container.querySelectorAll('.recharts-reference-area path')].map((area) => Number(area.getAttribute('width')));
+      expect(pieces).toBe(3);
+      expect(widths).toHaveLength(2);
+      expect(widths[1]).toBeCloseTo(widths[0] * 2);
+      expect(description).toMatch(/Sin pesajes: 2 de diciembre, 9 al 10 de diciembre\.$/);
+      // Neither hatch has room for the name of the gap.
+      expect(screen.queryByText('Sin pesajes')).not.toBeInTheDocument();
+    });
+
+    it('reads a day with the keyboard', () => {
+      const { container } = drawDays(fallingDays(7, [1]));
+      const chart = screen.getByRole('img');
+      const label = () => container.querySelector('.recharts-tooltip-wrapper');
+      act(() => chart.focus());
+      expect(label()).toHaveTextContent(/^20 de diciembre81\.5 kg$/);
+      fireEvent.keyDown(chart, { key: 'ArrowRight' });
+      expect(label()).toHaveTextContent(/^21 de diciembreSin pesajes$/);
+    });
+
+    it('places the stages by day', () => {
+      const { container } = drawDays(fallingDays(30, [10]), {
+        stages: [{ id: 'a', name: 'A', kind: 'other', startsOn: '2026-12-07', endsOn: '2026-12-07' }],
+      });
+      // Day 10 of the period is the 7th: its band goes where its hatch does, but the space at its sides.
+      const hatch = hatchOf(container.querySelector('.recharts-reference-area path')!);
+      const [left] = container.querySelector('[data-testid=stage] path')!.getAttribute('d')!.match(/ 0 0 1 [\d.]+/)!;
+      expect(Number(left.split(' ').at(-1))).toBeCloseTo(hatch.left + 1);
+    });
+
+    it('a period of one day has its date once', () => {
+      const { description } = drawDays([80.1]);
+      expect(description).toBe('Peso por día, del 26 de diciembre. De 80.1 kg a 80.1 kg.');
+      expect(screen.getByText('26 dic')).toBeInTheDocument();
+    });
   });
 
   it('moves only when asked to, and only if motion is welcome', () => {

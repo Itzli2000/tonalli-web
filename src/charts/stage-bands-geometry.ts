@@ -24,17 +24,18 @@ export const STAGE_PADDING = 8;
 const FEWEST_LETTERS = 3;
 
 /**
- * The stages on the time scale of a chart by weeks. Week `i` goes from `i − 0.5` to `i + 0.5`, and
- * a day is placed inside its week, as the gaps are. `x` turns a week into pixels; `clip` is what is drawn.
+ * The stages on the time scale of a chart by weeks, or by days with `pointDays` 1. Point `i` goes from
+ * `i − 0.5` to `i + 0.5`, and a day is placed inside its week, as the gaps are. `dates` are the first day of
+ * each point; `x` turns a point into pixels; `clip` is what is drawn.
  */
-export function placeStages(stages: Stage[], mondays: string[], x: (week: number) => number, clip: [number, number]): PlacedStage[] {
-  // The position of the start of a day, in weeks.
-  const at = (day: string) => daysBetween(mondays[0], day) / 7 - 0.5;
-  const end = at(mondays.at(-1)!) + 1;
+export function placeStages(stages: Stage[], dates: string[], x: (point: number) => number, clip: [number, number], pointDays = 7): PlacedStage[] {
+  // The position of the start of a day, in points.
+  const at = (day: string) => daysBetween(dates[0], day) / pointDays - 0.5;
+  const end = at(dates.at(-1)!) + 1;
   return stages.flatMap(({ id, name, startsOn, endsOn }) => {
     const from = at(startsOn);
     // The last day counts whole.
-    const to = endsOn === null ? Infinity : at(endsOn) + 1 / 7;
+    const to = endsOn === null ? Infinity : at(endsOn) + 1 / pointDays;
     if (to <= -0.5 || from >= end) return [];
     const left = Math.max(clip[0], x(from));
     const right = Math.min(clip[1], to >= end ? Infinity : x(to));

@@ -18,6 +18,14 @@ describe('placeStages', () => {
     expect(band.continues).toBe(false);
   });
 
+  it('in a chart by days takes its whole days', () => {
+    const days = Array.from({ length: 13 }, (_, day) => `2025-12-${String(day + 1).padStart(2, '0')}`);
+    const [band] = placeStages([stage('A', '2025-12-03', '2025-12-04')], days, x, [0, 910], 1);
+    expect(band.left).toBeCloseTo(140);
+    expect(band.right).toBeCloseTo(280);
+    expect(band).toMatchObject({ cutBefore: false, continues: false });
+  });
+
   it('one from before the chart is cut at its edge', () => {
     const [band] = place([stage('A', '2025-09-01', '2025-11-02')]);
     expect(band.left).toBe(0);

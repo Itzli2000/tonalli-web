@@ -45,8 +45,9 @@ export function formatShortMonth(month: string): string {
   return shortMonthName.format(new Date(month)).replace('.', '');
 }
 
-/** "8 al 14 de diciembre", or "29 de diciembre al 4 de enero" when the month changes. */
+/** "8 al 14 de diciembre", "29 de diciembre al 4 de enero" when the month changes, or "8 de diciembre" for one day. */
 export function formatRange(from: string, to: string, formatDate = formatDay): string {
+  if (from === to) return formatDate(from);
   const sameMonth = from.slice(0, 7) === to.slice(0, 7);
   return `${sameMonth ? Number(from.slice(8)) : formatDate(from)} al ${formatDate(to)}`;
 }
@@ -105,10 +106,11 @@ export function formatSessionDay(day: string, today: string): string {
 
 /**
  * "5 al 11 ene", "6 al 12 oct 2025", or "28 dic 2026 al 3 ene" read in 2027: a week has the year of
- * each side that is not the one of today, so last winter is never read as this one.
+ * each side that is not the one of today, so last winter is never read as this one. One day is only its date.
  */
 export function formatShortPastRange({ from, to }: { from: string; to: string }, today: string): string {
-  const end = sameYear(to, today) ? formatShortDay(to) : `${formatShortDay(to)} ${to.slice(0, 4)}`;
+  const end = formatShortPastDay(to, today);
+  if (from === to) return end;
   if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8))} al ${end}`;
   const start = sameYear(from, to) ? formatShortDay(from) : `${formatShortDay(from)} ${from.slice(0, 4)}`;
   return `${start} al ${end}`;
