@@ -184,6 +184,16 @@ describe('PeriodBar, dates of your choice', () => {
     expect(screen.getByRole('switch', { name: 'Comparar con las semanas anteriores' })).not.toBeChecked();
   });
 
+  it.each([
+    ['2026-01-20', '2026-01-20', 'Comparar con el día anterior'],
+    ['2026-01-09', '2026-01-20', 'Comparar con los 12 días anteriores'],
+    ['2025-12-21', '2026-01-20', 'Comparar con los 31 días anteriores'],
+    ['2025-12-20', '2026-01-20', 'Comparar con las semanas anteriores'],
+  ])('up to 31 days the switch says how many: %s to %s', (from, to, text) => {
+    show({ ...FECHAS, from, to });
+    expect(screen.getByRole('switch', { name: text })).toBeInTheDocument();
+  });
+
   it('choosing an option leaves the dates', async () => {
     show({ ...FECHAS, compare: true });
     await userEvent.click(option('30 días'));

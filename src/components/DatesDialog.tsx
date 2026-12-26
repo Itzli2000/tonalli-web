@@ -5,14 +5,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { addDays } from '@/dates';
-import { datesProblem, todayInMexicoCity, type Period } from '@/period';
+import { datesProblem, MAX_DAYS_BY_DAY, todayInMexicoCity, type Period } from '@/period';
 
 interface Range {
   from: string;
   to: string;
 }
 
-/** The days of the fixed options, which end yesterday as the charts of Actividad. */
+/** The days of the fixed options. The dates of your choice end yesterday, although 7 d and 30 d have today. */
 const LAST_DAYS = { '7d': 7, '30d': 30, '90d': 90 } as const;
 
 /** What the dialog starts with: the dates of the period on the screen. In Todo only the screen knows its first day. */
@@ -100,8 +100,10 @@ function DatesForm({ start, onCancel, onSend }: { start: Range; onCancel: () => 
     <form onSubmit={send} className="flex flex-col gap-4">
       <DialogHeader className="text-left">
         <DialogTitle className="font-display text-2xl font-normal">Elegir fechas</DialogTitle>
-        {/* Always the same: the API counts the weeks, not the web. */}
-        <DialogDescription>Se compara por semanas completas, de lunes a domingo, con las mismas semanas justo antes.</DialogDescription>
+        {/* Always the same, whatever the dates written. */}
+        <DialogDescription>
+          Hasta {MAX_DAYS_BY_DAY} días, se compara con los mismos días justo antes. Con más, por semanas completas, de lunes a domingo.
+        </DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-2">
         <div className="grid gap-3 min-[360px]:grid-cols-2">
