@@ -109,7 +109,7 @@ export function ScaleLatestCard({ latest: { uploadedAt, lastMeasuredAt, behind, 
         </div>
         <p className="text-[13px] leading-normal text-muted-foreground">
           {compared
-            ? 'Cada cifra es tu primer pesaje antes de mediodía. El cambio es contra el pesaje más cercano a 30 días antes.'
+            ? 'Cada cifra es tu pesaje de la mañana. El cambio es contra el pesaje más cercano a 30 días antes.'
             : 'Aún no hay un pesaje de hace unos 30 días para comparar.'}
         </p>
       </CardContent>

@@ -8,7 +8,7 @@ type Latest = NonNullable<Body['scaleLatest']>;
 type Metric = Latest['metrics'][number];
 
 const NOW = new Date('2026-01-21T18:00:00.000Z');
-const NOTE = 'Cada cifra es tu primer pesaje antes de mediodía. El cambio es contra el pesaje más cercano a 30 días antes.';
+const NOTE = 'Cada cifra es tu pesaje de la mañana. El cambio es contra el pesaje más cercano a 30 días antes.';
 const NOTHING_TO_COMPARE = 'Aún no hay un pesaje de hace unos 30 días para comparar.';
 
 const show = (latest: Partial<Latest> = {}, address = '/cuerpo') =>
