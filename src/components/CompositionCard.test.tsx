@@ -47,7 +47,7 @@ describe('CompositionCard', () => {
 
   it('says where each mass comes from, and names the stages only with them', () => {
     draw();
-    expect(screen.getByText('La masa grasa sale de tu peso y tu grasa en Salud; la muscular, del CSV de tu báscula.')).toBeInTheDocument();
+    expect(screen.getByText('La masa grasa sale de tu peso y tu grasa; la muscular, del CSV de tu báscula.')).toBeInTheDocument();
     expect(screen.queryByText(/etapas/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Tu CSV empieza/)).not.toBeInTheDocument();
     expect(screen.queryByText(/menos de 3/)).not.toBeInTheDocument();

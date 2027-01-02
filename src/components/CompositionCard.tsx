@@ -72,7 +72,7 @@ function Masses({ composition: { fatMass, muscleMass }, byDays = false, stages, 
       <CompositionLines fatMass={fatMass} muscleMass={muscleMass} byDays={byDays} stages={stages} animate={animate} onStagesNote={setStagesNote} />
       {comparisonKind && <Compared fatMass={fatMass} muscleMass={muscleMass} kind={comparisonKind} byDays={byDays} asOf={asOf} />}
       <div className="flex flex-col gap-1.5 text-[13px] leading-normal text-muted-foreground">
-        <p>La masa grasa sale de tu peso y tu grasa en Salud; la muscular, del CSV de tu báscula.</p>
+        <p>La masa grasa sale de tu peso y tu grasa; la muscular, del CSV de tu báscula.</p>
         {csvStart && <p>Tu CSV empieza {byDays ? 'el' : 'la semana del'} {formatShortPastDay(csvStart, asOf)}: antes no hay masa muscular.</p>}
         {/* The bands are under the muscle chart: without it there are none. */}
         {stages.length > 0 && isDrawn(muscleMass) && <p>{['Abajo, tus etapas.', stagesNote].filter(Boolean).join(' ')}</p>}

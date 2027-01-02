@@ -236,7 +236,14 @@ describe('StageForm, overlaps', () => {
 
 describe('StageForm, editing', () => {
   beforeAll(allowSelect);
-  afterEach(() => vi.unstubAllGlobals());
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-21T18:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it('has the stage written in, and "Borrar etapa"', () => {
     mockFetch();
