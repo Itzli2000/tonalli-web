@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2] - 2027-01-02
+
+### Bug Fixes
+
+- **cuerpo**: say each figure is the morning weigh-in (d37ec72)
+
+
 ## [1.1.1] - 2027-01-02
 
 ### Bug Fixes
