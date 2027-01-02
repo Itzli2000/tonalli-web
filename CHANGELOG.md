@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.1] - 2027-01-02
+
+### Bug Fixes
+
+- **cuerpo**: say where fat mass comes from without naming Health (3cbf905)
+
+### Tests
+
+- **stages**: fix the date in the tests of editing a stage (e4e3572)
+
+
 ## [1.1.0] - 2026-12-26
 
 ### Chores
